@@ -254,7 +254,7 @@ Capturing Step-1 (`last_step = 1`) video activations at `B36, B40, B44` across *
 | **MiniMax-H3 FL2VA** (4s LightX2V) | `1,866 MB` | **`3.91 MB` BF16 `r1 B28–49` (`477×`)** | **`1.66×`** (`3.55s` vs `5.88s`) | **`1.00–1.02`** | **`B43–44`** (`88%` depth; ReDiverse `B45`) | `shift_video = 12` needs `gate_steps = 2–3` (`+37%` DINO beating full); `Exp 6C` video PCA (`B44` ch PC1+2 `73.6%`) hits `clockmaker` `DINO 20.1, lap 16.5` on 1 seed |
 | **MiniMax-H3 FL2VA** (6s Pika H3 Flex) | `1,956 MB` | **`21 MB` BF16 `r4 B20–49` (`93×`)** / `3.9 MB` `r1` (`497×`) | **`1.44×`** (`6.28s` vs `9.04s`) | `3.35` | Late `B28–49` | `r4_B20–49` beats `1.96 GB` full on `PatD` (`57.8 vs 55.9`) & motion (`5.55 vs 5.10`); `M=0 (g=2)` lifts motion `+20%`; zero-shot `Exp 6C` basin hits `PatD 58.7` |
 | **MiniMax-H3-Image** (Native 6s PDD) | Built-in PDD | `6.58 MB` **video-compiled** `Exp 6C` basin (0 image rollouts) | `1.07–1.09 s/img` (`0%` overhead) | Built-in | `B36+40+44` (zero-shot) | Cross-modality video → image transfer works zero-shot (`lap 26.10 vs 26.08`): `Auto-Spread` `DINO 26.1 → 28.9`; `s5001` 8-corners mirror beach coastline (`PatD 28.9, lap 35.5`) |
-| **Krea 2** (28-block 13B Full-Weight Distill) | `26.28 GB` (full-rank `6144`) | Spontaneous late-block collapse (**0 LoRA bottleneck!**) | Zero-sample MI (`69s` GPU eigh) | **`6.8–13.0`** (`E@r1→0.68, E@r16→0.98` at `B25–27`) | **`B23` (`82%`) & `B27`** | Proves late-block low-rank collapse + Step-1 AdaLN lock-on (`7.6σ–28.8σ`) is intrinsic to few-step distillation itself, not an artifact of LoRA training! |
+| **Krea 2** (28-block 13B Full-Weight Distill) | `26,280 MB` (full-rank `6144`) | **`9.0 MB` R1 (`2,915×`)** / **`30.9 MB` R4 (`850×`)** extracted w/ 0 retraining | `37s` GPU extract; `4` NFEs live | **`6.8–13.0`** (`E@r1→0.68, E@r16→0.98` at `B25–27`) | **`B23` (`82%`) & `B27`** | **`9.0 MB` R1** turns blurry `krea-2-raw` into sharp 4s Turbo (`lap 14.69 vs 13.43`, `2×` DINO); Step-1 `M=0` boosts `R16` DINO **`+65%`** (`11.36→18.71`) & `R4` LumD **`+58%` (`27.41` vs full `10.87`)**! |
 
 ### 3.15 `Exp 9` — Krea 2 (28-Block 13B Full-Weight Distilled DiT): Proof Beyond LoRA
 
@@ -269,6 +269,21 @@ Applying the same closed-form `delta_surgery_seed.core.solve(A_unreg, Xc=Steps3_
 
 * **Over `50:1` Held-Out Self-Gating:** Retains **`99.3%–100.7%` (`cos = 0.999–1.000`)** on held-out Steps 1–2 while silencing Steps 3–4 by **`27.0×–53.6×`** (`Early/Late SNR` rises from `0.80–0.96` up to **`51.15×`** at `B44`).
 * **Live 39-Frame Video Proof (`s6001`, 4 NFEs, `832×480`):** Running `detangle_all4_0hooks` across all 4 steps with **zero activation hooks** is visually indistinguishable from explicit Steps 1–2 gating (`clockmaker_vid`: `DINO 19.87 vs 20.70`, `PatD 41.06 vs 41.28`, `lap 15.45 vs 15.48`, `motion_L1 8.17 vs 8.17`; `knight_vid`: `motion_L1 10.89 vs 10.93`, `tCos 0.959`), completely eliminating the `-13% to -14%` motion freeze (`mot 7.12 / 9.32`) and sharpness dip (`lap 14.54`) suffered by unregularized `unreg_all4`. Also exported pre-pruned `pika_h3_flex_fl2va_r4_B20_49_bf16.safetensors` (`1,865.6 MB → 21.37 MB`, `87.3×` smaller, `80.7%` energy).
+
+### 3.17 `Exp 11` — Live Krea 2 (13B) Zero-Retraining Low-Rank Extraction & Step-1 `M`-Unclamp (Completing the Live Causal Trifecta)
+
+Streaming `krea-2-raw-plus-distill-s71 − krea-2-raw` (exact BF16) through GPU `torch.svd_lowrank` (`37.1s`, zero retraining!) and patching the extracted low-rank factors dynamically onto exact BF16 `krea-2-raw` (`1024×1024`, 4 NFEs, Sunset Beach Woman & 65-word Clockmaker) validates both laws live on a third independent DiT architecture:
+
+| Krea 2 Arm (`1024×1024`, `4` steps, `CFG = 1.0`) | Delta Size (vs `26.28 GB`) | DINOdiv ↑ | PatchLayoutDiv ↑ | LumStructDiv ↑ | `lapRMS` ↑ | vs Full Turbo ↓ |
+|---|---|---:|---:|---:|---:|---:|
+| Full `26 GB` Krea 2 Turbo (`int8_convrot`) | `26,280 MB` (`1×`) | `10.52` | `33.11` | `10.87` | `13.43` | `0.00` |
+| Base `krea-2-raw` alone (`4s, CFG = 1`) | `0 MB` | `31.16` | `55.25` | `44.04` | `10.94` *(blurry mush)* | `46.63` |
+| **Extracted R1 (0 retraining!)** | **`9.0 MB` (`2,915×`)** | **`21.45`** | **`39.20`** | **`22.88`** | **`14.69`** | `22.19` |
+| Extracted R4 (0 retraining) | `30.9 MB` (`850×`) | `15.07` | `36.58` | `17.30` | `14.15` | `14.68` |
+| Extracted R16 (0 retraining) | `118.6 MB` (`222×`) | `11.36` | `33.56` | `14.21` | `14.64` | `10.02` |
+| **Extracted R4 + Step-1 `M = 0.25` (`B14–27`)** | **`30.9 MB` (`850×`)** | **`19.69`** | **`42.35`** | **`27.41`** | `13.68` | **`12.78`** |
+| Extracted R4 + Step-1 `M = 0.00` (`B14–27`) | `30.9 MB` (`850×`) | `18.88` | **`43.20`** | **`29.27`** | `13.23` | `15.46` |
+| **Extracted R16 + Step-1 `M = 0.00` (`B14–27`)** | **`118.6 MB` (`222×`)** | **`18.71` (`+65%`)** | `38.52` | **`22.46` (`+58%`)** | **`14.04`** | **`12.47`** |
 
 ---
 
