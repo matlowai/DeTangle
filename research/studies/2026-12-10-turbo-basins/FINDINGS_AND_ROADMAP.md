@@ -201,6 +201,20 @@ Tested live through shipped `MAIDialTurboUnclamp` on `minimax_h3_fl2va_pruned_in
   - `S0_M0_g2` (`S = 0, M = 0`, `gate_steps = 2`): **`DINO = 10.95` (+37% over `base_M100`, surpassing full `1.87 GB`'s `9.0`)**
   - Naive `step1_scale = 0.0` (`scale00_g1 / g2`): degrades diversity (`7.17 / 7.61`), sharpness (`10.57 / 9.84`), and motion (`9.85 / 8.82`).
 
+### 3.10 `Exp 7` — Closed-Form `DeTangle` Compiled Self-Gating Step-1 Kohya Basin LoRAs (`265 KB` Each, Zero Hooks)
+
+Compiling top-3 orthogonal Counterfactual basins across `B26, B30, B34` (`proj["ffn_down"]`, Rank 2 = 1 global channel + 1 coarse spatial mode) directly via `DeTangle`'s untouched `delta_surgery_seed.core.solve(A_init, Xc=Steps2_4, Xt=Step1)` (`22.4s` capture + 1-shot closed-form solve, zero backprop) yields **3 standalone `265.2 KB` FP32 Kohya `.safetensors` LoRAs** that automatically self-gate to Step 1 inside standard all-step LoRA loaders:
+
+* **Held-Out Self-Gating Fidelity (`response_metrics`):** Retains **`89.8%–100.1%`** of Step-1 target response (`cos = 0.991–1.000`) while silencing Steps 2–4 by **`4.9×–10.3×`** (`Step1/Late SNR` rises from `0.42–1.98` up to **`12.13–15.46`** on `b34_k2` / `b26_k2`).
+* **Live `2³ = 8` Fixed-Seed Corner Comparison (`s4001`, 4 NFEs, `MOSS-Image-SFT-DeBand` + `M=0.25`):**
+
+| Method | Active Steps | DINOdiv ↑ | PatchLayoutDiv ↑ | LumStructDiv ↑ | `lapRMS` ↑ | `band` ↓ | Eyeball Verdict |
+|---|---|---:|---:|---:|---:|---:|---|
+| `unreg_all4` (`λ_null = 0`) | All 4 (0 hooks) | `13.11` | `27.84` | `23.25` | `14.52` | `1.131` | Late-step leakage spawns double chalkboards on `cafe_sign` |
+| **`detangle_all4_0hooks`** | **All 4 (0 hooks)** | **`10.57`** | **`25.45`** | **`19.53`** | **`14.03`** | **`1.160`** | **Matches explicit Step-1 gate visually; beats residual ref on DINO, sharpness & banding!** |
+| `detangle_step1_only` | Step 1 (hook) | `9.07` | `23.66` | `15.82` | `13.22` | `1.142` | Clean Step-1 ceiling; virtually identical corners to `detangle_all4_0hooks` |
+| `residual_basin_ref` | Step 1 (hook) | `9.75` | `29.09` | `24.69` | `12.20` | `1.194` | `MAIDialBasinRack` residual-stream baseline |
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
