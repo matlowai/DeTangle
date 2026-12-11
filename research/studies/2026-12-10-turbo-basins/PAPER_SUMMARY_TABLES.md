@@ -1,0 +1,72 @@
+# Turbo Unclamp & Micro-LoRA Basins — Publication Summary Tables (`Exp 0`–`Exp 31`)
+
+Consolidated quantitative tables across all **32 experiments (`Exp 0`–`Exp 31`)**, **6 independent DiT architectures**, **4 zero-hook DeTangle families**, **4 MiniMax-H3 distillation paradigms**, and **3 spectral adapter regimes** (Turbo vs Style vs Anti-Distillation Training Adapter). Every value is computed directly from saved `exp*_metrics.json` artifacts and eyeball-verified on rendered contact sheets and `1:1` pixel crops.
+
+---
+
+## Table 1 — Universal Six-Family Distillation Collapse Law (`Exp 4A, 6, 9, 16A, 18A`)
+
+| DiT Architecture | Params / Blocks | Distill Form | Late Effective Rank (`PR`) | Late `E@r1` | Peak Step-1 Kick Block (`%` Depth) | AdaLN `shift` Present? | Live Mechanism Winner |
+|---|---:|---|---:|---:|---:|:---:|---|
+| **Wan 14B** (`LightX2V 4s`) | `14B` / `40` | Rank-256 LoRA (`2.50 GB`) | `17.11` (`cross_attn 10.50`) | — (`3.0×` drop) | `B28` (**`72%`** — matches ReDiverse `b*=28`) | Yes | MI verified |
+| **Ideogram 4.6** (`TurboTime 4s`) | `9.3B` / `34` | Rank-128 LoRA (`847 MB`) | `1.18–1.21` (`adaln/ffn.w2`) | **`91.2%–92.2%`** | `B26` (**`78.8%`**) | **No (Zero-Shift!)** | `5s Native Graft` (`2.63s`, faster than 4s Full!) |
+| **MOSS-Image-SFT** (`akhaliq 4s`) | `5B` / `42` | Rank-128 LoRA (`1,134 MB`) | `1.12–1.35` | **`90%+`** | `B34` (**`81.0%`**) | Yes | `1.83 MB` R1 `M=0.25` (`0.98s`) / `5s Graft` (`1.61s`) |
+| **Krea 2 Turbo** (Full-Weight!) | `13B` / `28` | Merged Diff (`26.28 GB`) | `6.8–13.0` (`68%` at `r=1`) | **`68.0%`** | `B23` (**`82.1%`**) | Yes | `9.1 MB` R1 (`2,888×` smaller!) + `M=0.25` |
+| **Qwen-Image** (`Lightning 4s`) | `20B` / `60` | Rank-64 MMDiT (`1,699 MB`) | **`1.27`** (`8s: 1.91`) | **`90.5%`** | `B51` (**`86.4%`**; `7.5×` img>txt) | Yes | MI verified |
+| **MiniMax-H3** (`LightX2V 4s`) | `22B` / `50` | Rank-128 LoRA (`1,866 MB`) | **`1.00–1.23`** (`B28–49`) | **`90.7%`** | `B43–44` (**`88.0%`** — matches ReDiverse `B45`) | Yes | `3.91 MB` R1 `M=0` (`3.55s`) / `5s Graft` (`4.61s`) |
+
+---
+
+## Table 2 — Three Distinct Spectral Adapter Regimes on the Same Backbone (`Exp 24A, 29A`)
+
+| Adapter Class | Representative Checkpoint | Early → Late Effective Rank (`PR`) | Late `E@r1` | Late Input Detector `\|v1\|` vs Turbo | Late Signed `cos_F` vs Turbo | Physical Mechanism |
+|---|---|---:|---:|---:|---:|---|
+| **Few-Step Turbo LoRA** | `IG 4.6 TurboTime v1` / `H3 LightX2V 4s` | **`4.03 → 1.73`** / **`10.30 → 1.23`** | **`81.2%`** / **`90.7%`** | `1.000` (reference) | `+1.000` (`768p: +0.15..+0.50`) | Collapses late blocks to Rank 1; `S=1` buys sharpness, `M=1` locks clones |
+| **Anti-Distill Training Adapter** | `H3 Training Adapter v1` (`155 MB` R16) | **`3.08 → 1.69`** (`\|\|dW\|\|` `1.62→3.46`) | **`81.3%`** | **`0.242` (`18σ–31σ`!)** | `+0.027` (`\|u1\| = 0.099`) | Locks onto **exact same `B28–49` Step-1 `v1` detector** with orthogonal `u1`! |
+| **Creator Style LoRA / LoKr** | `IG 4.6 Vintage R32` / `Realism V5 LoKr` | **`4.60 → 7.14`** / **`399 → 896`** | `35.1%` / **`6.1%`** | orthogonal | `~0.000` | **Expands** late-block dimensionality (`518×` higher rank than Turbo!) |
+
+---
+
+## Table 3 — Compression, Speedup & Unseen Out-of-Distribution (`CLIP-ViT-L/14` + `DINOv2`) (`Exp 17, 21, 23, 29B`)
+
+| Model & Benchmark | Arm | Size (Compression) | Steady Latency | `CLIP-ViT-L/14` ↑ | `DINOv2` Div ↑ | `PatD` ↑ | Sharp (`lap`) ↑ | Temporal `tCos` ↑ |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| **MOSS-Image 5B**<br>(`20` Unseen OOD, `440` imgs) | `1,134 MB` Full 4s (`M=1.0`) | `1,134 MB` (`1×`) | `1.78 s` | `30.06` | `10.13` | `37.45` | `13.79` | — |
+| | **★ `1.83 MB` R1 + `M=0.25`** | **`1.83 MB` (`621×`)** | **`0.98 s` (`1.82×`)** | **`30.04` (`Δ-0.02`)** | **`14.09` (`82%` gap)** | `44.91` | `14.23` | — |
+| | **★ `5s` Quality Graft (`R1→8s R4`)** | `4.47 MB + R4` | **`1.61 s` (`1.11×`)** | `29.99` | `14.16` (`83%` gap) | **`47.20`** | **`17.34` (`+26%`)** | — |
+| | `25s` Teacher (`50` NFE, CFG 3) | `0 MB` | `8.74 s` | `30.25` | `14.97` | `48.20` | `17.95` | — |
+| **Ideogram 4.6 (`9.3B`)**<br>(`8` Unseen OOD, `64` imgs) | `847 MB` Full 4s | `846.8 MB` (`1×`) | `3.01 s` | `29.15` | `15.59` (`vsTea`) | `51.80` | — | — |
+| | **★ `5s` Native Graft (`R4→Base`)** | **`26.5 MB` (`32×`)** | **`2.63 s` (faster!)** | **`29.18`** | **`12.54` (`-20% vsTea`)** | **`54.73`** | fixes `snow_owl` & `RARE BOOKS` | — |
+| | `12s` Native Teacher | `0 MB` | `5.83 s` | `29.06` | `0.00` (`vsTea`) | `53.10` | reference | — |
+| **MiniMax-H3 Video (`480p`)**<br>(`6` Unseen OOD 39f clips) | `1,866 MB` Full LightX2V 4s | `1,866 MB` (`1×`) | `5.97 s` | `28.70` | `9.90` | `42.90` | `13.23` | `0.820` |
+| | `3.91 MB` R1 `B28–49` `M=0` | **`3.91 MB` (`478×`)** | **`4.10 s`** | `27.95` | **`13.72` (`+39%`)** | **`51.81`** | `12.60` | `0.840` |
+| | **★ `5s` Graft (`R1→21 MB LX8s`)** | `25.3 MB` (`74×`) | **`5.11 s`** (`4.61s` Exp 21) | **`28.53`** | **`13.35` (`+35%`)** | `49.90` | **`13.43`** (`17.76` Exp 21) | **`0.890`** |
+| **MiniMax-H3 HD (`1280×720`)**<br>(`30` HD 39f clips, `Exp 29B`) | `1,956 MB` Full `768p v1.0` | `1,956 MB` (`1×`) | `9.12 s` | — | `13.75` | `50.86` | `14.17` | `0.943` |
+| | **★ `5s` HD Graft + `480p` Basin** | `63.5 MB` (`31×`) | `14.13 s` | — | **`24.18` (`+76%`)** | **`60.77`** | `13.57` | **`0.958`** |
+
+---
+
+## Table 4 — Zero-Hook Closed-Form DeTangle Kohya Basin LoRAs (4 DiT Families + 4 H3 Paradigms!) (`Exp 7, 10, 14, 22C, 25C, 28, 30`)
+
+| Target Family / Paradigm | Exported File Size (`×3`) | Held-Out Step-1 `cos` | Late-Step Silencing (`SNR`) | Live 0-Hook Outcome (`load_lora_for_models`) |
+|---|---:|---:|---:|---|
+| **MOSS-Image (`5B`)** (`Exp 7`) | **`265 KB`** FP32 | `0.999` | **`10.3×`** quiet | Matches Step-1 hook; beats Residual sharpness; eliminates `OPEN 24H` ghosting |
+| **Krea 2 (`13B`)** (`Exp 14`) | **`529 KB`** FP32 | **`1.000`** | **`17.2×`** (`SNR 31.1×`) | `-41%` drift vs unreg; `91%` of `BasinRack` Clockmaker DINO (`16.71`), 0 hooks |
+| **Ideogram 4.6 (`9.3B`)** (`Exp 22C, 31B`) | **`397 KB`** FP32 | **`1.000`** | **`9.2×–37.9×`** (`SNR 80.4×`) | Beats Residual on Clockmaker (`9.98 vs 9.63`), `0/8` beach dups; exact Base steady speed at `16:9` & `2K` (`6.36s`) |
+| **H3 Video — LightX2V 4s DMD** (`Exp 10`) | **`463 KB`** FP32 | `0.993` | **`53.6×`** quiet | Pixel-matches explicit Step-1 gating & fixes `-14%` unreg motion freeze |
+| **H3 Video — FastVideo VSA Data-Free 4s** (`Exp 25C`) | *same `463 KB`* (0-shot!) | — | *0 retraining* | **`32/32` clips**; beats explicit hooks (`DINO 19.29 vs 18.67`, `tCos 0.950 > 0.947` Base) |
+| **H3 Video — HyperFlow 14B (`47`-Blk Pruned)** (`Exp 30A`) | *same `463 KB`* (remapped `36→33,40→37,44→41`) | — | *0 retraining* | **Unmapped = frozen clones (`DINO 6.96, LumD 1.31`) → Remapped = `DINO 25.11` (`3.61×`), `LumD 23.19` (`17.7×`)** (`1.96×` > explicit hook `12.80`!) at **`3.79 s/clip`** |
+| **H3 Video — FastH3 8-Step v2 Data-Free** (`Exp 30B`) | *same `463 KB`* (all 8 steps!) | — | *0 retraining* | Exact Base steady speed (`5.57s` vs `5.61s`), `DINO 20.76`, `PatD 58.59`, `tCos 0.931 > 0.927` |
+| **H3-Image Native `4 MP` / `9.44 MP`** (`Exp 28`) | **`463.2 KB`** (`gate_mlp`-cal.) | `0.970–0.993` | `4.1×–8.8×` (`SNR 6.78`) | At `±2.5`, flips wooden pier at **`9.44 MP`** (`PatD 41.43`, beats Video Hook!), spotless `1:1` crops, exact Base steady speed (`8.18s`) |
+
+---
+
+## Table 5 — Style Coexistence, Triple-Stack & Ultra-High-Res Resolution-Agnostic Scaling (`Exp 24, 26, 27, 28D, 31`)
+
+| Study / Regime | Winner Configuration | Steady Speed | Key Quantitative Win | Eyeball / `1:1` Pixel Verification |
+|---|---|---:|---|---|
+| **IG 4.6 + `Realism V5` LoKr** (`Exp 24B, 27B`) | `5s Native Graft` (Style ON all 5s, Turbo S1 only) | **`2.57 s`** (`2.60×` vs 12s) | `vsOracle` **`-28%`** (`14.76 → 10.61`), `StyleMargin +1.09` | Restores creamy film shadows & `ESPRESSO €1.50` sign; beats Step-1 Style gating (`14.38s`, `12.49`) |
+| **IG 4.6 + `Vintage Beauties` R32** (`Exp 27A`) | `5s Native Graft` (Style ON all 5s, Turbo S1 only) | **`2.55 s`** (`2.45×` vs 12s) | `vsOracle` **`-22%`** (`14.41 → 11.21`), top `DINO 16.55` | `12/12` flawless (avoids even 12s Oracle's 3rd foot on `beach s5002`) |
+| **IG 4.6 Creator Triple-Stack** (`Exp 31A1`) | `5s Graft + Style + 2D Spatial Basins` | **`2.49–2.54 s`** (`+0.01–0.06s`) | Vintage `LumD +56%` (`43.12`, `vsOracle 12.21` zero dilution!); Realism `PatD 50.27` | `16/16` spotless renders (`0` dups on BOTH Vintage & Realism!) |
+| **IG 4.6 `16:9` & `2K`** (`Exp 31B`) | `1024px` Early Spatial (`s=1.2`) & `397 KB` LoRAs | `2.5s` (`16:9`) / `6.4–6.9s` (`2K`) | `16:9 PatD 46.27`; `2K DINO 17.80, PatD 43.16` | `20/20` spotless; flips pier across `16:9`; `10/10` razor-sharp `2K` `1:1` crops |
+| **H3-Image `4 MP` & `9.44 MP`** (`Exp 26, 28D`) | `18.4s` Native-4MP Basin, **`space="spatial"` (`s=1.6`)** | `3.55 s` (`4 MP`) / **`8.3 s` (`9.44 MP`)** | `4 MP`: `2.87×` DINO vs Video Basin; **`9.44 MP`: `DINO 30.23, PatD 63.60, LumD 97.56`** | Dropping `basis_ch` kills **100%** of `c0` stippling (`1:1 lap 102.7 → 14.5`); museum-grade linen & hair! |

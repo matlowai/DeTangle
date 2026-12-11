@@ -355,6 +355,66 @@ def cmd_inspect_mi(args):
         print(f"  B{b:02d} (r={r_in:3d}): E@r1={er1:.3f} | PR={pr:5.2f} | ||dW||F={frob:6.2f} | {bar}")
 
 
+def cmd_remap_blocks(args):
+    """Physically remap block indices in a .basin.safetensors or Kohya Basin LoRA for pruned transformers (e.g. HyperFlow 14B)."""
+    dropped = sorted({int(x.strip()) for x in args.dropped_blocks.split(",") if x.strip()})
+    dropped_set = set(dropped)
+    if not dropped:
+        raise ValueError("Provide at least one dropped block index via --dropped-blocks (e.g. 6,21,22)")
+
+    def shift_idx(b: int) -> int | None:
+        if b in dropped_set:
+            return None
+        return b - sum(1 for d in dropped if d < b)
+
+    basin_re = re.compile(r"^((?:basis|stds)_(?:sp\d+|ch)_b)(\d+)$")
+    lora_re = re.compile(r"^(.*?(?:blocks|layers)\.)(\d+)(\..*)$")
+
+    out_tensors = {}
+    remapped_pairs: list[tuple[int, int]] = []
+    seen_pairs: set[tuple[int, int]] = set()
+    with safe_open(args.input, framework="pt", device="cpu") as f:
+        meta = dict(f.metadata() or {})
+        for k in f.keys():
+            t = f.get_tensor(k)
+            if k == "blocks":
+                old_blks = [int(x) for x in t.tolist()]
+                new_blks = [nb for b in old_blks if (nb := shift_idx(b)) is not None]
+                out_tensors[k] = torch.tensor(new_blks, dtype=t.dtype)
+                continue
+            mb = basin_re.match(k)
+            if mb:
+                ob = int(mb.group(2))
+                nb = shift_idx(ob)
+                if nb is not None:
+                    out_tensors[f"{mb.group(1)}{nb}"] = t
+                    if (ob, nb) not in seen_pairs:
+                        seen_pairs.add((ob, nb)); remapped_pairs.append((ob, nb))
+                continue
+            ml = lora_re.match(k)
+            if ml:
+                ob = int(ml.group(2))
+                nb = shift_idx(ob)
+                if nb is not None:
+                    out_tensors[f"{ml.group(1)}{nb}{ml.group(3)}"] = t
+                    if (ob, nb) not in seen_pairs:
+                        seen_pairs.add((ob, nb)); remapped_pairs.append((ob, nb))
+                continue
+            out_tensors[k] = t
+
+    remapped_pairs.sort()
+    meta["dropped_blocks"] = json.dumps(dropped)
+    meta["remapped_from"] = os.path.basename(args.input)
+    if "blocks" in meta:
+        meta["blocks"] = json.dumps([nb for _, nb in remapped_pairs])
+    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+    tmp = args.out + ".tmp"
+    save_file(out_tensors, tmp, metadata=meta)
+    os.replace(tmp, args.out)
+    kb = os.path.getsize(args.out) / 1024.0
+    print(f"Remapped {os.path.basename(args.input)} -> {args.out} ({kb:.1f} KB | dropped={dropped} | blocks={remapped_pairs})")
+
+
 def main():
     ap = argparse.ArgumentParser(description="DeTangle Turbo Basins offline CLI")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -384,6 +444,12 @@ def main():
     p3.add_argument("--in", dest="input", required=True)
     p3.add_argument("--family", choices=["auto", "moss", "h3", "krea2", "wan", "qwen", "ig46"], default="auto")
     p3.set_defaults(func=cmd_inspect_mi)
+
+    p4 = sub.add_parser("remap-blocks", help="Remap block indices in a .basin.safetensors or Basin LoRA for pruned transformers")
+    p4.add_argument("--in", dest="input", required=True)
+    p4.add_argument("--out", required=True)
+    p4.add_argument("--dropped-blocks", required=True, help="Comma-separated dropped block indices (e.g. 6,21,22 for HyperFlow 14B)")
+    p4.set_defaults(func=cmd_remap_blocks)
 
     args = ap.parse_args()
     args.func(args)

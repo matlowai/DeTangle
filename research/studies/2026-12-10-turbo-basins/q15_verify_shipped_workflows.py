@@ -34,6 +34,7 @@ WORKFLOWS = [
     ("h3_vid", "dials_h3_turbo_unclamp_video_basins_api.json", "MiniMax-H3 39f Video (3.91 MB R1 + Basins)"),
     ("krea2", "dials_krea2_turbo_unclamp_micro_basins_api.json", "13B Krea 2 (31 MB R4 M=0.25 + Dual Basins)"),
     ("ig46", "dials_ig46_native_graft_5s_basins_api.json", "Ideogram 4.6 5s Native Graft (26.5 MB R4 -> Native + Dual Basins)"),
+    ("h3_img_4mp", "dials_h3_image_4mp_9mp_basins_api.json", "MiniMax-H3-Image Native 4MP/9.44MP (Spatial Basins s=1.6)"),
 ]
 
 
@@ -92,7 +93,7 @@ def topo_sort(api_graph: dict) -> list[str]:
     return order
 
 
-@torch.inference_mode()
+@torch.no_grad()
 def execute_api_graph(api_graph: dict, registry: dict, out_dir: Path, tag: str):
     """Execute every node in `api_graph` (intercepting SaveImage/SaveVideo to write cleanly to `out_dir`)."""
     outputs: dict[str, tuple] = {}
