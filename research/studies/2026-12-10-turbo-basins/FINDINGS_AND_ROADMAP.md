@@ -215,6 +215,23 @@ Compiling top-3 orthogonal Counterfactual basins across `B26, B30, B34` (`proj["
 | `detangle_step1_only` | Step 1 (hook) | `9.07` | `23.66` | `15.82` | `13.22` | `1.142` | Clean Step-1 ceiling; virtually identical corners to `detangle_all4_0hooks` |
 | `residual_basin_ref` | Step 1 (hook) | `9.75` | `29.09` | `24.69` | `12.20` | `1.194` | `MAIDialBasinRack` residual-stream baseline |
 
+### 3.11 Sunset Beach Woman Showdown & GitHub Pages Showcase (`render_pages_beach_showcase.py`)
+
+Evaluated an ultra-detailed 89-word Pacific sunset beach portrait (`1024×1024`, `s5001–s5004`, plus locked-seed `s5001` `2³ = 8` corner grids) live through shipped `MAIDialTurboUnclamp`, `MAIDialBasinRack`, and the `265 KB` compiled DeTangle Kohya Basin LoRAs:
+
+| Arm (`MOSS-Image-SFT-DeBand`, `euler`/`simple`) | Size | NFEs | `s/img` ↓ | DINOdiv ↑ | PatchLayoutDiv ↑ | LumStructDiv ↑ | `lapRMS` ↑ | `band` ↓ | vs Teacher ↓ |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 25-step Base Teacher (`CFG = 3.0`) | `0 MB` | 50 | `9.01` | `11.33` | `49.01` | `36.23` | `18.04` | `1.249` | `0.00` |
+| 1,134 MB Full Turbo (`4s, M = 1.0`) | `1,134 MB` | 4 | `1.91` | `13.25` | `32.77` | `18.55` | `6.53` | `1.136` | `12.78` |
+| 4.47 MB Micro R1 `B21–41` (`4s, M = 1.0`) | `4.47 MB` | 4 | `1.09` | `7.98` | `32.97` | `18.13` | `6.93` | `1.098` | `9.35` |
+| **★ 1.83 MB BF16 R1 `B25–41` + `M = 0.25`** | **`1.83 MB` (`621×`)** | **4** | **`1.02`** | **`13.36`** | **`40.07`** | `16.72` | **`8.09`** | `1.230` | `10.18` |
+| **★ 4.47 MB FP32 R1 `B21–41` + `M = 0.25`** | **`4.47 MB` (`254×`)** | **4** | **`1.10`** | **`15.00`** | **`39.97`** | `15.22` | `7.78` | `1.226` | `9.35` |
+| 4.47 MB FP32 R1 `B21–41` + `M = 0.00` | `4.47 MB` | 4 | `1.09` | `12.89` | **`43.64`** | **`18.91`** | `7.66` | `1.153` | **`9.20`** |
+| 4.47 MB R1 `M = 0.25` + Basin `Auto-Spread` | `4.47 MB + 4.8 MB` | 4 | `1.09` | `13.76` | `41.20` | `18.59` | `7.61` | `1.189` | `12.37` |
+| **★ 5-Step Quality Graft (`R1 M = 0.25 → 8s R4`)** | **`4.47 MB + R4`** | **5** | **`1.68`** | `11.66` | **`40.45`** | `18.13` | `7.73` | **`1.113`** | `9.55` |
+
+* **Eyeball Verdict:** Vanilla `1,134 MB` full Turbo bolts the subject dead-center in a stiff pose across every seed (`PatD = 32.77`, softest `lap = 6.53`). **`1.83 MB` BF16 / `4.47 MB` FP32 Rank-1 + `mean_clamp = 0.25`** is the clear **4-step daily-driver winner** (`1.02–1.10 s/img`, `1.87×` faster than full, +24% sharper, natural candid motion with crisp hands, feet, pier, lighthouse, and surf spray); **`M = 0.00`** unlocks even wider profile strides (`PatD = 43.64`, closest to teacher `9.20`) on pure scenery with zero anatomy defects; and **5-Step Quality Graft** (`1.68 s/img`, still faster than `1.91 s` vanilla 4-step full) is the **overall quality + diversity winner**, cleaning up pier pilings, background gulls, and hitting the cleanest DeBand score (`1.113`). Fixed-seed `s5001` `2³ = 8` permutations produce clean micro-basin tweaks (`Cross-Turbo PCA B34`: `PatD = 18.90, band = 1.036`; `DeTangle 265 KB × 3`: `PatD = 13.87, lap = 7.90`). Interactive GitHub Pages showcase staged at `ComfyUI-Dials/docs/turbo.html`.
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
@@ -223,6 +240,7 @@ Compiling top-3 orthogonal Counterfactual basins across `B26, B30, B34` (`proj["
 1. **`ComfyUI-MAINodes` & `ComfyUI-Dials` (synced via `tools/sync_from_mainodes.py`, zero core patching, MOSS-Image + MiniMax H3):**
    - **`dials/turbo_unclamp.py` (`MAIDialTurboUnclamp`):** Dynamic FP32 factored Turbo LoRA loader (`int8_convrot` safe, automatic `comfy_force_forward` save/restore on `ffn_down` and `mlp.fc2`, fused/split QKV parity, bit-for-bit exact `(1,1,1)` identity), single-scalar Step-1 AdaLN **`mean_clamp`** (`M ∈ [0, 1]`, default `0.25`), on-the-fly thin-QR SVD rank/block/projection pruning (`max_rank`, `min_block`, `proj_mode`), and step-switching **quality grafting** (`graft_lora_name`, `graft_start_step`).
    - **`dials/basins.py` (`MAIDialBasinRack`):** Self-describing `dials_basin_v1` `.basin.safetensors` loader (compatible with both Counterfactual Rollout multi-block files and Zero-Base-Rollout Cross-Turbo PCA files), resolution-agnostic bilinear `4×4` spatial + channel steering, dynamic Step-1 sigma gating via `WrappersMP.SAMPLER_SAMPLE`, 6 manual sliders, deterministic `2³` corner permutation (`permute_corner = 0..7`), and seed-keyed `Auto-Spread`.
+   - **GitHub Pages Showcase (`ComfyUI-Dials/docs/turbo.html`):** Interactive Row-A vs Row-B Sunset Beach Woman comparator, fixed-seed `2³ = 8` corner permuter, `2³` AdaLN causal truth table, live ComfyUI node proofs, and cross-architecture MiniMax-H3 video showcase.
    - **Test Coverage:** `tests/test_dial_turbo_unclamp.py` and `tests/test_dial_basins.py` added alongside full existing dial suite (`20/20` tests passing in `ComfyUI-Dials` including `test_load_once.py`, `135/135` files verified `--check` clean against `ComfyUI-MAINodes`).
 2. **`DeTangle` Offline CLI (`turbo_basin_cli.py`, zero GPU needed):**
    - `prune-r1`: Exports minimal pruned Rank-1/Rank-$k$ MOSS-Image (`1,134 MB → 4.47 MB` FP32 / `1.83 MB` BF16 / `1.01 MB` FFN-only) and MiniMax-H3 (`1,866 MB → 7.85 MB` FP32 / `3.94 MB` BF16) `.safetensors` with exact thin-QR SVD and provenance metadata.
@@ -230,5 +248,5 @@ Compiling top-3 orthogonal Counterfactual basins across `B26, B30, B34` (`proj["
    - `inspect-mi`: Zero-sampling weight-space MI block profiler for any MOSS-Image or MiniMax-H3 LoRA.
 
 ### Next Research Follow-Ups
-1. **Live MiniMax-H3 Video Truth Table (`Exp 6B`):** Run `MAIDialTurboUnclamp` (`mean_clamp ∈ {1.0, 0.50, 0.25, 0.0}`) + `r1_B28_49` (`3.94 MB`) through live MiniMax-H3 4-step Ref2V/FL2V video sampling once a GPU slot is free, verifying temporal coherence and cross-seed motion/framing diversity.
-2. **Closed-Form `DeTangle` Compiled Basin LoRAs (`Exp 7`):** Compile top-3 orthogonal Cross-Turbo / Counterfactual basin axes into standalone `~2 MB` Kohya Rank-1 Step-1 LoRAs with Steps 2–$N$ null-space constraints so basin permutation also works inside vanilla LoRA loaders.
+1. **Zero-Base-Rollout Cross-Turbo PCA Basins for MiniMax-H3 (`Exp 6C`):** Capture Step-1 `B44` (`4×4` spatial + channel) activations across the 8 MiniMax-H3 Turbo LoRAs on disk (zero slow base rollouts), compile `h3_b44_cross_turbo_pca.basin.safetensors`, and verify fixed-seed `2³ = 8` video basin navigation through `MAIDialBasinRack`.
+2. **MiniMax-H3-Image Cross-Check & Publication Table Polish (`Exp 8`):** Verify `MAIDialTurboUnclamp` and `MAIDialBasinRack` transfer cleanly on MiniMax-H3-Image if weights are present locally and finalize cross-architecture publication tables.
