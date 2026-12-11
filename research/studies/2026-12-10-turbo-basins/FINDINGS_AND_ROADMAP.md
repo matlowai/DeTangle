@@ -301,6 +301,18 @@ Streaming `krea-2-raw-plus-distill-s71 − krea-2-raw` (exact BF16) through GPU 
 
   - **Eyeball & Mechanistic Takeaway:** Unclamping `M=1.0 → 0.25` lifts fixed-seed `s5001` Clockmaker 8-corner diversity by **`+43%`** (`13.10 → 18.67`), and chaining `M=0.25 → BasinRack` opens dramatic new studio lighting (including a sunlit side window on `clockmaker s5004`, `LumD = 44.36`, and wet-sand reflection pools on `beach s5002`) while restoring sharpness (`lap 13.75 → 14.21`). Even more remarkably, **`9.1 MB` R1 (`2,888×` smaller) → `BasinRack`** matches or beats unclamped R4 on both cross-seed `DINO` (`19.75`, `clockmaker 26.47`) and fixed-seed 8-corners (`12.47`, sharpest `lap = 15.00`) because Rank-1 truncation intrinsically strips away the secondary mode-clamping bias carried in ranks 2–4. Honest limitation: on the hyper-specified 89-word Beach prompt, fixed-seed `B17–23` steering (`61%–82%` depth) stays subtler (`PatD 15.1–16.7`) because global shoreline geometry commits upstream (`B0–12`), making cross-seed `M=0.25` or `9.1 MB` R1 + `Auto-Spread` the strongest beach recipe on Krea 2.
 
+### 3.19 `Exp 14` — `DeTangle` Compiled Zero-Hook Self-Gating `529 KB` Kohya Basin LoRAs for 13B Krea 2 (100% Symmetrical 3-Architecture Matrix!)
+
+Applying untouched `delta_surgery_seed.core.solve(A_unreg, Xc=Steps2_4, Xt=Step1)` to 13B Krea 2's `16,384`-dim SwiGLU `blocks.{17,20,23}.mlp.down` (`45.2s` capture) exports **3 standalone `529.2 KB` FP32 Kohya `.safetensors` Basin LoRAs** (`krea2_detangle_basin_{1,2,3}_r2_fp32.safetensors`, `3/3` keys patched natively via plain vanilla `comfy.sd.load_lora_for_models` with ZERO activation hooks):
+
+| Architecture (`DeTangle` Compiled Zero-Hook Kohya Basins) | Target Layer (`D_in → D_out`) | File Size (each) | Held-Out Early Retained (`cos`) | Late-Step Silencing | Peak Early/Late `SNR` | Live 0-Hook Proof |
+|---|---|---:|---:|---:|---:|---|
+| **MOSS-Image (5B)** (`Exp 7`) | `B26,30,34` `ffn_down` (`10240→3840`) | `265.2 KB` | `0.90–1.00` (`0.991–1.000`) | `4.9×–10.3×` | `15.46×` | Beats residual steering on sharpness (`14.03 vs 12.20`) & removes double-chalkboard leakage |
+| **MiniMax-H3 Video (50-blk)** (`Exp 10`) | `B36,40,44` `mlp.fc2` (`14336→5376`) | `463.2 KB` | `0.993–1.007` (`0.999–1.000`) | **`27.0×–53.6×`** | **`51.15×`** | Matches explicit Steps 1–2 gating pixel-for-pixel (`mot 8.17 vs 8.17`), eliminates `-14%` motion freeze |
+| **Krea 2 (13B Full-Weight)** (`Exp 14`) | `B17,20,23` `mlp.down` (`16384→6144`) | `529.2 KB` | **`0.991–1.023` (`0.997–1.000`)** | **`3.5×–17.2×`** | **`31.09×`** | Vanilla `load_lora_for_models` matches explicit Step-1 gating (`-41%` pixel drift `MAE 4.08 vs 6.87`; Clockmaker `DINO 16.71` = `91%` of `BasinRack`) |
+
+* **Honest Trade-Off:** Standard Rank-2 Kohya LoRAs cleanly swap studio lamps (curved gooseneck vs upright bell-dome), poses, and contrast with zero custom runtime nodes, whereas `MAIDialBasinRack`'s explicit `4×4` spatial tensor preserves wider complex background shifts on dense landscapes (`beach PatD 15.10 vs 7.89`).
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
@@ -309,7 +321,7 @@ Streaming `krea-2-raw-plus-distill-s71 − krea-2-raw` (exact BF16) through GPU 
 1. **`ComfyUI-MAINodes` & `ComfyUI-Dials` (synced via `tools/sync_from_mainodes.py`, zero core patching, 3-family parity across MOSS-Image, MiniMax H3, and Krea 2):**
    - **`dials/turbo_unclamp.py` (`MAIDialTurboUnclamp`):** Dynamic FP32 factored Turbo LoRA loader (`int8_convrot` safe, automatic `comfy_force_forward` save/restore on `ffn_down` and `mlp.fc2`, `diffusion_graphs` save/restore and optional `.diff`/aux keys on Krea 2 `SingleStreamDiT`, fused/split QKV parity, bit-for-bit exact `(1,1,1)` identity), single-scalar Step-1 AdaLN **`mean_clamp`** (`M ∈ [0, 1]`, default `0.25`), on-the-fly thin-QR SVD rank/block/projection pruning (`max_rank`, `min_block`, `proj_mode`), and step-switching **quality grafting** (`graft_lora_name`, `graft_start_step`).
    - **`dials/basins.py` (`MAIDialBasinRack`):** Self-describing `dials_basin_v1` `.basin.safetensors` loader (MOSS-Image, MiniMax H3 video/image, and Krea 2 `SingleStreamDiT`), resolution-agnostic bilinear `4×4` spatial + channel steering, `1/sqrt(N)` multi-block normalization, dynamic Step-1 sigma gating via `WrappersMP.SAMPLER_SAMPLE`, 6 manual sliders, deterministic `2³` corner permutation (`permute_corner = 0..7`), and seed-keyed `Auto-Spread`.
-   - **GitHub Pages Showcase (`ComfyUI-Dials/docs/turbo.html`):** Interactive Row-A vs Row-B Sunset Beach Woman comparator, fixed-seed `2³ = 8` corner permuter, `2³` AdaLN causal truth table, live ComfyUI node proofs, MiniMax-H3 video + video→image transfer, and full-weight 13B Krea 2 extraction + chained synergy proofs.
+   - **GitHub Pages Showcase (`ComfyUI-Dials/docs/turbo.html`):** Interactive Row-A vs Row-B Sunset Beach Woman comparator, fixed-seed `2³ = 8` corner permuter, `2³` AdaLN causal truth table, live ComfyUI node proofs, MiniMax-H3 video + video→image transfer, and full-weight 13B Krea 2 extraction, chained synergy, and zero-hook `529 KB` DeTangle LoRA proofs.
    - **Test Coverage:** `tests/test_dial_turbo_unclamp.py` and `tests/test_dial_basins.py` cover MOSS-Image, MiniMax H3, and Krea 2 alongside the full existing dial suite (`135/135` files verified `--check` clean against `ComfyUI-MAINodes`).
 2. **`DeTangle` Offline CLI (`turbo_basin_cli.py`, zero GPU needed):**
    - `prune-r1`: Exports minimal pruned Rank-1/Rank-$k$ MOSS-Image (`1,134 MB → 4.47 MB` FP32 / `1.83 MB` BF16 / `1.01 MB` FFN-only) and MiniMax-H3 (`1,866 MB → 7.85 MB` FP32 / `3.94 MB` BF16 / `21.37 MB` Pika R4) `.safetensors` with exact thin-QR SVD and provenance metadata.
@@ -317,4 +329,4 @@ Streaming `krea-2-raw-plus-distill-s71 − krea-2-raw` (exact BF16) through GPU 
    - `inspect-mi`: Zero-sampling weight-space MI block profiler for any MOSS-Image or MiniMax-H3 LoRA.
 
 ### Status
-All eleven queued GPU verification stages (`Q1`–`Q11`) and fourteen core research experiments (`Exp 0`–`Exp 13`) are complete, eyeball-verified, and reflected in shipped 3-family `ComfyUI-MAINodes` / `ComfyUI-Dials` nodes, offline `DeTangle` CLI tooling, and the interactive GitHub Pages showcase (`ComfyUI-Dials/docs/turbo.html`).
+All twelve queued GPU verification stages (`Q1`–`Q12`) and fifteen core research experiments (`Exp 0`–`Exp 14`) are complete, eyeball-verified, and reflected in shipped 3-family `ComfyUI-MAINodes` / `ComfyUI-Dials` nodes, offline `DeTangle` CLI tooling, and the interactive GitHub Pages showcase (`ComfyUI-Dials/docs/turbo.html`) — completing a 100% symmetrical 6×3 proof matrix across MOSS-Image, MiniMax-H3, and 13B Krea 2.
