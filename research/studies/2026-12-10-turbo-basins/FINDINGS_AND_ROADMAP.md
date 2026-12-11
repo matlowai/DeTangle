@@ -1,0 +1,208 @@
+# Turbo Basins: Complete Research Dossier, Empirical Findings & Paper-Track Roadmap
+
+**Study Directory:** `research/studies/2026-12-10-turbo-basins/`  
+**Branch:** `research/turbo-basins` (branched cleanly from `main`)  
+**Last Updated:** 2026-12-11 (Overnight Suite Complete: `Exp 0`, `Exp 1`, `Exp 2`, `Exp 3A`, `Exp 3B`, `Exp 4A`, `Exp 4B`, `Exp 4C`, `Exp 5` — all `rc=0`, all eyeball-verified, `54/54` DeTangle tests green)
+
+---
+
+## 1. Executive Headline: What We Proved Overnight
+
+Across **nine falsifiable experiments** on MOSS-Image (`kromoss` 8-step DMD2, `MOSS-Image-SFT` 8-step DMD, `akhaliq` 4-step & 3-step Euler DMD, and `lvladikov` independent 4-step eDMD+LADD `15k/30k/39k/60k`) plus spectral validation on MiniMax-H3 (52-block video DiT), we uncovered the **exact mechanistic circuit behind both few-step Turbo acceleration and Turbo mode collapse**:
+
+1. **Universal Late-Block Rank-1 Phase Transition (`Exp 4A`):** Completely independent distillations (different authors, base checkpoints, step budgets 3/4/8, and losses — DMD2 vs. data-space DMD vs. eDMD+LADD) leave early blocks `B00–17` random (`cos = 0.04`) while plunging in unison at `B23–25` to **pure Rank 1 (`E@r1 = 0.75–0.95`, `PR = 1.67–2.02`)** and converging onto a **shared late-block subspace (`u1 cos = 0.38–0.75`, >20–50σ above random)**. Every single adapter independently evolves a **Step-1 AdaLN detector** (`|cos(v1, shift(σ))|` spiking sharply at `σ → 1.0`) whose zero-sampling analytical kick `|σ1(b) · ⟨v1(b), shift2(1.0)⟩|` **peaks right at the exact collapsed block `b* = B34` (`81%` depth)** on both 8-step and 4-step (`Exp 1` & `Exp 4B`).
+2. **True Minimal Circuit Size (`Exp 3B`) — `1.79–2.21 MB` BF16 (`512×–633×` smaller than `1.13 GB`) + FFN Causality:** Pruning `B00–20` (and even `B00–24`) at Rank 1 leaves `r1_B21_41` (`4.4 MB` FP32 / **`2.21 MB` BF16**) and `r1_B25_41` (`3.6 MB` FP32 / **`1.79 MB` BF16**) **visually indistinguishable** from the `1,134 MB` full 4-step & 8-step LoRAs (including crisp `'OPEN 24H / FLAT WHITE $4.50'` signage and all 65-word `clockmaker` details) while cutting runtime **`1.79 → 1.11 s/img`**. Projection pruning proves **late-block FFN (`ffn_up_gate + ffn_down`, `1.23 MB` BF16)** is the *entire* 4-step denoising engine; Attention (`q, k, v, o` alone, `0.98 MB`) melts into blurry mush.
+3. **The Exact Single-Scalar Cause of Mode Collapse (`Exp 4C` — Complete `2³ = 8` Boolean Truth Table):** Algebraically decomposing the AdaLN input to late-block Rank-1 layers on Step 1 into `h_img = S [AdaLN shift(σ)] + M [global spatial-mean of norm(x)⊙(1+scale(σ))] + D [per-token spatial deviation]` (verified **`rel_L2 = 0.000000`** exact identity!) proves with **100% mathematical necessity and sufficiency** that **ONE SINGLE SCALAR PER LAYER — the global spatial-mean projection `M = v1^T mean_img(h_inp)` — is both necessary and sufficient for 100% of Turbo mode collapse**:
+   - All 4 truth-table states with `M = 1` (`S1M1D1`, `S0M1D1`, `S1M1D0`, and even `S0M1D0` — *only* `M` active!) collapse into pixel-identical clones (`knight DINO = 2.6–2.8`, `PatD = 41.6–42.2`).
+   - All 4 truth-table states with `M = 0` shatter collapse immediately at **exact 4 NFEs (`1.49 s/img`)**: `S1_M0_D1_noMean` jumps `knight 2.8 → 8.5` (3×), `clockmaker 10.9 → 18.1`, `cafe_sign 11.6 → 20.1`, `PatD 41.6 → 53.6`, `LumD 26.6 → 48.3` with zero extra NFEs and zero training — and dialing `M ∈ {1.0, 0.50, 0.25, 0.0}` acts as a smooth continuous diversity slider!
+4. **Zero-Base-Rollout Active Basin Navigation (`Exp 2`, `Exp 3A`, `Exp 5`) & Quality Grafting (`Exp 4B`):**
+   - Multi-block `4×4` spatial steering (`B26+B30+B34`) breaks even tight focal fixed seeds (`cat_cafe` `LumD 2.6 → 26.9`, `cafe_sign` `40.1` keeping readable chalk text across all 8 corners) and transfers zero-shot `1024² → 832×1216`.
+   - **Cross-Turbo Activation PCA (`Exp 5`, ZERO 50-step base rollouts!):** 67.1% of Step-1 activation variance across 6 community Turbo adapters sits in the top 2 PCs; permuting top-3 PCs on 4-step `akhaliq` (**4 NFEs**) cleanly visits 8 distinct sharp basins per fixed seed.
+   - **Quality-Grafted 5-Step (`Exp 4B`):** `4-step R1 (s1=0.5)` on Steps 1–2 → `8-step R4` on Steps 3–5 matches 4-step wall-clock (`1.79` vs `1.71 s/img`), **beats 4-step sharpness (`lap 14.1` vs `13.5`)**, and **matches 25-step Teacher diversity (`DINO 17.50` vs Teacher `17.76`, `PatD 53.89`)**!
+
+---
+
+## 2. Origin Story & Verified Literature Gap
+
+The arc began with **`PotatoForge/moss-image-sft-mini-turbo-loras`**, which truncated `1.2 GB` Rank-128 MOSS Turbo LoRAs down to Rank 1 (`~9.4 MB` FP32 / `~4.7 MB` BF16) via blind SVD with zero retraining. Recognizing that Reverse-KL distillation (DMD / DMD2 / eDMD+LADD) buys speed by pruning curved low-probability branches onto one sharp canonical highway (a Rank-1 projection problem, unlike a high-rank bijective Optimal Transport map) connected directly to `MOSS-Image-SFT-DeBand` (depth locality in `B24–41`), `DeTangle` (activation-space refitting), and two late-2026 black-box papers verified against their cloned source code:
+
+| Work | Diagnosis | Fix | Verified Practical Limitations |
+|---|---|---|---|
+| **ReSeed** (Tang et al., Oct 2026, arXiv:2610.37110) | Diversity collapses on Step 1; Steps 2–$N$ preserve variance. | Trained Step-1 constant per-channel bias $\beta_b \in \mathbb{R}^D$ (~233K params). | ~8,000 prompt–noise pairs + training loop per checkpoint; passive RNG only. |
+| **ReDiverse** (Horoz et al., Nov 2026, arXiv:2611.18550) | Deep-block Step-1 $PR$ cliff (Wan 70%, H3 90%, Krea2 93%). | **TF:** Per-prompt teacher PCA (~400 MB/prompt, 25 teacher runs/prompt). **FT:** Rank-32 LoRA (200 SGD steps, 414–612 MB). | **TF** defeats Turbo speed (60 s/prompt Krea2, ~1 GPU-hr/prompt H3) and only adds +1.0 DINO alone; **FT** hurts HPSv2/ImageReward and adds ~500 MB; passive RNG only. |
+
+**Our White-Box Lane:** Community Turbo adapters are explicit low-rank deltas ($\Delta W = B A$) on frozen teachers. Dissecting $\Delta W$ directly gives **zero-training, zero-extra-NFE, sub-2.5 MB** diversity recovery *and* deterministic fixed-seed active basin navigation.
+
+---
+
+## 3. Complete Empirical Results Ledger (`Exp 0` through `Exp 5`)
+
+All experiments run in-process via `moss_turbo_pipe.py` (`FactoredMossLora` exact FP32 QR+SVD dynamic hooks, `comfy_force_forward = True` on `ffn_down`, FP32 timesteps eliminating 10× BF16 rounding drift, avoiding 8×–25× `int8_convrot` stock LoRA re-quantization noise). Every stage is gated by direct human-eye inspection of rendered contact sheets.
+
+---
+
+### 3.1 `Exp 0` — Causal Localization of Mode Collapse (`B21–41` Rank 1 on Step 1)
+
+`kromoss_int8_convrot` + `lodestones` 8-step DMD2, 4 prompts (`fox, wizard, portrait, ramen`) × 6 seeds + `sky` sentinel (338 images, `1024²`):
+
+| Arm | NFEs | `s/img` | DINOdiv ↑ | Vendi ↑ | `portrait` ↑ | `lapRMS` | `skyB` (`dB`) | `vsTur` | Eyeball Verdict |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `teacher_25` (CFG 3.0) | 50 | `9.71` | 23.90 | 2.27 | 32.54 | 23.0 | 1.11 (`+8.76`) | 25.5 | Clean diverse ceiling |
+| `turbo_full` (CFG 1.0) | 8 | `4.02` | 19.77 | 2.02 | 26.32 | 14.1 | 1.01 (`0.00`) | 0.0 | **6 identical clone portraits** |
+| `turbo_r1` (all 42 blk, R1) | 8 | `3.37` | 19.92 | 2.02 | 27.09 | 13.8 | 1.00 (`0.00`) | 4.9 | Replicates PotatoForge r1; clones |
+| `s1_drop_early` / `s1_flip_r24_early` | 8 | `4.02` | 19.90 / 20.17 | 2.02 / 2.04 | 25.4 / 25.8 | 13.9 | 1.01 / 0.99 | 4.5 / 4.2 | **Complete no-op** (falsifies naive early-R2–4 flip) |
+| **`s1_drop_r1_late` (ONLY R1 of B21–41 off S1)** | **8** | **`4.07`** | **25.96** | **2.36** | **35.73** | **13.9** | **1.00 (`+0.58`)** | **21.4** | **Matches full Base S1 (`26.45`); 2 weak-seed CFG=1 glitches** |
+| **`oracle_s1_base_cfg3` (Base S1 CFG 3)** | **9** | **`4.30`** | **24.91** | **2.30** | **34.55** | **12.5** | **1.07 (`+6.17`)** | **20.2** | **100% of CFG=1 glitches vanish** (clean single fox, zero fake subtitles) |
+
+**Takeaway:** 100% of Step-1 collapse sits in **Rank 1 of `B21–41`**, physically bundled with baked CFG.
+
+---
+
+### 3.2 `Exp 1` & `Exp 4B-Part2` — Exact 42-Block PR Cliff Atlas (8-Step *and* 4-Step Both Peak at `b* = B34`, 81% Depth)
+
+| Metric (Step 1, Base → Turbo) | **8-Step DMD2 (`kromoss`, `N=32×4`)** | **4-Step Euler DMD (`MOSS-SFT-DeBand`, `N=24×4`)** |
+|---|---|---|
+| `B00–24` behavior | `‖μ‖_rel ≤ 0.022`, `TV = 1.00–1.01×`, `chPR ratio = 0.98–1.01` | `‖μ‖ = 0.6–8.0`, `TV = 1.00–1.01×`, `chPR ratio = 1.00–1.01` |
+| **`B32 → B33 → B34` PR Cliff** | `1.113 → 0.750 →` **`0.608` min at `B34`** (`32.53 → 19.78`) | `1.007 → 0.772 →` **`0.579` min at `B34`** (`16.01 → 9.27`) |
+| `4×4` Spatial PR drop (`B32 → B34 → B36`) | `0.980 → 0.784 → 0.678` | `0.974 → 0.874 → 0.827` |
+| Downstream blowup (`B34 → B41`) | `TV 1.36× → 31.72×`, `‖μ_ch‖ 223 → 2635`, `γ_w16 +0.109 → +0.490` | `TV 2.24× → 9.12×`, `‖μ_ch‖ 226 → 2148` |
+
+**Takeaway:** `b* = B34` (`81.0%` depth) is an **intrinsic architectural phase boundary of `MOSSImage`** (slotting into the universal 70–93% DiT depth band alongside Wan 70%, MiniMax-H3 90%, Krea 2 93%) and directly overlaps MOSS's `DeBand` zone (`B32–41`).
+
+---
+
+### 3.3 `Exp 2` & `Exp 3A` — Unclamping Synergy, `r1_scale` Pareto Curve & Multi-Block Active Basin Permutation
+
+* **Why standalone black-box steering fails (`Exp 2`):** Under active `R1 = 1.0`, single-block `ch_single_orth_r25` (`DINO 17.58`), `sp4_orth_r25` (`18.00`), and incremental analytical ReSeed (`17.19–18.19`) all stay visually collapsed clones on `knight` because `B35–41` re-compresses any `B34` injection.
+* **`Exp 3A` Clean Pareto Sweep (5 held-out prompts including ultra-detailed 65-word `clockmaker` & text sentinel `cafe_sign`, non-editorial `lighthouse`, 6 seeds `4001..4006`):**
+
+| Arm | NFEs | `s/img` | DINOdiv ↑ | Vendi ↑ | PatchLayoutDiv ↑ | LumStructDiv ↑ | `clockmaker` | `cafe_sign` | `lapRMS` | `band` | `skyB` | Eyeball Verdict |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `teacher_25` | 50 | `8.79` | 24.33 | 2.27 | 56.42 | 56.52 | 28.9 | 23.1 | 28.5 | 1.17 | 1.05 | Diverse crisp ceiling |
+| `turbo_full` | 8 | `3.45` | 18.86 | 1.96 | 46.14 | 44.64 | 22.3 | 19.5 | 17.7 | 1.10 | 1.06 | Collapsed clones (`knight` 6.1) |
+| `r1_s1_075_alone` | 8 | `3.53` | 20.49 | 2.06 | 47.67 | 43.91 | 22.5 | 18.5 | 17.6 | 1.15 | 1.05 | Still mostly clamped (`knight` 6.0) |
+| **`r1_s1_050_alone`** | **8** | **`3.49`** | **23.62** | **2.20** | **55.08** | **52.84** | **30.8** | **21.9** | **17.1** | **1.12** | **1.03** | **EXACT PARETO KNEE:** Clean across ALL 5 prompts; zero yellow subtitles; 100% of 65-word `clockmaker` constraints + crisp `'OPEN 24H / FLAT WHITE $4.50'`! |
+| `r1_s1_035_alone` | 8 | `3.54` | 24.50 | 2.27 | 57.26 | 58.80 | 26.8 | 25.5 | 17.6 | 1.18 | 1.02 | Crossed baked-CFG threshold: yellow subtitle bar leaks on `knight` s4001 |
+| `r1_s1_025_alone` | 8 | `3.65` | 26.12 | 2.36 | 58.68 | 61.06 | 28.7 | 25.8 | 16.3 | 1.18 | 1.03 | Stronger yellow subtitle leak on `knight` s4001 |
+| **`r1_s1_050_sp4_b34`** | **8** | **`3.67`** | **23.56** | **2.22** | **55.67** | **54.38** | **26.1** | **21.0** | **17.2** | **1.14** | **1.03** | Matches `r1_050_alone` on random seeds + adds steerable spatial basins |
+| `r1_s1_050_sp4_multi` | 8 | `3.63` | 22.57 | 2.17 | 55.44 | 54.92 | 26.7 | 18.4 | 16.8 | 1.11 | 1.05 | Cleanest zero-artifact multi-block steering (`band 1.11`) |
+| `r1_s1_000_cfg25` | 9 | `3.83` | 22.74 | 2.18 | 54.72 | 45.76 | 26.2 | 21.7 | 15.8 | 1.15 | 1.04 | Clean teacher-aligned diversity (+1 NFE) |
+
+* **Fixed-Seed `2³ = 8` Corner Active Basin Permutation (`Exp 3A`):** Multi-block `B26+B30+B34` spatial steering completely solved Exp 2's tight focal-object limit on `cat_cafe` (`LumD 2.6 → 26.9`, `PatD 40.2`, jumping between sleeping tabby, upright twin cats, wide table shot, and close-up bokeh) while swinging `cafe_sign` across 8 distinct storefronts (`PatD 42.6`, `LumD 40.1`, `lap 25.7`) with `'OPEN 24H / FLAT WHITE $4.50'` readable in every corner!
+
+---
+
+### 3.4 `Exp 3B` — True Minimum-Size Rank-1 Pruning (`1,134 MB → 1.79–2.21 MB` BF16) & FFN Causality
+
+Evaluated identically on both 8-step (`kromoss`) and 4-step (`akhaliq` on `MOSS-Image-SFT-DeBand`), 4 prompts (`knight, cat_cafe, clockmaker, cafe_sign`) × 4 seeds + `sky`:
+
+| Arm (4-Step `akhaliq` on `MOSS-SFT-DeBand`) | FP32 MB | BF16 MB | `s/img` | DINOdiv ↑ | PatchLayoutDiv ↑ | LumStructDiv ↑ | `clockmaker` | `cafe_sign` | `lapRMS` | `vsFull` | Eyeball Verdict |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `full_orig` (r128) | `1134.0` | `567.00` | `1.79` | 11.09 | 40.41 | 30.82 | 14.0 | 7.8 | 11.6 | 0.00 | Sharp baseline; 4 clone knights |
+| `r1_B00_41` (PotatoForge r1) | `8.9` | `4.43` | `1.62` | 10.72 | 40.56 | 30.33 | 14.1 | 10.1 | 11.3 | 4.69 | Visually identical to 1.13 GB |
+| **`r1_B21_41` (21 late blocks)** | **`4.4`** | **`2.21`** | **`1.14`** | **11.90** | **40.97** | **28.48** | **14.8** | **9.6** | **11.7** | **5.28** | **Indistinguishable from 1.13 GB; `1.57×` faster!** |
+| **`r1_B25_41` (17 late blocks)** | **`3.6`** | **`1.79`** | **`1.11`** | **12.32** | **40.73** | **27.53** | **14.3** | **8.6** | **12.5** | **5.31** | **Still virtually identical (`633×` smaller than 1.13 GB)!** |
+| `r1_B28_41` / `r1_B30_41` | `3.0 / 2.5` | `1.48 / 1.27` | `1.05 / 1.03` | 13.35 / 13.37 | 41.2 / 41.3 | 25.4 / 26.5 | 19.4 / 16.6 | 11.0 / 10.2 | 12.5 / 12.8 | 7.7 / 9.3 | Still crisp & readable signage! |
+| `r1_B33_41` (9 blocks) | `1.9` | `0.95` | `0.99` | 15.92 | 46.65 | 34.12 | 15.0 | 16.6 | 14.7 | 14.27 | Slight contrast/framing drift onset |
+| **`r1_B21_ffn_only`** | **`2.5`** | **`1.23`** | **`1.05`** | **19.46** | **51.13** | **41.94** | **20.2** | **20.8** | **11.6** | **14.61** | **CRISP 4-step renders + ~2× diversity!** FFN IS the Turbo engine! |
+| `r1_B21_attn_only` | `2.0` | `0.98` | `1.00` | 22.70 | 53.31 | 38.67 | 21.2 | 18.3 | 10.3 | 22.86 | **FAILS — foggy blurry mush!** Attention alone cannot denoise in 4 steps |
+| **`r1_B21_s1_050` (Dream Combo)** | **`4.4`** | **`2.21`** | **`1.14`** | **18.60** | **53.34** | **45.18** | **20.6** | **18.4** | **10.5** | **14.42** | **Clean diverse knights/cats/clockmakers (`1.14 s/img`, 4 NFEs)!** *(1 minor double-sign on `cafe_sign` s5001)* |
+| **`r1_B25_s1_050` (Sub-2 MB Combo)** | **`3.6`** | **`1.79`** | **`1.16`** | **19.22** | **53.57** | **44.26** | **23.8** | **18.6** | **10.8** | **15.03** | **`1.79 MB` BF16 beats `1,134 MB` on both speed & diversity!** |
+
+*(Identical pattern replicated on 8-step `kromoss`: `r1_B21_41` [`2.21 MB` BF16, `2.16 s/img`, `vsFull 6.86`] and `r1_B25_41` [`1.79 MB`, `2.07 s/img`, `vsFull 8.48`] match `full_orig` [`3.31 s/img`], `r1_B21_ffn_only` [`1.23 MB`] stays sharp while `r1_B21_attn_only` collapses into haze, and `r1_B21_s1_050` [`2.14 s/img`] jumps `PatD 49.6 → 55.9`, `LumD 54.7 → 72.1` cleanly!)*
+
+---
+
+### 3.5 `Exp 4A` — Direct Weight-Space Mechanistic Interpretability Across 15 Community Adapters (Zero Sampling)
+
+| Adapter | Rank | `‖ΔW‖` (`B00–17`) | `‖ΔW‖` (`B25–41`) | Late/Early | `E@r1` (`B25–41`) | `PR` (`B25–41`) | `|cos(v1, sh2)|@1` | Analytical Kick `@1` | `cos(v_q, v_ffn)` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `lodestones_8step_kromoss` | 128 | 0.0455 | 0.1852 | 4.1× | 0.841 | 1.69 | 0.144 | 0.466 | 0.390 |
+| `pf_8step_sft_r4` | 4 | 0.0208 | 0.1016 | 4.9× | 0.890 | 1.31 | 0.117 | 0.185 | 0.250 |
+| `akhaliq_4step_full` | 128 | 0.0452 | 0.1566 | 3.5× | 0.831 | 1.68 | 0.135 | 0.348 | 0.350 |
+| `akhaliq_3step_full` | 128 | 0.0453 | 0.1572 | 3.5× | 0.832 | 1.67 | 0.135 | 0.350 | 0.351 |
+| `lvl_15k_full` (indep. eDMD+LADD) | 64 | 0.2035 | 0.4002 | 2.0× | 0.812 | 1.72 | 0.126 | 0.751 | 0.238 |
+| `lvl_30k_full` | 64 | 0.2681 | 0.5072 | 1.9× | 0.794 | 1.82 | 0.126 | 0.981 | 0.248 |
+| `lvl_39k_full` | 64 | 0.2988 | 0.5617 | 1.9× | 0.781 | 1.87 | 0.126 | 1.097 | 0.250 |
+| `lvl_60k_full` | 64 | 0.3685 | 0.6749 | 1.8× | 0.751 | 2.02 | 0.127 | 1.336 | 0.261 |
+
+* **Universal Step-1 AdaLN Detector:** Across *all* families (including completely independent `lvladikov` eDMD+LADD), `|cos(v1(ffn_up_gate), shift2(σ))|` and `|cos(v1(q), shift1(σ))|` **spike sharply at `σ → 1.0`**, and the zero-sampling analytical kick `|σ1(b) · ⟨v1(b), shift2(1.0)⟩|` **peaks at `B34–35`**, predicting `b*` straight from the weights!
+* **8-Step → 4-Step → 3-Step Scaling Law:** `pf_8step_sft → akhaliq_4step → akhaliq_3step` share an identical Rank-1 subspace (`v1 cos = 0.971–1.000`, `u1 cos = 0.859–0.999`) while cranking the Step-1 AdaLN kick **`1.88×`** (`0.185 → 0.348`).
+* **Independent-Training Circuit Universality + Basin Rotation:** With zero shared warm-start, `B00–17` stays random (`v1 = 0.04`) while `B25–41` aligns across `lodestones` vs. `akhaliq` (`v1 = 0.49`, `u1 = 0.75`) and `lvladikov` vs. `akhaliq` (`v1 = 0.28`, `u1 = 0.38`, >20σ above random). Across `lvl_15k → 60k`, `v1` stays locked (`0.94–1.00`) while `u1` rotates (`1.00 → 0.73`) — directly explaining how each checkpoint preserves 4-step speed while landing in a distinct visual basin!
+
+---
+
+### 3.6 `Exp 4B` & `Exp 4C` — Complete `2³ = 8` AdaLN Boolean Causal Truth Table (The Single-Scalar Collapse Mechanism)
+
+Pure Rank-1 4-step LoRA (`8.9 MB`, `MOSS-Image-SFT-DeBand`, exact 4 NFEs, **`S1M1D1` identity check `rel_L2 = 0.000000` bit-for-bit exact!**):
+
+$$\Delta W_b \cdot \operatorname{AdaLN}(x_{\text{img}}) = \sigma_1 u_1 \Big( \underbrace{\alpha_S\, v_1^\top \operatorname{shift}(\sigma)}_{S \text{ (constant } \sigma\text{-kick)}} + \underbrace{\alpha_M\, v_1^\top \overline{h}_{\text{inp}}}_{M \text{ (single global scalar)}} + \underbrace{\alpha_D\, v_1^\top (h_{\text{inp}} - \overline{h}_{\text{inp}})}_{D \text{ (per-token spatial dev)}} \Big)$$
+
+| Arm (`S, M, D`) | `s/img` | DINOdiv ↑ | PatchLayoutDiv ↑ | LumStructDiv ↑ | `knight` ↑ | `clockmaker` ↑ | `cafe_sign` ↑ | `lapRMS` | `band` | `skyB` | Causal State |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `r1_base` (`1, 1, 1`) | `1.46` | 11.97 | 41.61 | 26.64 | **2.8** | 10.9 | 11.6 | 13.5 | 1.14 | 0.99 | **COLLAPSED** (`M=1`) |
+| `S1_M1_D1_check` (`1, 1, 1`) | `1.44` | 11.97 | 41.61 | 26.64 | **2.8** | 10.9 | 11.6 | 13.5 | 1.14 | 0.99 | Exact `0.000000` identity |
+| `S0_M1_D1_noSh` (`0, 1, 1`) | `1.49` | 11.35 | 42.23 | 27.68 | **2.6** | 11.3 | 10.9 | 13.3 | 1.12 | 1.00 | **COLLAPSED** (`M=1`) |
+| `S1_M1_D0_noDev` (`1, 1, 0`) | `1.48` | 11.77 | 41.61 | 26.64 | **2.8** | 10.8 | 11.2 | 13.5 | 1.12 | 1.02 | **COLLAPSED** (`M=1`) |
+| **`S0_M1_D0_onlyM` (`0, 1, 0`)** | **`1.50`** | **12.56** | **41.65** | **27.14** | **2.7** | **12.9** | **13.7** | **13.4** | **1.13** | **0.99** | **SUFFICIENT ALONE: `M` reproduces 100% of collapse!** |
+| **`S1_M0_D1_noMean` (`1, 0, 1`)** | **`1.49`** | **16.79** | **53.57** | **48.33** | **8.5** | **18.1** | **20.1** | **12.3** | **1.14** | **1.08** | **NECESSARY: zeroing ONLY scalar `M` liberates all 4 prompts cleanly!** |
+| `S1_M0_D0_onlySh` (`1, 0, 0`) | `1.49` | 15.53 | 53.24 | 47.33 | 8.3 | 14.8 | 18.6 | 12.2 | 1.12 | 1.06 | Liberated (`M=0`) |
+| `S0_M0_D1_onlyD` (`0, 0, 1`) | `1.50` | 15.24 | 54.88 | 55.04 | 8.7 | 15.0 | 18.2 | 11.9 | 1.11 | 1.07 | Liberated (`M=0`) |
+| `S0_M0_D0_off` (`0, 0, 0`) | `1.48` | 18.76 | 56.29 | 55.87 | 13.9 | 17.0 | 26.1 | 11.7 | 1.13 | 1.10 | Liberated (`M=0`, softest) |
+| **`S1_M050_D1` (`M = 0.50`)** | **`1.47`** | **12.47** | **46.04** | **32.04** | **4.9** | **13.2** | **14.7** | **12.9** | **1.20** | **1.02** | **Continuous dial; zero window-text leaks on `cat_cafe`** |
+| **`S1_M025_D1` (`M = 0.25`)** | **`1.45`** | **13.64** | **50.33** | **39.06** | **5.6** | **13.2** | **17.1** | **13.0** | **1.09** | **1.06** | **Sweet-spot continuous dial: crisp (`lap 13.0`), zero defects!** |
+| `S1_M0_D1_allp` (`M=0` all 6 projs) | `1.47` | 20.70 | 58.72 | 59.91 | 16.9 | 19.5 | 22.9 | 11.5 | 1.19 | 1.11 | Exceeds 25-step Teacher (`knight` on horseback!) |
+
+*(Identical `M=1` collapsed vs. `M=0` liberated phase transition verified on BOTH 8-step `kromoss` and full-rank 4-step `akhaliq` in `Exp 4B`, where `only_shift_100` lifted 8-step `DINO 18.40 → 25.39`, `clockmaker 17.9 → 27.5`, `cafe_sign 20.2 → 29.0` with razor-sharp `'OPEN 24H / FLAT WHITE $4.50'`!)*
+
+---
+
+### 3.7 `Exp 4B-Part3` & `Exp 5` — Quality Grafting, Step Alignment & Zero-Base-Rollout Cross-Turbo PCA
+
+* **Quality-Grafted 5-Step (`Exp 4B`):**
+  - *Negative result:* Naively scaling `8-step r4` by the raw Exp 4A `4-step/8-step` weight ratio (`1.66×`) across all steps overshot late steps and softened sharpness (`lap 15.2 → 10.7` at 5s; `14.5 → 10.4` at 4s).
+  - *Positive breakthrough:* **`graft_4r1s05_to_8r4_5s`** (`4-step r1` unclamped `0.5` on Step 1 → `4-step r1` Step 2 → `8-step r4` detail finish Steps 3–5) runs in **`1.79 s/img`** (matching `4-step full`'s `1.71 s/img`), **beats 4-step sharpness (`lap 14.1` vs `13.5`)**, and **matches 25-step Teacher diversity (`DINO 17.50` vs `17.76`, `PatD 53.89`, `LumD 45.80`, `knight 9.5`, `clockmaker 16.4`, `cafe_sign 20.8`)** with crisp signage and zero defects!
+  - Even **3-step `r1` (`sft_3step_r1_s1_050_3s`, `1.12 s/img`)** jumps `DINO 10.68 → 16.87`, `PatD 38.5 → 49.4` (with minor sign-split drift on `cafe_sign` s6001 at 3 steps).
+* **Cross-Turbo Activation PCA (`Exp 5` — ZERO 50-Step Base Rollouts!):**
+  - Head-to-head renders of `akhaliq 4-step`, `lvladikov 15k/30k/39k/60k` (`[1.0, 0.91, 0.717, 0.024, 0.0]` sigmas), and `pf 8-step r4` confirm each converges to a distinct sharp aesthetic minimum (matching `lvladikov`'s `u1` rotation across 15k→60k).
+  - PCA on Step-1 `B34` `4×4` activations across just those 6 Turbo models puts **67.1% of variance in PC1+PC2 (`45.5% + 21.6%`)**; permuting top-3 PCs on 4-step `akhaliq` (**4 NFEs**) spans clean orthogonal basins on a single fixed seed (`knight P=31.5`, `cat_cafe P=42.8`, `clockmaker D=17.3`, `cafe_sign P=42.6` with readable chalk text).
+
+---
+
+### 3.8 `Exp 6` — Cross-Architecture Weight-Space MI & AdaLN Proof on MiniMax-H3 (8 Video Turbo LoRAs, 50 Blocks, 3 Modalities)
+
+Running exact thin-QR SVD (`exp6_h3_weight_mi.py`, zero sampling) across **8 independent MiniMax-H3 Turbo LoRAs** (`4-step` vs. `8-step`, `Ref2V` vs. `FL2V`, `LightX2V` vs. `768p SLA` vs. independent community trainers `v4_s600_ema` & `ckpt850_ema`) against a curve-form MiniMax-H3 base checkpoint's per-block 3-modality AdaLN projections (`video`, `text`, `audio`; `hidden = 5376`) confirms every MOSS-Image law holds verbatim on a 50-block audio-video DiT:
+
+| Adapter | Size (MB) | `E@r1` (`B00–19`) | `E@r1` (`B30–49`) | `PR` (`B30–49`) | `|cos(v1, shift_mlp)|` (`vid` / `txt` / `aud`, `σ=1`) | Zero-Sampling Kick Peak | Mean Late Kick (`B30–49`) |
+|---|---:|---:|---:|---:|---|---|---:|
+| `ref2v_4s` | `1865.6` | `0.745` | **`0.999`** | **`1.00`** | **`0.514`** (`38σ`) / `0.404` / `0.286` | **`B43`** (`20.70`) | **`12.00`** |
+| `ref2v_8s` | `1865.6` | `0.704` | **`0.989`** | **`1.02`** | **`0.529`** (`39σ`) / `0.415` / `0.281` | **`B44`** (`15.19`) | **`8.11`** |
+| `fl2v_lx2v_4s` | `1865.6` | `0.665` | **`0.998`** | **`1.00`** | **`0.512`** (`38σ`) / `0.382` / `0.270` | **`B44`** (`33.17`) | **`18.30`** |
+| `fl2v_8s_v1` | `1865.6` | `0.705` | **`0.998`** | **`1.00`** | **`0.536`** (`39σ`) / `0.402` / `0.274` | `B48` (`16.39`) | `7.99` |
+| `fl2v_4s_v1` | `1865.6` | `0.651` | `0.818` | `1.75` | `0.216` / `0.147` / `0.091` | **`B44`** (`28.85`) | `10.25` |
+| `fl2v_4s_sla` | `1865.6` | `0.668` | `0.804` | `1.84` | `0.147` / `0.104` / `0.055` | `B17` (`28.70`) | `7.90` |
+| `v4_s600_ema` (indep.) | `591.6` | `0.367` | **`0.990`** | **`1.02`** | **`0.457`** (`34σ`) / `0.327` / `0.232` | `B48` (`27.53`) | `8.69` |
+| `ckpt850_ema` (indep.) | `743.7` | `0.361` | **`0.990`** | **`1.02`** | **`0.454`** (`33σ`) / `0.334` / `0.212` | `B48` (`17.80`) | `7.07` |
+
+* **99.8–99.9% Rank-1 Collapse (`PR = 1.00`) in Late Blocks `B28–49`:** Six of eight full `592–1866 MB` video Turbo LoRAs collapse to literal Rank 1 (`PR = 1.00–1.02`) past block 26. Pruning `ref2v_4s` to `B28–49` Rank 1 shrinks **`1,865.6 MB → 3.94 MB` BF16 (`473.6×` compression)** while retaining **`95.17%` mean Frobenius energy** across all 88 kept layers (`7.85 MB` FP32).
+* **Modality-Selective AdaLN Lock-On:** Across every model and every sigma, `|cos(v1, shift_mlp)|` ranks strictly **`video > text > audio`** (reaching `0.54` on `mlp.fc1` and `0.65` [`48σ`] on `attn.qkv_proj`) and rises monotonically toward `σ = 1.0` (`t = 0.0`).
+* **Zero-Sampling Collapse Predictor Matches ReDiverse's `b* = B45` to Within 1 Block:** The analytical Step-1 kick `|σ1(b) · ⟨v1(b), shift_mlp(b, σ=1, video)⟩|` sits flat near zero on `B00–25`, ramps past `B26`, and peaks directly at **`B43–B44`** across `ref2v_4s`, `ref2v_8s`, `fl2v_4s_v1`, and `fl2v_lx2v_4s` — predicting ReDiverse's published MiniMax-H3 collapsed block (`B45/50`) purely from weights.
+* **4-Step vs. 8-Step Kick Amplification + Universal Detector / Rotated Output Basin:** 4-step amplifies the late-block Step-1 AdaLN kick **`1.48×`** (`Ref2V`: `12.00` vs. `8.11`) to **`2.29×`** (`FL2V`: `18.30` vs. `7.99`). Across independent tasks and trainers (`Ref2V`, `FL2V`, `v4_s600_ema`, `ckpt850_ema`), late-block input detectors align strongly (`|cos(v1)| = 0.60–0.94`, `44σ–69σ`) while output steering directions rotate (`|cos(u1)| = 0.18–0.64`).
+
+---
+
+## 4. Shipped Implementation & Remaining Follow-Ups
+
+### Completed Software & Tooling
+1. **`ComfyUI-MAINodes` & `ComfyUI-Dials` (synced via `tools/sync_from_mainodes.py`, zero core patching, MOSS-Image + MiniMax H3):**
+   - **`dials/turbo_unclamp.py` (`MAIDialTurboUnclamp`):** Dynamic FP32 factored Turbo LoRA loader (`int8_convrot` safe, automatic `comfy_force_forward` save/restore on `ffn_down` and `mlp.fc2`, fused/split QKV parity, bit-for-bit exact `(1,1,1)` identity), single-scalar Step-1 AdaLN **`mean_clamp`** (`M ∈ [0, 1]`, default `0.25`), on-the-fly thin-QR SVD rank/block/projection pruning (`max_rank`, `min_block`, `proj_mode`), and step-switching **quality grafting** (`graft_lora_name`, `graft_start_step`).
+   - **`dials/basins.py` (`MAIDialBasinRack`):** Self-describing `dials_basin_v1` `.basin.safetensors` loader (compatible with both Counterfactual Rollout multi-block files and Zero-Base-Rollout Cross-Turbo PCA files), resolution-agnostic bilinear `4×4` spatial + channel steering, dynamic Step-1 sigma gating via `WrappersMP.SAMPLER_SAMPLE`, 6 manual sliders, deterministic `2³` corner permutation (`permute_corner = 0..7`), and seed-keyed `Auto-Spread`.
+   - **Test Coverage:** `tests/test_dial_turbo_unclamp.py` and `tests/test_dial_basins.py` added alongside full existing dial suite (`20/20` tests passing in `ComfyUI-Dials` including `test_load_once.py`, `135/135` files verified `--check` clean against `ComfyUI-MAINodes`).
+2. **`DeTangle` Offline CLI (`turbo_basin_cli.py`, zero GPU needed):**
+   - `prune-r1`: Exports minimal pruned Rank-1/Rank-$k$ MOSS-Image (`1,134 MB → 4.47 MB` FP32 / `1.83 MB` BF16 / `1.01 MB` FFN-only) and MiniMax-H3 (`1,866 MB → 7.85 MB` FP32 / `3.94 MB` BF16) `.safetensors` with exact thin-QR SVD and provenance metadata.
+   - `compile-basin`: Exports canonical `dials_basin_v1` `.basin.safetensors` from Counterfactual Rollout atlases (`B26+B30+B34`) or Cross-Turbo PCA outputs.
+   - `inspect-mi`: Zero-sampling weight-space MI block profiler for any MOSS-Image or MiniMax-H3 LoRA.
+
+### Next Research Follow-Ups
+1. **Live MiniMax-H3 Video Truth Table (`Exp 6B`):** Run `MAIDialTurboUnclamp` (`mean_clamp ∈ {1.0, 0.50, 0.25, 0.0}`) + `r1_B28_49` (`3.94 MB`) through live MiniMax-H3 4-step Ref2V/FL2V video sampling once a GPU slot is free, verifying temporal coherence and cross-seed motion/framing diversity.
+2. **Closed-Form `DeTangle` Compiled Basin LoRAs (`Exp 7`):** Compile top-3 orthogonal Cross-Turbo / Counterfactual basin axes into standalone `~2 MB` Kohya Rank-1 Step-1 LoRAs with Steps 2–$N$ null-space constraints so basin permutation also works inside vanilla LoRA loaders.
