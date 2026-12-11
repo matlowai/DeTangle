@@ -334,6 +334,21 @@ Because `MAIDialBasinRack` chains cleanly, artists can dial **Early-Mid (`B06+10
   - **Sunset Beach Woman (`16-cell`):** **`DINO = 12.11` (`+83%` over Late alone), `PatD = 27.86, LumD = 13.47, lap = 16.89`** — Row 4 (`Early c7`) mirrors the entire Pacific coastline & wooden pier across all 4 Late columns while Columns independently sweep subject pose, profile gaze, and sundress drape (`Early Row LumD 14.49` = **`3.0×`** Late Col `4.84`).
   - **65-Word Clockmaker (`16-cell`):** **`DINO = 20.93` (new Krea 2 locked-seed record), `PatD = 26.55, LumD = 10.02, lap = 11.66`** — Columns sweep identically from sunlit ivory (`c0`) → golden (`c1`) → chiaroscuro (`c3`) → deep noir with wall frame (`c7`) in every row (`Late Col LumD 10.85` = **`3.5×`** Early Row `3.12`), while Rows independently adjust framing & desk layout.
 
+### 3.22 `Exp 17` — 20-Prompt Completely Unseen OOD Pareto Benchmark (`440` Renders, `CLIP-ViT-L/14` + `DINOv2` ± 95% Bootstrap CI)
+
+Directly testing prompt adherence (`CLIP-ViT-L/14 CLIPScore`), semantic/layout diversity (`DINOv2`), sharpness (`lapRMS`), and banding (`DeBand`) across **20 completely unseen prompts** (zero calibration overlap, 10+ visual domains, `1024×1024`, MOSS-Image-SFT-DeBand) resolves ReDiverse-FT's core alignment/quality trade-off:
+
+| Arm (`20` Unseen OOD Prompts, `440` Renders) | Size | Speed | `CLIP-ViT-L/14` ↑ | `DINOv2 Div` ↑ | `PatchLayout` ↑ | `LumStruct` ↑ | `lapRMS` ↑ | `DeBand` ↓ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `1,134 MB` Full 4s Turbo (`M = 1.0`) | `1,134 MB` | `1.78s` | `30.06 ± 1.15` | `10.13 ± 3.01` | `38.14 ± 4.04` | `24.25` | `13.79` | `1.158` |
+| **★ `1.83 MB` R1 + `M = 0.25` (4s Winner)** | **`1.83 MB` (`621×`)** | **`0.98s` (`1.82×`)** | **`30.04 ± 1.23`** *(Δ = -0.02)* | **`14.09` (`+39%`, 82% gap)** | **`45.92` (`+20%`)** | **`35.85` (`+48%`)** | **`14.23`** | `1.166` |
+| `4.47 MB` R1 + `M = 0.00` (4s Max) | `4.47 MB` (`254×`) | `1.04s` (`1.71×`) | **`30.10 ± 1.15`** | **`14.45` (`+43%`, 89% gap)** | **`48.62` (`+27%`)** | **`40.02` (`+65%`)** | `13.67` | `1.138` |
+| `1.83 MB` R1 + `BasinRack Auto-Spread` | `1.83 + 1.15 MB` | **`0.99s`** | **`30.05 ± 1.20`** *(Δ = -0.01)* | `13.83` (`+37%`) | `46.54` (`+22%`) | `35.46` (`+46%`) | `13.61` | **`1.130`** |
+| **★ `5-Step Quality Graft` (`R1 → 8s R4`)** | `4.47 MB + R4` | **`1.61s`** | `29.83 ± 1.14` | **`14.16` (`+40%`)** | **`47.18` (`+24%`)** | **`39.69` (`+64%`)** | **`17.34` (`+26%`)** | `1.155` |
+| `25-Step Base Teacher` (`CFG = 3.0`) | Base | `8.74s` | `30.39 ± 1.12` | `14.97 ± 4.17` | `51.91 ± 3.62` | `52.02` | `25.16` | `1.146` |
+
+* **Honest Eyeball Verification:** `1.83 MB R1 + M = 0.25` and `5-Step Quality Graft` produce crisp text (`BOULANGERIE 1924`, `NEW ORLEANS`), clean portraits, wildlife, and interiors with **zero anatomy flaws** across inspected OOD prompts while closing `82%–83%` of the diversity gap to the 25-step Teacher with zero CLIP alignment collapse. `M = 0.00` pushes spread slightly further (`89%` gap, `CLIP 30.10`) but exhibited a rare double-head artifact on `botanist_greenhouse` (`s9101`), validating `mean_clamp = 0.25` as the default setting.
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
@@ -342,13 +357,13 @@ Because `MAIDialBasinRack` chains cleanly, artists can dial **Early-Mid (`B06+10
 1. **`ComfyUI-MAINodes` & `ComfyUI-Dials` (synced via `tools/sync_from_mainodes.py`, zero core patching, 3-family parity across MOSS-Image, MiniMax H3, and Krea 2):**
    - **`dials/turbo_unclamp.py` (`MAIDialTurboUnclamp`):** Dynamic FP32 factored Turbo LoRA loader (`int8_convrot` safe, automatic `comfy_force_forward` save/restore on `ffn_down` and `mlp.fc2`, `diffusion_graphs` save/restore and optional `.diff`/aux keys on Krea 2 `SingleStreamDiT`, fused/split QKV parity, bit-for-bit exact `(1,1,1)` identity), single-scalar Step-1 AdaLN **`mean_clamp`** (`M ∈ [0, 1]`, default `0.25`), on-the-fly thin-QR SVD rank/block/projection pruning (`max_rank`, `min_block`, `proj_mode`), and step-switching **quality grafting** (`graft_lora_name`, `graft_start_step`).
    - **`dials/basins.py` (`MAIDialBasinRack`):** Self-describing `dials_basin_v1` `.basin.safetensors` loader (MOSS-Image, MiniMax H3 video/image, and Krea 2 `SingleStreamDiT`), resolution-agnostic bilinear `4×4` spatial + channel steering, `1/sqrt(N)` multi-block normalization, dynamic Step-1 sigma gating via `WrappersMP.SAMPLER_SAMPLE`, 6 manual sliders, deterministic `2³` corner permutation (`permute_corner = 0..7`), and seed-keyed `Auto-Spread`.
-   - **Ready-to-Drop Example Workflows (`examples/dials/`):** 4 UI + API workflow pairs (`dials_moss_turbo_unclamp_winner_4s`, `dials_moss_turbo_quality_graft_5s`, `dials_h3_turbo_unclamp_video_basins`, `dials_krea2_turbo_unclamp_micro_basins`), automatically synced from `ComfyUI-MAINodes` into `ComfyUI-Dials`.
-   - **GitHub Pages Showcase (`ComfyUI-Dials/docs/turbo.html`):** Interactive Row-A vs Row-B Sunset Beach Woman comparator, fixed-seed `2³ = 8` corner permuter, `2³` AdaLN causal truth table, live ComfyUI node proofs, MiniMax-H3 video + video→image transfer, full-weight 13B Krea 2 extraction + chained synergy + `529 KB` zero-hook LoRAs + 2D orthogonal depth-factorized grids, and 5-family universal MI plots (`MOSS-Image`, `MiniMax-H3`, `Krea 2`, `Wan 14B`, `Qwen-Image`).
+   - **Ready-to-Drop Example Workflows (`examples/dials/`):** 4 live-verified (`4/4 PASS` end-to-end in `Q15`) UI + API workflow pairs (`dials_moss_turbo_unclamp_winner_4s`, `dials_moss_turbo_quality_graft_5s`, `dials_h3_turbo_unclamp_video_basins`, `dials_krea2_turbo_unclamp_micro_basins`), synced cleanly from `ComfyUI-MAINodes` into `ComfyUI-Dials`.
+   - **GitHub Pages Showcase (`ComfyUI-Dials/docs/turbo.html`):** Interactive Row-A vs Row-B Sunset Beach Woman comparator, fixed-seed `2³ = 8` corner permuter, `2³` AdaLN causal truth table, live ComfyUI node proofs, 20-prompt OOD `CLIP-ViT-L/14` + `DINOv2` Pareto benchmark, MiniMax-H3 video + video→image transfer, full-weight 13B Krea 2 extraction + chained synergy + `529 KB` zero-hook LoRAs + 2D orthogonal depth-factorized grids, and 5-family universal MI plots.
    - **Test Coverage:** `tests/test_dial_turbo_unclamp.py` and `tests/test_dial_basins.py` cover MOSS-Image, MiniMax H3, and Krea 2 alongside the full existing dial suite (`143/143` synced files verified `--check` clean against `ComfyUI-MAINodes`).
-2. **`DeTangle` Offline CLI (`turbo_basin_cli.py`, zero GPU needed):**
-   - `prune-r1`: Exports minimal pruned Rank-1/Rank-$k$ MOSS-Image (`1,134 MB → 4.47 MB` FP32 / `1.83 MB` BF16 / `1.01 MB` FFN-only) and MiniMax-H3 (`1,866 MB → 7.85 MB` FP32 / `3.94 MB` BF16 / `21.37 MB` Pika R4) `.safetensors` with exact thin-QR SVD and provenance metadata.
+2. **`DeTangle` Offline CLI (`turbo_basin_cli.py`, zero GPU needed, all 5 DiT families):**
+   - `prune-r1`: Exports minimal pruned Rank-1/Rank-$k$ `.safetensors` across `moss`, `h3`, `krea2`, `wan`, and `qwen` with exact thin-QR SVD and provenance metadata.
    - `compile-basin`: Exports canonical `dials_basin_v1` `.basin.safetensors` from Counterfactual Rollout atlases or Cross-Turbo PCA outputs.
-   - `inspect-mi`: Zero-sampling weight-space MI block profiler for any MOSS-Image or MiniMax-H3 LoRA.
+   - `inspect-mi`: Zero-sampling weight-space MI block profiler auto-detecting all 5 DiT families (`moss`, `h3`, `krea2`, `wan`, `qwen`).
 
 ### Status
-All fourteen queued GPU verification stages (`Q1`–`Q14`) and seventeen core research experiments (`Exp 0`–`Exp 16`) are complete, eyeball-verified, and reflected in shipped 3-family `ComfyUI-MAINodes` / `ComfyUI-Dials` nodes, ready-to-drop example workflow JSONs, offline `DeTangle` CLI tooling, and the interactive GitHub Pages showcase (`ComfyUI-Dials/docs/turbo.html`).
+All sixteen queued GPU verification stages (`Q1`–`Q16`) and eighteen core research experiments (`Exp 0`–`Exp 17`) are complete, eyeball-verified, and reflected in shipped 3-family `ComfyUI-MAINodes` / `ComfyUI-Dials` nodes, live-verified example workflow JSONs, 5-family offline `DeTangle` CLI tooling, and the interactive GitHub Pages showcase (`ComfyUI-Dials/docs/turbo.html`).
