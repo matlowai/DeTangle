@@ -172,6 +172,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
     j25 = load_json_safe(out_root / "exp25_h3_alt_distills/exp25_metrics.json")
     j26 = load_json_safe(out_root / "exp26_h3img_4mp_9mp/exp26_metrics.json")
     j27 = load_json_safe(out_root / "exp27_ig46_temporal_disentangle/exp27_metrics.json")
+    j28 = load_json_safe(out_root / "exp28_h3img_4mp_detangle/exp28_metrics.json")
     jq1 = load_json_safe(out_root / "q1_comfy_node_parity/q1_metrics.json")
     jq9 = load_json_safe(out_root / "q9_krea2_node_parity/q9_krea2_metrics.json")
 
@@ -1216,6 +1217,78 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "vb_full_4s_collide",
         })
 
+    # 6N: Exp 28B & 28D — Native 4MP H3-Image 463.2 KB Zero-Hook DeTangle LoRAs + 9.44 MP Spatial-Only Spotless Proof
+    if (out_root / "exp28_h3img_4mp_detangle/tiles/4mp_c8_detangle_463kb_0hooks_beach_c0.jpg").is_file():
+        e28b_arms, e28b_imgs = [], {"beach": {}, "clockmaker": {}}
+        for ak, lbl, grp, kb, desc in [
+            ("unreg_all6", "Unreg Kohya LoRAs (All 6s, 0 Hooks)", "baseline", 463.2, "Vanilla unregularized LoRA active all 6 steps (no Steps 3–6 null-space silencing)."),
+            ("detangle_463kb_0hooks", "★ DeTangle 463.2 KB × 3 LoRAs (0 Hooks, s=±1.0)", "winner", 463.2, "gate_mlp-calibrated (cos 0.94–0.99), 4.1×–8.8× S3–6 quiet (SNR->6.78); spotless 4MP & 9.44 MP (bump slider to ±2.5 for big pier flip!)."),
+            ("residual_ref_s16", "★ Shipped BasinDialRack Hook (Steps 1–2, s=1.6, 4.83s)", "winner", 6580.0, "Huge 8-corner 4MP spread (DINO 25.52, PatD 45.53, LumD 58.34) at 4.83 s/img with zero int8_convrot repatch cost!"),
+        ]:
+            m = j28.get("part_b_4mp_8corners", {}).get(ak, {})
+            e28b_arms.append(_arm(ak, lbl, grp, desc, size_kb=kb, speed=m.get("s_per_img"), dino=m.get("dino_div"),
+                                  pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_1k")))
+            for p in ("beach", "clockmaker"):
+                e28b_imgs[p][ak] = {f"c{ci}": f"exp28_h3img_4mp_detangle/tiles/4mp_c8_{ak}_{p}_c{ci}.jpg" for ci in range(8)}
+        suites.append({
+            "id": "h3img_exp28b_4mp_detangle",
+            "model": "MiniMax-H3-Image (Native 6s PDD)",
+            "exp_class": "Zero-Hook DeTangle",
+            "title": "Exp 28B · Native 4MP H3-Image 463.2 KB Zero-Hook DeTangle LoRAs vs Calibrated Residual (s=1.6)",
+            "subtitle": "gate_mlp-calibrated closed-form DeTangle compiles 3 standalone 463.2 KB FP32 Kohya LoRAs (4.1×–8.8× S3–6 quiet, 0 hooks via load_lora_for_models) alongside 4.83s shipped BasinDialRack (DINO 25.52)!",
+            "aspect": "1/1",
+            "col_label": "Corner (s5001)",
+            "cols": [{"id": cid, "label": clbl} for cid, clbl in c8],
+            "prompts": [
+                {"id": "clockmaker", "name": "65-Word Clockmaker (4MP 8c)", "sheet": "exp28_h3img_4mp_detangle/exp28b_h3img_4mp_detangle_8corners_clockmaker.jpg"},
+                {"id": "beach", "name": "89-Word Sunset Beach Woman (4MP 8c)", "sheet": "exp28_h3img_4mp_detangle/exp28b_h3img_4mp_detangle_8corners_beach.jpg"},
+            ],
+            "metric_cols": [["size_kb","KB ↓",1,True],["speed","s/img ↓",2,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False]],
+            "arms": e28b_arms,
+            "images": e28b_imgs,
+            "default_a": "residual_ref_s16",
+            "default_b": "detangle_463kb_0hooks",
+        })
+
+    if (out_root / "exp28_h3img_4mp_detangle/tiles/9mp_d_res_sp_only_s16_c0_beach.jpg").is_file():
+        e28d_arms, e28d_imgs = [], {"beach_full": {}, "beach_1to1": {}, "clockmaker_full": {}, "clockmaker_1to1": {}}
+        d28 = j28.get("part_d_9mp_rootcause_and_lora_s25", {})
+        for ak, lbl, grp, desc in [
+            ("res_sp_only_s16", "★ Native SPATIAL-ONLY (s=1.6, 8.3s, DINO 30.23!)", "winner", "ROOT-CAUSE WINNER: Dropping basis_ch kills 100% of c0 halftone stippling (lap 102.7->14.5!) while SKYROCKETING diversity to DINO 30.23, PatD 63.60, LumD 97.56 at 9.44 MP!"),
+            ("lora_463kb_s25", "★ 463.2 KB Zero-Hook DeTangle LoRAs (s=±2.5, 8.18s steady!)", "winner", "ZERO HOOKS at 9.44 MP! Flips wooden pier left<->right (DINO 15.05, PatD 41.43 — beats Video Basin Hook!) with 100% spotless 1:1 crops (c0 lap 14.04) at exact Base steady-state speed (8.18s)!"),
+            ("res_both_s10", "Native Both (s=1.0, 8.2s)", "basin", "Lowering space='both' to s=1.0 cleans c0 stippling (lap 18.23, DINO 23.42), though Spatial-Only s=1.6 is both cleaner AND much wider."),
+            ("res_vid_s16", "Zero-Shot Video Basin (s=1.6, 8.3s)", "control", "Cross-Turbo Video Basin stays 100% spotless at 9.44 MP (c0 lap 12.98, DINO 14.65), proving raw PDD basis_ch caused c0 stippling."),
+        ]:
+            m = d28.get(ak, {})
+            ts = m.get("timings_s", {})
+            steady_s = ts.get("c7_clockmaker") or ts.get("c0_clockmaker")
+            e28d_arms.append(_arm(ak, lbl, grp, desc, speed=steady_s, dino=m.get("dino_div"), pat=m.get("patch_div"),
+                                  lum=m.get("lum_div"), lap=m.get("c0_mean_lap")))
+            for p in ("beach", "clockmaker"):
+                e28d_imgs[f"{p}_full"][ak] = {c: f"exp28_h3img_4mp_detangle/tiles/9mp_d_{ak}_{c}_{p}.jpg" for c in ("c0", "c7")}
+                e28d_imgs[f"{p}_1to1"][ak] = {c: f"exp28_h3img_4mp_detangle/tiles/9mp_d_crop1to1_{ak}_{c}_{p}.jpg" for c in ("c0", "c7")}
+        suites.append({
+            "id": "h3img_exp28d_9mp_spotless",
+            "model": "MiniMax-H3-Image (Native 6s PDD)",
+            "exp_class": "Basins & 2D Depth",
+            "title": "Exp 28D · 9.44 MP (3072×3072) Stipple Root-Cause Solved: Spatial-Only (DINO 30.23) & 463 KB 0-Hook LoRAs!",
+            "subtitle": "True 1:1 pixel proof at 9.44 MP: switching to space='spatial' (s=1.6) eliminates 100% of c0 stippling (lap 102.7->14.5!) and lifts DINO to 30.23; 463.2 KB zero-hook LoRAs @ ±2.5 flip the pier at exact Base steady-state speed (8.18 s/img)!",
+            "aspect": "1/1",
+            "col_label": "9.44 MP Corner",
+            "cols": [{"id": "c0", "label": "c0 (---)"}, {"id": "c7", "label": "c7 (+++)"}],
+            "prompts": [
+                {"id": "beach_1to1", "name": "Beach 9.44 MP True 1:1 512px Crop", "sheet": "exp28_h3img_4mp_detangle/exp28d_9mp_rootcause_and_lora_s25_1to1_crops.jpg"},
+                {"id": "beach_full", "name": "Beach 9.44 MP Full Frame (3072px)", "sheet": "exp28_h3img_4mp_detangle/exp28d_9mp_rootcause_and_lora_s25_full.jpg"},
+                {"id": "clockmaker_1to1", "name": "Clockmaker 9.44 MP True 1:1 512px Crop", "sheet": "exp28_h3img_4mp_detangle/exp28d_9mp_rootcause_and_lora_s25_1to1_crops.jpg"},
+                {"id": "clockmaker_full", "name": "Clockmaker 9.44 MP Full Frame (3072px)", "sheet": "exp28_h3img_4mp_detangle/exp28d_9mp_rootcause_and_lora_s25_full.jpg"},
+            ],
+            "metric_cols": [["speed","Steady s ↓",2,True],["dino","c0↔c7 DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","c0 1:1 Lap",2,False]],
+            "arms": e28d_arms,
+            "images": e28d_imgs,
+            "default_a": "res_sp_only_s16",
+            "default_b": "lora_463kb_s25",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -1264,6 +1337,9 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp28d_9mp_crops", "MiniMax-H3-Image (Native 6s PDD)", "Basins & 2D Depth", "Exp 28D · 9.44 MP (3072×3072) Spotless 1:1 Crops: Spatial-Only (lap 14.5) & 463 KB 0-Hook LoRAs!", "exp28_h3img_4mp_detangle/exp28d_9mp_rootcause_and_lora_s25_1to1_crops.jpg", "Dropping basis_ch (space='spatial' s=1.6) kills 100% of c0 stippling (102.7->14.5) while hitting DINO 30.23; 463.2 KB 0-hook LoRAs @ ±2.5 are spotless at exact Base steady-state speed (8.18s)!"),
+        ("exp28d_9mp_full", "MiniMax-H3-Image (Native 6s PDD)", "Basins & 2D Depth", "Exp 28D · 9.44 MP Full Frames: Spatial-Only (DINO 30.23, PatD 63.6) & 463 KB 0-Hook Pier Flip!", "exp28_h3img_4mp_detangle/exp28d_9mp_rootcause_and_lora_s25_full.jpg", "Row 2 (Spatial-Only s=1.6) & Row 4 (463.2 KB 0-hook LoRAs @ ±2.5) both flip the Pacific pier left<->right at 9.44 MP with zero stippling!"),
+        ("exp28b_4mp_clk", "MiniMax-H3-Image (Native 6s PDD)", "Zero-Hook DeTangle", "Exp 28B · Native 4MP H3-Image 463.2 KB Zero-Hook DeTangle LoRAs vs Calibrated Residual (Clockmaker)", "exp28_h3img_4mp_detangle/exp28b_h3img_4mp_detangle_8corners_clockmaker.jpg", "gate_mlp-calibrated 463.2 KB Kohya LoRAs (4.1x-8.8x S3-6 quiet, 0 hooks) alongside 4.83s shipped BasinDialRack (DINO 25.52)!"),
         ("exp27a_vb_bch", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 27A · Vintage Beauties R32 Coexistence (Beach, 2.55s, 12/12 Flawless!)", "exp27_ig46_temporal_disentangle/exp27a_vintage_disentangle_beach.jpg", "Style ON all 5s + Turbo S1 Only beats 4s Full (-22% vsOracle, top DINO 16.55) and avoids even the 12s Oracle's 3rd-foot artifact on s5002!"),
         ("exp27a_vb_clk", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 27A · Vintage Beauties R32 Coexistence (Clockmaker, 2.55s vs 6.24s Oracle)", "exp27_ig46_temporal_disentangle/exp27a_vintage_disentangle_clockmaker.jpg", "Restores soft vintage Kodachrome shadows that 847 MB 4s Full crushed into dark teal-black!"),
         ("exp26c_9mp_full", "MiniMax-H3-Image (Native 6s PDD)", "Basins & 2D Depth", "Exp 26C · Ultra-High-Res 9.44 MP (3072×3072) Resolution-Agnostic Basin Scaling (9.33 s/img!)", "exp26_h3img_4mp_9mp/exp26c_9mp_3072x3072_full.jpg", "Single 4x4 bilinear Native-4MP basin scales zero-retraining to 3072x3072 (9.44 MP!): steered DINO 30.12, PatD 53.44!"),
