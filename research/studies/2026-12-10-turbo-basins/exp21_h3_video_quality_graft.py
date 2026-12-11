@@ -220,7 +220,7 @@ def main():
         )
         torch.cuda.synchronize()
         dt = time.time() - t0
-        vid_lat = out_lat[0] if isinstance(out_lat, (list, tuple)) else out_lat
+        vid_lat = out_lat.unbind()[0] if hasattr(out_lat, "unbind") else (out_lat[0] if isinstance(out_lat, (list, tuple)) else out_lat)
         dec = vvae.decode(vid_lat)
         frames = dec.reshape(-1, *dec.shape[-3:]).detach().float().cpu().numpy()
         pils = [Image.fromarray((f * 255.0).round().clip(0, 255).astype(np.uint8)) for f in frames]

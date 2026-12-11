@@ -349,21 +349,81 @@ Directly testing prompt adherence (`CLIP-ViT-L/14 CLIPScore`), semantic/layout d
 
 * **Honest Eyeball Verification:** `1.83 MB R1 + M = 0.25` and `5-Step Quality Graft` produce crisp text (`BOULANGERIE 1924`, `NEW ORLEANS`), clean portraits, wildlife, and interiors with **zero anatomy flaws** across inspected OOD prompts while closing `82%–83%` of the diversity gap to the 25-step Teacher with zero CLIP alignment collapse. `M = 0.00` pushes spread slightly further (`89%` gap, `CLIP 30.10`) but exhibited a rare double-head artifact on `botanist_greenhouse` (`s9101`), validating `mean_clamp = 0.25` as the default setting.
 
+### 3.23 `Exp 18` — 6th DiT Family (`Ideogram 4.6`, `9.3B` Zero-Shift NextDiT): Architectural Falsification & 5-Step Native Graft
+
+Testing **Ideogram 4.6 Dev** (`9.3B` single-stream NextDiT/Lumina2, `34` blocks, **zero AdaLN `shift`** — RMSNorm modulated solely by `scale_msa, gate_msa, scale_mlp, gate_mlp`) provides a direct architectural control test for our `S + M + D` mechanism:
+
+* **Part A — Zero-Sampling MI (`68s`, `846.8 MB` Rank-128 `TurboTime`):**
+  - Late blocks (`B17–33`) still plunge into **literal Rank 1** (`adaln_modulation PR = 1.21, E@r1 = 91.2%, E@r4 = 99.5%`; `ffn.w2 PR = 1.18, E@r1 = 92.2%`; `ffn.w1 PR = 1.29, E@r1 = 90.2%`).
+  - **Zero-Shift Routing Signature:** Because Ideogram 4.6 has *no* AdaLN `shift`, `qkv/w1/w3` `v1` does *not* lock onto `1 + scale(σ)` (`|cos| = 0.011–0.013` ≈ random `0.0147` floor). Instead, `TurboTime` routes its Step-1 velocity jump directly through `adaln_modulation` (`scale_msa 37.5% + scale_mlp 38.7% = 76.2%` vs `gate 23.8%`), peaking **`3×` stronger at `σ = 1.0` (`0.097` vs `0.033`)** at **`B26` (`78.8%` depth — 6th independent DiT family on the universal `~80%` curve!)**. Even the full-weight `IG4.6 − IG4.0` diff collapses `adaln_modulation` to `PR = 5.6–6.1` while attention/FFN stay full-rank (`PR = 1248–2297`).
+* **Part B — Live `1024×1024` 9-Arm Benchmark (`108` renders across Beach, Clockmaker, `OPEN 24H` Cafe Sign):**
+  - **`6.62 MB` R1 (`128×` smaller) & `26.46 MB` R4 (`32×` smaller):** Run in **`2.10–2.12 s/img`** — **`2.04×` faster** than `846.8 MB` Full TurboTime (`4.29s`) and `2.66×` faster than `12s` Native (`5.59s`), hitting top `CLIP = 29.85` (`R4`) / `29.69` (`R1`) vs full `29.68`.
+  - **Clean Architectural Falsification (`M`-Unclamp):** Applying `M = 0.25/0.00` on `B17–33` in a zero-shift NextDiT did *not* lift DINO (`15.76 / 14.50` vs `15.38`) and split the beach subject — causally confirming that `M`-unclamp relies specifically on the AdaLN `shift` carrier!
+  - **★ Breakthrough Zero-Shift Winner — `5-Step Native Graft` (`26.5 MB R4 Step 1 → Pure Native IG 4.6 Steps 2–5, 0 LoRA`):** Runs in **`2.81 s/img`** (**`1.53×` faster than 4-step `847 MB` Full TurboTime** and `2.0×` faster than `12s` Native!), hits **highest `DINO = 19.99`**, highest fast-arm `LumD = 44.66`, **closest Teacher fidelity (`vsTea = 14.02` vs full `15.71`)**, `0/12` subject duplications (eliminating Full TurboTime's `s5002` double-woman & crushed shadows), and **`4/4` flawless `OPEN 24H / FLAT WHITE $4.50` chalk typography**!
+
+### 3.24 `Exp 19` — Native `2048×2048` (`4 MP`) MiniMax-H3-Image & Full 50-Block Empirical PR Staircase (`B00..B49`)
+
+* **Part A — Native `2048×2048` (`4 MP`) MiniMax-H3-Image (`3.55–3.89 s/img`):** Because MiniMax-H3-Image is trained for `4 MP–16 MP`, evaluating at native `2048×2048` transforms fine texture fidelity (true linen weave, pores, brass loupe speculars verified on `1:1` 512px center-crops). Zero-shot video-compiled `h3_b36_40_44` Auto-Spread (`s = 2.5`) lifts `DINO 24.93 → 25.86`, `PatD 58.10 → 58.62`, `LumD 57.62 → 58.33` with zero artifacts (`clockmaker s5002` rotates `90°` side→front; `s = 4.0` adds a tiny red eye smudge on `beach s5001`, confirming `s = 2.5` sweet spot). Locked-seed `s5001` `2³ = 8` corners on `clockmaker` hit **`DINO = 27.02, PatD = 37.24, LumD = 19.93`** (nearly **2×** our old 1MP `13.85`).
+* **Part B — Full 50-Block (`B00..B49`) Counterfactual PR Atlas (`114.3s`) — The Step-Count Staircase of Mode Collapse:**
+  - Across `B00..B27` (first `56%` depth), ALL three adapters (`LightX2V 4s`, `Pika 6s`, `Official Acc8 8s`) remain completely uncollapsed (`PR_ratio ≈ 1.00`), explaining why pruning `B00–27` in our `3.91 MB` R1 preserves full 4-step quality!
+  - Past `B28`, collapse deepens monotonically with fewer steps: **`Acc8 8s`** (`PR_ratio = 0.93 @ B45, γ_sp ≈ 0.05`) → **`Pika 6s`** (`0.85 @ B44, γ_sp = 0.23`) → **`LightX2V 4s`** (**`0.71` canyon at `B40–41`, `γ_sp = 0.57` at `B43`**). Native 4MP H3-Image (`6s PDD`) dips in the exact same `B40–45` window (`sp_PR = 5.84`), mechanistically explaining zero-shot video→4MP image transfer. Exported `h3_early_spatial_counterfactual.basin.safetensors` (`6.58 MB`, blocks `[23, 27, 28]`, `max_cos_mu = 0.000000`).
+
+### 3.25 `Exp 20` & `Exp 20B` — MiniMax-H3 `4×4` 2D Orthogonal Depth Control (39f Video & Calibrated 4MP Image)
+
+Chaining `Early [23, 27, 28]` (Rows = Camera/Framing) → `Late [36, 40, 44]` (Columns = Lighting/Wardrobe) live through stacked `MAIDialBasinRack` V3 nodes:
+
+* **39-Frame `832×480` H3 Video (`3.91 MB` R1 `M = 0`, `32/32` flawless clips):**
+  - **`clockmaker_vid` (`s6001`):** `16-cell DINO = 22.92, PatD = 64.40, LumD = 80.96, mot = 10.14` (`EarlyRow PatD = 69.50` vs `LateCol = 43.07` = `1.61×`) across 4 distinct studio camera angles while Late cols swap wardrobe & lamps with smooth `f0 → f38` tweezers motion!
+  - **`knight_vid` (`s6001`):** `DINO = 13.28, PatD = 50.92, mot = 21.26` (`EarlyRow = 54.05` vs `LateCol = 37.44`) — `Early c7` pulls camera from tight side close-up back into a wide full-body golden pine forest tracking shot across all 4 Late cols!
+* **Native `2048×2048` 4MP H3-Image Zero-Shot Transfer (`Exp 20B`, calibrated `s_early = 1.25, s_late = 2.25`, `3.54–3.67 s/img`):** Initial `s_early = 3.0` over-drove `Early c0` into a blue halftone artifact; calibrating to `s_early = 1.25, s_late = 2.25` produced **`32/32` zero-artifact 4MP photographs**: **`beach`** hits `DINO = 13.40, PatD = 29.24, LumD = 22.91, lap = 46.01` with **`EarlyRow LumD = 26.34` = `5.25×` `LateCol 5.02`**, and **`clockmaker`** sets an **all-time locked-seed 2D record `DINO = 30.72, PatD = 45.47, LumD = 33.46, lap = 33.34`**!
+
+### 3.26 `Exp 21` — MiniMax-H3 39-Frame Video 5-Step Quality Graft Showdown & Official `Acc8` MI
+
+* **Adapter Spectral MI (50 Blocks):** `lightx2v_4s` (`late PR = 1.51, E@r1 = 88.5%`), `lightx2v_8s` (`PR = 1.46, E@r1 = 91.6%`), `official_acc8` (`1,726 MB`, `PR = 2.77, E@r1 = 60.8%, E@r4 = 87.6%`), `pika_6s` (`PR = 4.19, E@r1 = 50.1%, E@r4 = 79.7%`).
+* **Live 39-Frame `832×480` Quality Graft Showdown (via shipped `MAIDialTurboUnclamp`):**
+  - **★ `5s Graft: 3.91 MB 4s R1 (M=0) → 21 MB LightX2V 8s R4` (`4.61 s/clip`):** **`1.30×` faster** than 4-step `1.87 GB` Full (`5.97s`) and **`1.60×` faster** than 6-step `1.96 GB` Full Pika (`7.38s`), achieving the **highest sharpness of all 6 arms (`lap = 17.76` vs Full Pika `16.56` & 4s Full `15.32`)**, `+70%` more motion than Full Pika (`8.56` vs `5.05`), and `+25%` higher DINO than R1 alone (`19.34` vs `15.47`)!
+  - **★ `5s Graft: 3.91 MB 4s R1 (M=0) → 21 MB Pika R4` (`5.27 s/clip`):** Faster than 4s Full (`5.97s`) while beating `1.96 GB` Full Pika on BOTH diversity (`DINO 23.26` vs `21.77`) and motion (`+49%`, `7.54` vs `5.05`)!
+  - **`5s Graft → Official Acc8 R4` (`4.61 s/clip`):** Highest temporal coherence (`tCos = 0.949`).
+
+### 3.27 `Exp 22` — Ideogram 4.6 Full 34-Block PR Atlas, Live 4th-Family V3 Node 2D Grid & `397 KB` Zero-Hook DeTangle LoRAs
+
+* **Part A (34-Block Empirical PR Atlas, `36.4s`):** Mapped all `34` blocks (`B00..B33`) of Ideogram 4.6. Because Native IG 4.6 is already 12s CFG-free distilled, raw Step-1 `sp_PR` drops across `B20–32` in both Native & Turbo (`6.85 → 5.56`), while TurboTime injects counterfactual spatial suppression `γ_sp` across `B21–32` right over Exp 18A's `B26` AdaLN kick peak. Exported `ig46_early_spatial_counterfactual.basin.safetensors` (`[4, 5, 8]`) & `ig46_late_style_counterfactual.basin.safetensors` (`[24, 27, 30]`).
+* **Part B (Live `4×4` 2D Depth Grid via Shipped 4th-Family `MAIDialTurboUnclamp("(native_base)")` + Stacked `MAIDialBasinRack` V3 Nodes — `32/32` razor-sharp frames):**
+  - **`beach` (`s5001`):** `16-cell DINO = 13.89, PatD = 47.02, LumD = 43.67, lap = 29.26` — **`EarlyRow PatD = 51.05, LumD = 48.01`** vs **`LateCol PatD = 26.44, LumD = 18.07`** (**`1.93×` spatial, `2.66×` luminance separation!**), `0/16` subject duplications.
+  - **`clockmaker` (`s5001`):** `16-cell DINO = 17.52, PatD = 32.45, LumD = 23.33, lap = 19.20` — **`EarlyRow PatD = 34.78, LumD = 26.13`** vs **`LateCol PatD = 20.77, LumD = 9.91`** (**`1.67×` spatial, `2.64×` luminance separation!**).
+* **Part C (4th-Family Zero-Hook DeTangle Kohya Basin LoRAs — `397.0 KB` FP32 each!):** Calibrating `B_mat` through Ideogram 4.6's post-`w2` `ffn_norm2` RMSNorm + `tanh(gate_mlp)` gain (`g_med = 0.683 @ B24, 1.810 @ B27, 5.974 @ B30`), untouched `delta_surgery_seed.core.solve` yields **`0.973–1.000` held-out Step-1 retention (`cos = 1.000`)** while silencing Steps 2–5 by **`9.2×–37.9×`** (**`SNR 2.14 → 80.40×` at `B27`**)! Running completely hook-free through vanilla `comfy.sd.load_lora_for_models` across ALL 5 steps: on **`clockmaker`** `detangle_all5_0hooks` hits **`DINO = 9.98` (beating explicit Step-1 `residual_ref` `9.63`!)**, and on **`beach`** delivers **`0/8` subject duplications** (eliminating `2/8` double-woman artifacts on `c5/c7` of strong raw residual injection!). That establishes **4 independent DiT families** with verified zero-hook DeTangle Kohya Basin LoRAs (`265 KB` MOSS / `463 KB` H3 / `529 KB` Krea 2 / `397 KB` Ideogram 4.6).
+
+### 3.28 `Exp 23` — Unseen OOD Pareto Proof on Ideogram 4.6 (8 Prompts, 64 Renders) & MiniMax-H3 39f Video (6 Prompts, 36 Clips)
+
+Validating both Phase 2 headline winners on completely unseen OOD prompts (zero calibration overlap, `CLIP-ViT-L/14` + `DINOv2` ± 95% bootstrap CIs):
+
+| Model & Unseen OOD Arm | Size | Speed | `CLIP-ViT-L/14` ↑ | `DINOv2 Div` ↑ | `PatchLayout` ↑ | `Sharp (lap)` ↑ | `vsTea ↓ / tCos ↑` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **IG 4.6** Native `12s` Teacher (`8` OOD) | Base | `5.83s` | `29.06 ± 2.01` | `15.45` | `53.46` | `29.74` | `vsTea 0.00` |
+| **IG 4.6** `847 MB` Full TurboTime (`4s`) | `846.8 MB` | `3.01s` | `29.15 ± 1.93` | `14.74` | `53.67` | `28.95` | `vsTea 15.59` *(garbles text, owl wings)* |
+| **IG 4.6** `26.5 MB` R4 (`4s`, `32×`) | `26.5 MB` | **`2.62s`** | **`29.22 ± 2.02`** | `13.72` | `54.11` | `28.85` | `vsTea 14.88` |
+| **★ IG 4.6 `5s Native Graft` (`R4 → Base`)** | **`26.5 MB`** | **`2.63s`** | **`29.18 ± 2.27`** | `14.24` | **`54.73`** | `25.34` | **`vsTea 12.54`** *(20% closer, crisp text!)* |
+| **H3 Video** `1,866 MB` Full LX2V (`4s`, `6` OOD) | `1,866 MB` | `4.12s` | `28.70 ± 2.63` | `9.90` | `50.20` | `13.23` | `tCos 0.820` (`mot 10.65`) |
+| **H3 Video** `3.91 MB` R1 `M=0` (`4s`, `478×`) | **`3.91 MB`** | **`4.10s`** | `28.19 ± 2.50` | **`13.72` (`+39%`)** | **`51.81`** | `12.75` | `tCos 0.840` (`mot 10.42`) |
+| **★ H3 Video `5s Graft → 21 MB LX8s R4`** | `25.3 MB` | `5.11s` | **`28.53 ± 2.67`** | **`13.35` (`+35%`)** | `50.36` | **`13.43`** | **`tCos 0.890`** (`mot 8.72`, crisp motion!) |
+
+* **Status:** All `22` queued GPU stages (`Q1`–`Q22`) and `24` research experiments (`Exp 0`–`Exp 23`) are complete and eyeball-verified.
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
 
 ### Completed Software & Tooling
-1. **`ComfyUI-MAINodes` & `ComfyUI-Dials` (synced via `tools/sync_from_mainodes.py`, zero core patching, 3-family parity across MOSS-Image, MiniMax H3, and Krea 2):**
-   - **`dials/turbo_unclamp.py` (`MAIDialTurboUnclamp`):** Dynamic FP32 factored Turbo LoRA loader (`int8_convrot` safe, automatic `comfy_force_forward` save/restore on `ffn_down` and `mlp.fc2`, `diffusion_graphs` save/restore and optional `.diff`/aux keys on Krea 2 `SingleStreamDiT`, fused/split QKV parity, bit-for-bit exact `(1,1,1)` identity), single-scalar Step-1 AdaLN **`mean_clamp`** (`M ∈ [0, 1]`, default `0.25`), on-the-fly thin-QR SVD rank/block/projection pruning (`max_rank`, `min_block`, `proj_mode`), and step-switching **quality grafting** (`graft_lora_name`, `graft_start_step`).
-   - **`dials/basins.py` (`MAIDialBasinRack`):** Self-describing `dials_basin_v1` `.basin.safetensors` loader (MOSS-Image, MiniMax H3 video/image, and Krea 2 `SingleStreamDiT`), resolution-agnostic bilinear `4×4` spatial + channel steering, `1/sqrt(N)` multi-block normalization, dynamic Step-1 sigma gating via `WrappersMP.SAMPLER_SAMPLE`, 6 manual sliders, deterministic `2³` corner permutation (`permute_corner = 0..7`), and seed-keyed `Auto-Spread`.
-   - **Ready-to-Drop Example Workflows (`examples/dials/`):** 4 live-verified (`4/4 PASS` end-to-end in `Q15`) UI + API workflow pairs (`dials_moss_turbo_unclamp_winner_4s`, `dials_moss_turbo_quality_graft_5s`, `dials_h3_turbo_unclamp_video_basins`, `dials_krea2_turbo_unclamp_micro_basins`), synced cleanly from `ComfyUI-MAINodes` into `ComfyUI-Dials`.
-   - **GitHub Pages Showcase (`ComfyUI-Dials/docs/turbo.html`):** Interactive Row-A vs Row-B Sunset Beach Woman comparator, fixed-seed `2³ = 8` corner permuter, `2³` AdaLN causal truth table, live ComfyUI node proofs, 20-prompt OOD `CLIP-ViT-L/14` + `DINOv2` Pareto benchmark, MiniMax-H3 video + video→image transfer, full-weight 13B Krea 2 extraction + chained synergy + `529 KB` zero-hook LoRAs + 2D orthogonal depth-factorized grids, and 5-family universal MI plots.
-   - **Test Coverage:** `tests/test_dial_turbo_unclamp.py` and `tests/test_dial_basins.py` cover MOSS-Image, MiniMax H3, and Krea 2 alongside the full existing dial suite (`143/143` synced files verified `--check` clean against `ComfyUI-MAINodes`).
-2. **`DeTangle` Offline CLI (`turbo_basin_cli.py`, zero GPU needed, all 5 DiT families):**
-   - `prune-r1`: Exports minimal pruned Rank-1/Rank-$k$ `.safetensors` across `moss`, `h3`, `krea2`, `wan`, and `qwen` with exact thin-QR SVD and provenance metadata.
+1. **`ComfyUI-MAINodes` & `ComfyUI-Dials` (synced via `tools/sync_from_mainodes.py`, zero core patching, 4-family parity across MOSS-Image, MiniMax H3, Krea 2, and Ideogram 4.6):**
+   - **`dials/turbo_unclamp.py` (`MAIDialTurboUnclamp`):** Dynamic FP32 factored Turbo LoRA loader (`int8_convrot` safe, automatic `comfy_force_forward` save/restore on `ffn_down` and `mlp.fc2`, `diffusion_graphs` save/restore and optional `.diff`/aux keys on Krea 2 `SingleStreamDiT`, native `Ideogram4Transformer2DModel` support, fused/split QKV parity, bit-for-bit exact `(1,1,1)` identity), single-scalar Step-1 AdaLN **`mean_clamp`** (`M ∈ [0, 1]`, default `0.25`), on-the-fly thin-QR SVD rank/block/projection pruning (`max_rank`, `min_block`, `proj_mode`), and step-switching **quality grafting** (`graft_lora_name`, including **`(native_base)`** to drop Turbo LoRA after Step 1 for Zero-Shift Native Graft, `graft_start_step`).
+   - **`dials/basins.py` (`MAIDialBasinRack`):** Self-describing `dials_basin_v1` `.basin.safetensors` loader (MOSS-Image, MiniMax H3 video/image, Krea 2 `SingleStreamDiT`, and Ideogram 4.6 `Ideogram4Transformer2DModel`), resolution-agnostic bilinear `4×4` spatial + channel steering, `1/sqrt(N)` multi-block normalization, dynamic Step-1 sigma gating via `WrappersMP.SAMPLER_SAMPLE`, 6 manual sliders, deterministic `2³` corner permutation (`permute_corner = 0..7`), and seed-keyed `Auto-Spread`.
+   - **Ready-to-Drop Example Workflows (`examples/dials/`):** **5 live-verified (`5/5 PASS` end-to-end)** UI + API workflow pairs (`dials_moss_turbo_unclamp_winner_4s`, `dials_moss_turbo_quality_graft_5s`, `dials_h3_turbo_unclamp_video_basins`, `dials_krea2_turbo_unclamp_micro_basins`, `dials_ig46_native_graft_5s_basins`), synced `145/145` cleanly from `ComfyUI-MAINodes` into `ComfyUI-Dials`.
+   - **GitHub Pages Showcase (`ComfyUI-Dials/docs/turbo.html`) & All-Models Review Deck (`review_deck.html`):** Interactive A/B slider & multi-model review across all 6 DiT families.
+   - **Test Coverage:** `tests/test_dial_turbo_unclamp.py` and `tests/test_dial_basins.py` cover MOSS-Image, MiniMax H3, Krea 2, and Ideogram 4.6 alongside all `15/15` existing dial unit tests (`145/145` synced files verified `--check` clean against `ComfyUI-MAINodes`).
+2. **`DeTangle` Offline CLI (`turbo_basin_cli.py`, zero GPU needed, all 6 DiT families):**
+   - `prune-r1`: Exports minimal pruned Rank-1/Rank-$k$ `.safetensors` across `moss`, `h3`, `krea2`, `wan`, `qwen`, and `ig46` with exact thin-QR SVD and provenance metadata.
    - `compile-basin`: Exports canonical `dials_basin_v1` `.basin.safetensors` from Counterfactual Rollout atlases or Cross-Turbo PCA outputs.
-   - `inspect-mi`: Zero-sampling weight-space MI block profiler auto-detecting all 5 DiT families (`moss`, `h3`, `krea2`, `wan`, `qwen`).
+   - `inspect-mi`: Zero-sampling weight-space MI block profiler auto-detecting all 6 DiT families (`moss`, `h3`, `krea2`, `wan`, `qwen`, `ig46`).
 
 ### Status
-All sixteen queued GPU verification stages (`Q1`–`Q16`) and eighteen core research experiments (`Exp 0`–`Exp 17`) are complete, eyeball-verified, and reflected in shipped 3-family `ComfyUI-MAINodes` / `ComfyUI-Dials` nodes, live-verified example workflow JSONs, 5-family offline `DeTangle` CLI tooling, and the interactive GitHub Pages showcase (`ComfyUI-Dials/docs/turbo.html`).
+All Phase 1 + Phase 2 GPU research stages (`Q1`–`Q21`, `Exp 0`–`Exp 22`, plus `Exp 23` OOD completion) are complete, eyeball-verified, and reflected in shipped 4-family `ComfyUI-MAINodes` / `ComfyUI-Dials` nodes, 5 live-verified example workflow JSON pairs, 6-family offline `DeTangle` CLI tooling, the interactive All-Models Review Deck (`review_deck.html`), and GitHub Pages showcase (`ComfyUI-Dials/docs/turbo.html`).

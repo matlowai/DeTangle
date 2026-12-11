@@ -55,6 +55,11 @@ QWEN_KEY_RE = re.compile(
     r"(attn\.(?:to_q|to_k|to_v|to_out\.0|add_q_proj|add_k_proj|add_v_proj|to_add_out)|"
     r"(?:img_mlp|txt_mlp)\.net\.(?:0\.proj|2))\.(lora_down|lora_up|lora_A|lora_B)\.weight$"
 )
+IG46_KEY_RE = re.compile(
+    r"^(?:(?:diffusion_model|transformer|model)\.)?layers\.(\d+)\."
+    r"(adaln_modulation|attention\.(?:qkv|o|to_q|to_k|to_v|to_out\.0)|feed_forward\.w[123])\."
+    r"(lora_down|lora_up|lora_A|lora_B)\.weight$"
+)
 
 MOSS_PROJS = {"all": {"q", "k", "v", "qkv", "o", "ffn_up_gate", "ffn_down"},
               "ffn_only": {"ffn_up_gate", "ffn_down"},
@@ -76,9 +81,14 @@ QWEN_PROJS = {"all": {"attn.to_q", "attn.to_k", "attn.to_v", "attn.to_out.0",
               "ffn_only": {"img_mlp.net.0.proj", "img_mlp.net.2", "txt_mlp.net.0.proj", "txt_mlp.net.2"},
               "attn_only": {"attn.to_q", "attn.to_k", "attn.to_v", "attn.to_out.0",
                             "attn.add_q_proj", "attn.add_k_proj", "attn.add_v_proj", "attn.to_add_out"}}
-FAMILY_PROJS = {"moss": MOSS_PROJS, "h3": H3_PROJS, "krea2": KREA2_PROJS, "wan": WAN_PROJS, "qwen": QWEN_PROJS}
-FAMILY_LABELS = {"moss": "MOSS-Image", "h3": "MiniMax H3", "krea2": "Krea 2", "wan": "Wan 14B", "qwen": "Qwen-Image"}
-FAMILY_FOCUS = {"moss": "ffn_up_gate", "h3": "mlp.fc1", "krea2": "mlp.up", "wan": "ffn.0", "qwen": "img_mlp.net.0.proj"}
+IG46_PROJS = {"all": {"adaln_modulation", "attention.qkv", "attention.o", "attention.to_q", "attention.to_k",
+                      "attention.to_v", "attention.to_out.0", "feed_forward.w1", "feed_forward.w2", "feed_forward.w3"},
+              "ffn_only": {"feed_forward.w1", "feed_forward.w2", "feed_forward.w3"},
+              "attn_only": {"adaln_modulation", "attention.qkv", "attention.o", "attention.to_q", "attention.to_k",
+                            "attention.to_v", "attention.to_out.0"}}
+FAMILY_PROJS = {"moss": MOSS_PROJS, "h3": H3_PROJS, "krea2": KREA2_PROJS, "wan": WAN_PROJS, "qwen": QWEN_PROJS, "ig46": IG46_PROJS}
+FAMILY_LABELS = {"moss": "MOSS-Image", "h3": "MiniMax H3", "krea2": "Krea 2", "wan": "Wan 14B", "qwen": "Qwen-Image", "ig46": "Ideogram 4.6"}
+FAMILY_FOCUS = {"moss": "ffn_up_gate", "h3": "mlp.fc1", "krea2": "mlp.up", "wan": "ffn.0", "qwen": "img_mlp.net.0.proj", "ig46": "adaln_modulation"}
 
 
 def _match_family(k: str, family: str):
@@ -92,14 +102,16 @@ def _match_family(k: str, family: str):
         return WAN_KEY_RE.match(k)
     if family == "qwen":
         return QWEN_KEY_RE.match(k)
+    if family == "ig46":
+        return IG46_KEY_RE.match(k)
     return None
 
 
 def detect_lora_family(keys: list[str]) -> str:
-    counts = {fam: sum(1 for k in keys if _match_family(k, fam)) for fam in ("moss", "h3", "krea2", "wan", "qwen")}
+    counts = {fam: sum(1 for k in keys if _match_family(k, fam)) for fam in ("moss", "h3", "krea2", "wan", "qwen", "ig46")}
     best = max(counts, key=lambda f: counts[f])
     if counts[best] == 0:
-        raise ValueError("Could not detect MOSS-Image, MiniMax H3, Krea 2, Wan, or Qwen-Image LoRA keys")
+        raise ValueError("Could not detect MOSS-Image, MiniMax H3, Krea 2, Wan, Qwen-Image, or Ideogram 4.6 LoRA keys")
     return best
 
 
@@ -350,7 +362,7 @@ def main():
     p1 = sub.add_parser("prune-r1", help="Export a minimal pruned Rank-1/Rank-k Turbo LoRA")
     p1.add_argument("--in", dest="input", required=True)
     p1.add_argument("--out", required=True)
-    p1.add_argument("--family", choices=["auto", "moss", "h3", "krea2", "wan", "qwen"], default="auto")
+    p1.add_argument("--family", choices=["auto", "moss", "h3", "krea2", "wan", "qwen", "ig46"], default="auto")
     p1.add_argument("--rank", type=int, default=1)
     p1.add_argument("--min-block", type=int, default=21)
     p1.add_argument("--max-block", type=int, default=-1)
@@ -370,7 +382,7 @@ def main():
 
     p3 = sub.add_parser("inspect-mi", help="Zero-sampling weight-space MI block profile")
     p3.add_argument("--in", dest="input", required=True)
-    p3.add_argument("--family", choices=["auto", "moss", "h3", "krea2", "wan", "qwen"], default="auto")
+    p3.add_argument("--family", choices=["auto", "moss", "h3", "krea2", "wan", "qwen", "ig46"], default="auto")
     p3.set_defaults(func=cmd_inspect_mi)
 
     args = ap.parse_args()

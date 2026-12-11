@@ -33,6 +33,7 @@ WORKFLOWS = [
     ("moss_5s", "dials_moss_turbo_quality_graft_5s_api.json", "MOSS 5s Quality Graft (R1 -> 8s R4)"),
     ("h3_vid", "dials_h3_turbo_unclamp_video_basins_api.json", "MiniMax-H3 39f Video (3.91 MB R1 + Basins)"),
     ("krea2", "dials_krea2_turbo_unclamp_micro_basins_api.json", "13B Krea 2 (31 MB R4 M=0.25 + Dual Basins)"),
+    ("ig46", "dials_ig46_native_graft_5s_basins_api.json", "Ideogram 4.6 5s Native Graft (26.5 MB R4 -> Native + Dual Basins)"),
 ]
 
 
@@ -54,12 +55,13 @@ def build_node_registry(comfy_root: Path, dials_nodes):
     import comfy_extras.nodes_flux as n_flux
     import comfy_extras.nodes_sd3 as n_sd3
     import comfy_extras.nodes_minimax_h3 as n_h3
+    import comfy_extras.nodes_ideogram4 as n_ig4
     import comfy_extras.nodes_custom_sampler as n_cs
     import comfy_extras.nodes_audio as n_aud
     import comfy_extras.nodes_video as n_vid
 
     reg = dict(core_nodes.NODE_CLASS_MAPPINGS)
-    for mod in (n_flux, n_sd3, n_h3, n_cs, n_aud, n_vid):
+    for mod in (n_flux, n_sd3, n_h3, n_ig4, n_cs, n_aud, n_vid):
         for attr in dir(mod):
             obj = getattr(mod, attr)
             if isinstance(obj, type) and hasattr(obj, "define_schema"):
@@ -158,6 +160,12 @@ def execute_api_graph(api_graph: dict, registry: dict, out_dir: Path, tag: str):
 
 
 def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", type=str, default="", help="Comma-separated workflow tags to run (default: all)")
+    cli_args = ap.parse_args()
+    only_set = {t.strip() for t in cli_args.only.split(",") if t.strip()}
+
     comfy_root = env_path("DETANGLE_COMFYUI")
     models_root = env_path("DETANGLE_MODELS_ROOT")
     out_root = env_path("DETANGLE_TURBO_OUT") / "q15_workflow_smoke"
@@ -179,9 +187,12 @@ def main():
     registry = build_node_registry(comfy_root, dials_nodes)
 
     ex_dir = comfy_root / "custom_nodes" / "ComfyUI-MAINodes" / "examples" / "dials"
+    report_path = out_root / "q15_report.json"
+    report = json.loads(report_path.read_text()) if (only_set and report_path.exists()) else {}
     previews = []
-    report = {}
     for tag, fname, label in WORKFLOWS:
+        if only_set and tag not in only_set:
+            continue
         print(f"\n=== Executing live workflow: {fname} ===")
         api_g = json.loads((ex_dir / fname).read_text())
         im, dt = execute_api_graph(api_g, registry, out_root, tag)
@@ -195,28 +206,29 @@ def main():
         mm.unload_all_models()
         mm.soft_empty_cache()
 
-    # Build 2x2 summary contact sheet
-    tw, th = 512, 512
-    pad, cap_h = 12, 30
-    canvas = Image.new("RGB", (2 * tw + 3 * pad, 2 * (th + cap_h) + 3 * pad + 34), (16, 18, 22))
-    dr = ImageDraw.Draw(canvas)
-    dr.text((pad, 10), "Q15 Live End-to-End ComfyUI Execution Proof — All 4 Shipped 3-Family Example Workflows (PASS)", fill=(245, 245, 250))
-    for i, (lbl, im, dt) in enumerate(previews):
-        r, c = divmod(i, 2)
-        x = pad + c * (tw + pad)
-        y = 34 + pad + r * (th + cap_h + pad)
-        # Aspect-preserving fit into 512x512 box
-        im_fit = im.copy()
-        im_fit.thumbnail((tw, th), Image.Resampling.LANCZOS)
-        ox = x + (tw - im_fit.width) // 2
-        oy = y + cap_h + (th - im_fit.height) // 2
-        canvas.paste(im_fit, (ox, oy))
-        dr.text((x + 4, y + 6), f"{lbl} ({dt:.1f}s)", fill=(235, 220, 175))
-    canvas.save(out_root / "q15_all4_workflows_verified.jpg", quality=90)
+    if not only_set:
+        n_cols = 2
+        n_rows = (len(previews) + n_cols - 1) // n_cols
+        tw, th = 512, 512
+        pad, cap_h = 12, 30
+        canvas = Image.new("RGB", (n_cols * tw + (n_cols + 1) * pad, n_rows * (th + cap_h) + (n_rows + 1) * pad + 34), (16, 18, 22))
+        dr = ImageDraw.Draw(canvas)
+        dr.text((pad, 10), f"Live End-to-End ComfyUI Execution Proof — All {len(previews)} Shipped 4-Family Example Workflows (PASS)", fill=(245, 245, 250))
+        for i, (lbl, im, dt) in enumerate(previews):
+            r, c = divmod(i, n_cols)
+            x = pad + c * (tw + pad)
+            y = 34 + pad + r * (th + cap_h + pad)
+            im_fit = im.copy()
+            im_fit.thumbnail((tw, th), Image.Resampling.LANCZOS)
+            ox = x + (tw - im_fit.width) // 2
+            oy = y + cap_h + (th - im_fit.height) // 2
+            canvas.paste(im_fit, (ox, oy))
+            dr.text((x + 4, y + 6), f"{lbl} ({dt:.1f}s)", fill=(235, 220, 175))
+        canvas.save(out_root / "q15_all5_workflows_verified.jpg", quality=90)
 
-    with open(out_root / "q15_report.json", "w") as f:
+    with open(report_path, "w") as f:
         json.dump(report, f, indent=2)
-    print(f"\nQ15 ALL 4 SHIPPED WORKFLOWS EXECUTED & PASSED! Saved to {out_root}")
+    print(f"\nSHIPPED WORKFLOW VERIFICATION PASSED ({len(previews)} ran)! Saved to {out_root}")
 
 
 if __name__ == "__main__":

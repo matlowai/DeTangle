@@ -79,7 +79,7 @@ COL_LABELS = ["Late c0 (---)", "Late c1 (+--)", "Late c3 (++-)", "Late c7 (+++)"
 IMG_TOKENS = 4096  # 64 x 64 for 1024x1024
 
 
-def load_mainodes_basins(comfy_root: Path):
+def load_mainodes_dials(comfy_root: Path):
     import server
     server.PromptServer.instance = types.SimpleNamespace(routes=web.RouteTableDef())
     pkg_dir = comfy_root / "custom_nodes" / "ComfyUI-MAINodes" / "dials"
@@ -89,7 +89,7 @@ def load_mainodes_basins(comfy_root: Path):
     pkg = importlib.util.module_from_spec(spec)
     sys.modules["mai_dials"] = pkg
     spec.loader.exec_module(pkg)
-    return importlib.import_module("mai_dials.basins")
+    return importlib.import_module("mai_dials.nodes"), importlib.import_module("mai_dials.basins")
 
 
 def load_detangle_core():
@@ -259,12 +259,14 @@ def main():
     import comfy.samplers
     import comfy.sd
     import comfy.utils
+    import folder_paths
     from comfy_extras.nodes_ideogram4 import ideogram4_sigmas
 
-    basins_mod = load_mainodes_basins(comfy_root)
+    folder_paths.add_model_folder_path("loras", str(models_root / "loras"))
+    nodes, basins_mod = load_mainodes_dials(comfy_root)
     detangle_core = load_detangle_core()
     dev = mm.get_torch_device()
-    print(f"Exp 22 Ideogram 4.6 Full 34-Block PR Atlas + 2D Grid + DeTangle Zero-Hook LoRAs on {dev}")
+    print(f"Exp 22 Ideogram 4.6 Full 34-Block PR Atlas + Live 4th-Family Shipped Nodes 2D Grid + DeTangle Zero-Hook LoRAs on {dev}")
 
     # 1. Encode prompts with Qwen3-VL-8B and unload immediately
     te_path = str(models_root / "text_encoders" / "ig4" / "qwen3vl_8b_bf16.safetensors")
@@ -280,7 +282,8 @@ def main():
     # 2. Load Ideogram 4.6 BF16 + Flux2 VAE + Pruned 26.5 MB R4 LoRA
     unet_path = str(models_root / "diffusion_models" / "ig4" / "ideogram_4.6_bf16.safetensors")
     vae_path = str(models_root / "vae" / "flux2-vae.safetensors")
-    r4_path = models_root / "loras" / "ig4" / "minimal_r1" / "ideogram_4_turbotime_r4_all_bf16.safetensors"
+    r4_rel = "ig4/minimal_r1/ideogram_4_turbotime_r4_all_bf16.safetensors"
+    r4_path = models_root / "loras" / r4_rel
     full_path = models_root / "loras" / "ig4" / "ideogram_4_turbotime_v1.safetensors"
 
     base_mp = comfy.sd.load_diffusion_model(unet_path)
@@ -289,8 +292,11 @@ def main():
     sd_full = comfy.utils.load_torch_file(str(full_path), safe_load=True)
     mp_full, _ = comfy.sd.load_lora_for_models(base_mp, None, sd_full, 1.0, 0.0)
     mp_r4, _ = comfy.sd.load_lora_for_models(base_mp, None, sd_r4, 1.0, 0.0)
-    # Clean 5s Native Graft (M=1.0 on Step 1 -> pure Native IG 4.6 on Steps 2-5!)
-    mp_graft_5s = attach_ig4_step1_unclamp(base_mp, sd_r4, mean_clamp=1.0, gate_steps=1, graft_lora_step1_only=True)
+    # Clean 5s Native Graft driven LIVE through our shipped 4th-family MAIDialTurboUnclamp V3 node!
+    mp_graft_5s = nodes.TurboUnclamp.execute(
+        model=base_mp, lora_name=r4_rel, strength=1.0, mean_clamp=1.0, max_rank=4,
+        graft_lora_name="(native_base)", graft_start_step=2,
+    ).result[0]
 
     sampler = comfy.samplers.sampler_object("euler")
     sig_12 = ideogram4_sigmas(12, 1024, 1024, 1.25, 2.25, 0.25)
@@ -331,7 +337,7 @@ def main():
 
     caps = {tag: {b: [] for b in ALL_34} for tag in ("native", "turbo_full", "turbo_r4")}
     for tag, mp_arm, sig_arm in [("native", base_mp, sig_12[:2]), ("turbo_full", mp_full, sig_4[:2]), ("turbo_r4", mp_r4, sig_4[:2])]:
-        for pname, cond in PROMPTS.items():
+        for pname, cond in conds.items():
             for sd in ATLAS_SEEDS:
                 s = capture_step1_34blks(mp_arm, cond, sd, sig_arm)
                 for b in ALL_34:
@@ -466,22 +472,30 @@ def main():
         return Image.fromarray((dec * 255.0).round().clip(0, 255).astype(np.uint8))
 
     # =========================================================================
-    # PART B: Live 4x4 2D Depth-Factorized Control Grid on 5s Native Graft
+    # PART B: Live 4x4 2D Depth-Factorized Control Grid via Shipped 4th-Family V3 Nodes!
     # =========================================================================
-    print("\n================ PART B: LIVE 4x4 2D DEPTH GRID ON 5s NATIVE GRAFT ================")
+    print("\n================ PART B: LIVE 4x4 2D DEPTH GRID VIA SHIPPED V3 NODES ================")
+    tiles_dir = out_root / "tiles"
+    tiles_dir.mkdir(parents=True, exist_ok=True)
+    early_rel = "dials/basins/ig46_early_spatial_counterfactual.basin.safetensors"
+    late_rel = "dials/basins/ig46_late_style_counterfactual.basin.safetensors"
     grids_2d = {}
-    for pname, cond in PROMPTS.items():
+    for pname, cond in conds.items():
         grid = []
         for ri, ec in enumerate(EARLY_CORNERS):
-            d_early = build_corner_deltas(early_pb, ec, strength=2.5)
+            mp_e = nodes.BasinDialRack.execute(
+                model=mp_graft_5s, basin_file=early_rel, strength=2.0, space="both", gate_steps=1,
+                permute_corner=ec, permute_scale=1.0
+            ).result[0]
             row = []
             for ci, lc in enumerate(LATE_CORNERS):
-                d_late = build_corner_deltas(late_pb, lc, strength=2.5)
-                merged = dict(d_early)
-                for b, dt in d_late.items():
-                    merged[b] = merged[b] + dt if b in merged else dt
-                mp_2d = attach_ig4_residual_basins(mp_graft_5s, merged, gate_steps=1)
-                row.append(sample_ig46(mp_2d, cond, 5001, sig_5))
+                mp_2d = nodes.BasinDialRack.execute(
+                    model=mp_e, basin_file=late_rel, strength=2.0, space="both", gate_steps=1,
+                    permute_corner=lc, permute_scale=1.0
+                ).result[0]
+                im = sample_ig46(mp_2d, cond, 5001, sig_5)
+                im.resize((512, 512), Image.LANCZOS).save(tiles_dir / f"2d_{pname}_r{ri}_c{ci}.jpg", quality=92)
+                row.append(im)
             grid.append(row)
             print(f"  [IG 4.6 2D {pname}] row {ri} ({ROW_LABELS[ri]}) done")
         grids_2d[pname] = grid
@@ -489,28 +503,51 @@ def main():
             grid, ROW_LABELS, COL_LABELS,
             out_root / f"exp22b_ig46_2d_grid_{pname}.jpg",
             tile_size=320,
-            title=f"Exp 22B Ideogram 4.6 5s Native Graft 4x4 2D Depth Grid ({pname}, s5001)",
+            title=f"Exp 22B Ideogram 4.6 Shipped V3 Nodes 5s Native Graft 4x4 2D Depth Grid ({pname}, s5001)",
         )
 
     # =========================================================================
     # PART C: DeTangle Compiled Zero-Hook Self-Gating Kohya Basin LoRAs (4th Family!)
     # =========================================================================
     print("\n================ PART C: DETANGLE ZERO-HOOK KOHYA BASIN LORAS (IG 4.6) ================")
-    # Capture `layers.{b}.feed_forward.w2` inputs on Step 1 (Xt) vs Steps 2-5 (Xc) of 5s Native Graft!
-    cap_steps_x = {b: {"s1": [], "late": []} for b in late_triad}
+    # Capture 4x4 pooled `layers.{b}.feed_forward.w2` inputs on Step 1 (Xt) vs Steps 2-5 (Xc)
+    # AND effective post-w2 RMSNorm + tanh(gate_mlp) gain so B_k hits exact residual-stream amplitude!
+    cap_s1 = {b: [] for b in late_triad}
+    cap_late = {b: [] for b in late_triad}
+    held_s1 = {b: [] for b in late_triad}
+    held_late = {b: [] for b in late_triad}
+    eff_gains = {b: [] for b in late_triad}
+
     dm = mp_graft_5s.model.diffusion_model
-    step_ctr = {"idx": 0}
+    step_ctr = {"idx": 0, "heldout": False}
+    last_gate_mlp = {}
     handles = []
     for b in late_triad:
+        def mk_adaln(bi):
+            def _hk(_m, _inp, out):
+                if step_ctr["idx"] == 0:
+                    _, _, _, g_mlp = out.chunk(4, dim=-1)
+                    last_gate_mlp[bi] = torch.tanh(g_mlp[0, 0].detach().float().cpu())
+            return _hk
         def mk_w2(bi):
-            def _hk(_m, inp, _out):
+            def _hk(_m, inp, out):
                 h = inp[0]
                 if h.shape[1] >= IMG_TOKENS:
-                    # Sample 128 spatial tokens uniformly per step for fast, clean covariance
-                    hi = h[0, -IMG_TOKENS::32, :].detach().float().cpu()  # [128, 12288]
-                    key = "s1" if step_ctr["idx"] == 0 else "late"
-                    cap_steps_x[bi][key].append(hi)
+                    hi = h[0, -IMG_TOKENS:, :].detach().float()  # [4096, 12288]
+                    hi_4x4 = hi.view(64, 64, -1).permute(2, 0, 1).unsqueeze(0)
+                    hi_p = F.adaptive_avg_pool2d(hi_4x4, (4, 4)).squeeze(0).permute(1, 2, 0).reshape(16, -1).cpu()
+                    is_s1 = (step_ctr["idx"] == 0)
+                    if step_ctr["heldout"]:
+                        (held_s1 if is_s1 else held_late)[bi].append(hi_p)
+                    else:
+                        (cap_s1 if is_s1 else cap_late)[bi].append(hi_p)
+                    if is_s1 and (not step_ctr["heldout"]) and bi in last_gate_mlp:
+                        wo = out[0, -IMG_TOKENS:, :].detach().float()
+                        rms_pre = float(wo.pow(2).mean(dim=-1).sqrt().mean().item())
+                        wn = dm.layers[bi].ffn_norm2.weight.detach().float().cpu()
+                        eff_gains[bi].append(last_gate_mlp[bi] * wn / max(rms_pre, 1e-4))
             return _hk
+        handles.append(dm.layers[b].adaln_modulation.register_forward_hook(mk_adaln(b)))
         handles.append(dm.layers[b].feed_forward.w2.register_forward_hook(mk_w2(b)))
 
     from comfy.patcher_extension import WrappersMP
@@ -523,8 +560,9 @@ def main():
 
     try:
         with torch.inference_mode():
-            for pname, cond in PROMPTS.items():
-                for sd in (7301, 7302, 7303, 7304):
+            for pname, cond in conds.items():
+                for sd in (7301, 7302, 7303, 7399):
+                    step_ctr["heldout"] = (sd == 7399)
                     lat = torch.zeros((1, 128, 64, 64), dtype=torch.float32)
                     noise = comfy.sample.prepare_noise(lat, sd, None)
                     _ = comfy.sample.sample_custom(mp_cap, noise, 1.0, sampler, sig_5, cond, neg_cond, lat, disable_pbar=True, seed=sd)
@@ -539,39 +577,62 @@ def main():
     detangle_sds = [{}, {}, {}]
     detangle_diag = {}
     for b in late_triad:
-        Xt_all = torch.cat(cap_steps_x[b]["s1"], dim=0)    # [8*128, 12288]
-        Xc_all = torch.cat(cap_steps_x[b]["late"], dim=0)  # [8*4*128, 12288]
-        n_tr = int(Xt_all.shape[0] * 0.75)
-        n_tr_c = int(Xc_all.shape[0] * 0.75)
-        Xt_tr, Xt_va = Xt_all[:n_tr], Xt_all[n_tr:]
-        Xc_tr, Xc_va = Xc_all[:n_tr_c], Xc_all[n_tr_c:]
+        Xt_tr = torch.cat(cap_s1[b], dim=0)     # [6*16, 12288]
+        Xc_tr = torch.cat(cap_late[b], dim=0)   # [6*4*16, 12288]
+        Xt_va = torch.cat(held_s1[b], dim=0)    # [2*16, 12288]
+        Xc_va = torch.cat(held_late[b], dim=0)  # [2*4*16, 12288]
+        n_s1 = len(cap_s1[b])
+
+        g_mean = torch.stack(eff_gains[b], dim=0).mean(dim=0)  # [4608]
+        g_med = float(g_mean.abs().median().item())
+        g_safe = torch.where(g_mean >= 0, g_mean.clamp(min=max(0.35 * g_med, 0.05)), g_mean.clamp(max=-max(0.35 * g_med, 0.05)))
+        # Keep effective inverse gain bounded so a single near-zero gate channel can't explode w2 norm
+        inv_g = (1.0 / g_safe).clamp(-4.0, 4.0)
 
         bch = late_pb[b]["basis_ch"]  # [K, 4608]
         sch = late_pb[b]["stds_ch"]
-        scale_b = 2.5 / math.sqrt(len(late_triad))
+        bsp = late_pb[b]["basis_sp"]  # [K, 16, 4608]
+        ssp = late_pb[b]["stds_sp"]
+        scale_b = 2.0 / math.sqrt(len(late_triad))
         for k_idx in range(3):
-            target_dir = (bch[k_idx] * sch[k_idx] * scale_b).double()  # [4608]
-            # Rank-2 factor: B [4608, 2], Y_target [2, N]
-            B_mat = torch.stack([target_dir, 0.5 * (late_pb[b]["basis_sp"][k_idx].mean(0) * late_pb[b]["stds_sp"][k_idx] * scale_b).double()], dim=1)
-            Y_tr = torch.ones((2, Xt_tr.shape[0]), dtype=torch.float64)
+            sp_mat = (bsp[k_idx] * ssp[k_idx] * scale_b).float()  # [16, 4608]
+            u_sp, s_sp, vh_sp = torch.linalg.svd(sp_mat, full_matrices=False)
+            ch_vec = (bch[k_idx] * sch[k_idx] * scale_b).float() * inv_g
+            sp_vec = (vh_sp[0] * s_sp[0]).float() * inv_g
+            B_mat = torch.stack([ch_vec, sp_vec], dim=1).contiguous()  # [4608, 2]
+
+            y0 = torch.ones(16, dtype=torch.float32)
+            y1 = u_sp[:, 0].float()
+            Y_tr = torch.stack([y0, y1], dim=0).repeat(1, n_s1)  # [2, 6*16]
+
             A_unreg = solve_initial_a(Xt_tr, Y_tr, ridge=1e-2)  # [2, 12288]
-            A_dt = detangle_core.solve(A_unreg, Xc_tr.double(), Xt_tr.double(), lam_c=50.0, lam_t=1.0, lam_r=1e-4)
+            A_dt, _info = detangle_core.solve(A_unreg, Xc_tr, Xt_tr, mu=0.5, ridge=1e-2, center="zero", method="auto")
 
-            # Held-out SNR diagnostics
-            def eval_snr(A_m):
-                rt = float((A_m @ Xt_va.double().T).norm() / math.sqrt(Xt_va.shape[0]))
-                rc = float((A_m @ Xc_va.double().T).norm() / math.sqrt(Xc_va.shape[0]))
-                return rt, rc, rt / (rc + 1e-12)
+            m_e = detangle_core.response_metrics(A_unreg, B_mat, A_dt, Xt_va)
+            m_l = detangle_core.response_metrics(A_unreg, B_mat, A_dt, Xc_va)
 
-            rt_u, rc_u, snr_u = eval_snr(A_unreg)
-            rt_d, rc_d, snr_d = eval_snr(A_dt)
+            def rms_norm(Am, Xm):
+                out_m = (Xm.double() @ Am.double().T) @ B_mat.double().T
+                return float(out_m.pow(2).mean().sqrt().item())
+
+            u_e, u_l = rms_norm(A_unreg, Xt_va), rms_norm(A_unreg, Xc_va)
+            d_e, d_l = rms_norm(A_dt, Xt_va), rms_norm(A_dt, Xc_va)
+            snr_u = u_e / max(u_l, 1e-12)
+            snr_d = d_e / max(d_l, 1e-12)
+
             detangle_diag[f"b{b}_k{k_idx+1}"] = {
-                "step1_retain": round(rt_d / (rt_u + 1e-12), 3),
-                "late_quiet_x": round(rc_u / (rc_d + 1e-12), 2),
+                "eff_gain_med": round(g_med, 4),
+                "step1_retain": round(float(m_e["retained"]), 4),
+                "step1_cos": round(float(m_e["cosine"]), 4),
+                "late_retain": round(float(m_l["retained"]), 4),
+                "late_quiet_x": round(u_l / max(d_l, 1e-12), 2),
                 "snr_unreg": round(snr_u, 2),
                 "snr_detangle": round(snr_d, 2),
             }
-            print(f"  [DeTangle IG4.6 b{b}_k{k_idx+1}] retain={rt_d/(rt_u+1e-12):.3f} | late_quiet={rc_u/(rc_d+1e-12):.2f}x | SNR {snr_u:.2f} -> {snr_d:.2f}x")
+            print(
+                f"  [DeTangle IG4.6 b{b}_k{k_idx+1}] g_med={g_med:.3f} | S1 ret={m_e['retained']:.3f} cos={m_e['cosine']:.3f} | "
+                f"late_quiet={u_l/max(d_l,1e-12):.2f}x | SNR {snr_u:.2f} -> {snr_d:.2f}x"
+            )
 
             pfx = f"diffusion_model.layers.{b}.feed_forward.w2"
             for dst_d, A_use in ((unreg_sds[k_idx], A_unreg), (detangle_sds[k_idx], A_dt)):
@@ -589,19 +650,24 @@ def main():
     # Live fixed-seed s5001 2^3=8 corner comparison: Unreg (vanilla) vs DeTangle 0-Hooks (vanilla) vs Residual Ref!
     corner_labels = [f"c{c} ({''.join('+' if ((c >> i) & 1) else '-' for i in range(3))})" for c in range(8)]
     c8_ims = {arm: {} for arm in ("unreg_all5", "detangle_all5_0hooks", "residual_ref")}
-    for pname, cond in PROMPTS.items():
+    for pname, cond in conds.items():
         for arm in c8_ims:
             ims = []
             for c in range(8):
                 signs = [1.0 if ((c >> i) & 1) else -1.0 for i in range(3)]
                 if arm == "residual_ref":
-                    mp_c = attach_ig4_residual_basins(mp_graft_5s, build_corner_deltas(late_pb, c, strength=2.5), gate_steps=1)
+                    mp_c = nodes.BasinDialRack.execute(
+                        model=mp_graft_5s, basin_file=late_rel, strength=2.0, space="both", gate_steps=1,
+                        permute_corner=c, permute_scale=1.0
+                    ).result[0]
                 else:
                     sds = unreg_sds if arm == "unreg_all5" else detangle_sds
                     mp_c = mp_graft_5s
                     for sd_k, sgn in zip(sds, signs):
                         mp_c, _ = comfy.sd.load_lora_for_models(mp_c, None, sd_k, float(sgn), 0.0)
-                ims.append(sample_ig46(mp_c, cond, 5001, sig_5))
+                im = sample_ig46(mp_c, cond, 5001, sig_5)
+                im.resize((512, 512), Image.LANCZOS).save(tiles_dir / f"c8_{arm}_{pname}_c{c}.jpg", quality=92)
+                ims.append(im)
             c8_ims[arm][pname] = ims
             print(f"  [IG 4.6 8-Corners {arm:20s}] {pname} done")
 
