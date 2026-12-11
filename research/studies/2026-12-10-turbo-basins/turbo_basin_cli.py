@@ -42,6 +42,19 @@ H3_KEY_RE = re.compile(
     r"^(?:(?:diffusion_model|transformer|model)\.)?blocks\.(\d+)\."
     r"(attn\.(?:qkv_proj|out_proj)|mlp\.(?:fc1|fc2))\.(lora_down|lora_up|lora_A|lora_B)\.weight$"
 )
+KREA2_KEY_RE = re.compile(
+    r"^(?:(?:diffusion_model|transformer|model)\.)?blocks\.(\d+)\."
+    r"(attn\.(?:wq|wk|wv|wo|gate)|mlp\.(?:gate|up|down))\.(lora_down|lora_up|lora_A|lora_B)\.weight$"
+)
+WAN_KEY_RE = re.compile(
+    r"^(?:(?:diffusion_model|transformer|model)\.)?blocks\.(\d+)\."
+    r"((?:self_attn|cross_attn)\.(?:q|k|v|o)|ffn\.(?:0|2))\.(lora_down|lora_up|lora_A|lora_B)\.weight$"
+)
+QWEN_KEY_RE = re.compile(
+    r"^(?:(?:diffusion_model|transformer|model)\.)?transformer_blocks\.(\d+)\."
+    r"(attn\.(?:to_q|to_k|to_v|to_out\.0|add_q_proj|add_k_proj|add_v_proj|to_add_out)|"
+    r"(?:img_mlp|txt_mlp)\.net\.(?:0\.proj|2))\.(lora_down|lora_up|lora_A|lora_B)\.weight$"
+)
 
 MOSS_PROJS = {"all": {"q", "k", "v", "qkv", "o", "ffn_up_gate", "ffn_down"},
               "ffn_only": {"ffn_up_gate", "ffn_down"},
@@ -49,14 +62,45 @@ MOSS_PROJS = {"all": {"q", "k", "v", "qkv", "o", "ffn_up_gate", "ffn_down"},
 H3_PROJS = {"all": {"attn.qkv_proj", "attn.out_proj", "mlp.fc1", "mlp.fc2"},
             "ffn_only": {"mlp.fc1", "mlp.fc2"},
             "attn_only": {"attn.qkv_proj", "attn.out_proj"}}
+KREA2_PROJS = {"all": {"attn.wq", "attn.wk", "attn.wv", "attn.wo", "attn.gate", "mlp.gate", "mlp.up", "mlp.down"},
+               "ffn_only": {"mlp.gate", "mlp.up", "mlp.down"},
+               "attn_only": {"attn.wq", "attn.wk", "attn.wv", "attn.wo", "attn.gate"}}
+WAN_PROJS = {"all": {"self_attn.q", "self_attn.k", "self_attn.v", "self_attn.o",
+                     "cross_attn.q", "cross_attn.k", "cross_attn.v", "cross_attn.o", "ffn.0", "ffn.2"},
+             "ffn_only": {"ffn.0", "ffn.2"},
+             "attn_only": {"self_attn.q", "self_attn.k", "self_attn.v", "self_attn.o",
+                           "cross_attn.q", "cross_attn.k", "cross_attn.v", "cross_attn.o"}}
+QWEN_PROJS = {"all": {"attn.to_q", "attn.to_k", "attn.to_v", "attn.to_out.0",
+                      "attn.add_q_proj", "attn.add_k_proj", "attn.add_v_proj", "attn.to_add_out",
+                      "img_mlp.net.0.proj", "img_mlp.net.2", "txt_mlp.net.0.proj", "txt_mlp.net.2"},
+              "ffn_only": {"img_mlp.net.0.proj", "img_mlp.net.2", "txt_mlp.net.0.proj", "txt_mlp.net.2"},
+              "attn_only": {"attn.to_q", "attn.to_k", "attn.to_v", "attn.to_out.0",
+                            "attn.add_q_proj", "attn.add_k_proj", "attn.add_v_proj", "attn.to_add_out"}}
+FAMILY_PROJS = {"moss": MOSS_PROJS, "h3": H3_PROJS, "krea2": KREA2_PROJS, "wan": WAN_PROJS, "qwen": QWEN_PROJS}
+FAMILY_LABELS = {"moss": "MOSS-Image", "h3": "MiniMax H3", "krea2": "Krea 2", "wan": "Wan 14B", "qwen": "Qwen-Image"}
+FAMILY_FOCUS = {"moss": "ffn_up_gate", "h3": "mlp.fc1", "krea2": "mlp.up", "wan": "ffn.0", "qwen": "img_mlp.net.0.proj"}
+
+
+def _match_family(k: str, family: str):
+    if family == "moss":
+        return MOSS_KEY_RE.match(k) or MOSS_KOHYA_RE.match(k)
+    if family == "h3":
+        return H3_KEY_RE.match(k)
+    if family == "krea2":
+        return KREA2_KEY_RE.match(k)
+    if family == "wan":
+        return WAN_KEY_RE.match(k)
+    if family == "qwen":
+        return QWEN_KEY_RE.match(k)
+    return None
 
 
 def detect_lora_family(keys: list[str]) -> str:
-    moss_hits = sum(1 for k in keys if MOSS_KEY_RE.match(k) or MOSS_KOHYA_RE.match(k))
-    h3_hits = sum(1 for k in keys if H3_KEY_RE.match(k))
-    if moss_hits == 0 and h3_hits == 0:
-        raise ValueError("Could not detect MOSS-Image or MiniMax H3 LoRA keys")
-    return "moss" if moss_hits >= h3_hits else "h3"
+    counts = {fam: sum(1 for k in keys if _match_family(k, fam)) for fam in ("moss", "h3", "krea2", "wan", "qwen")}
+    best = max(counts, key=lambda f: counts[f])
+    if counts[best] == 0:
+        raise ValueError("Could not detect MOSS-Image, MiniMax H3, Krea 2, Wan, or Qwen-Image LoRA keys")
+    return best
 
 
 def qr_svd_exact(B: torch.Tensor, A: torch.Tensor, scale: float):
@@ -80,10 +124,7 @@ def parse_pairs(path: str, family: str):
     key_set = set(keys)
     grouped: dict[tuple[int, str], dict[str, str]] = {}
     for k in keys:
-        if family == "moss":
-            m = MOSS_KEY_RE.match(k) or MOSS_KOHYA_RE.match(k)
-        else:
-            m = H3_KEY_RE.match(k)
+        m = _match_family(k, family)
         if not m:
             continue
         b, proj, kind = int(m.group(1)), m.group(2), m.group(3)
@@ -100,7 +141,7 @@ def parse_pairs(path: str, family: str):
 
 def cmd_prune_r1(args):
     family, pairs = parse_pairs(args.input, args.family)
-    allowed = (MOSS_PROJS if family == "moss" else H3_PROJS)[args.proj_mode]
+    allowed = FAMILY_PROJS[family][args.proj_mode]
     out_dtype = torch.float32 if args.dtype == "fp32" else torch.bfloat16
 
     out_tensors: dict[str, torch.Tensor] = {}
@@ -133,6 +174,8 @@ def cmd_prune_r1(args):
             fmt = spec["style"] if args.format == "auto" else args.format
             if family == "moss":
                 pfx = f"diffusion_model.layers.{b}.proj.{proj}"
+            elif family == "qwen":
+                pfx = f"transformer_blocks.{b}.{proj}"
             else:
                 pfx = f"diffusion_model.blocks.{b}.{proj}"
             if fmt == "peft":
@@ -152,7 +195,7 @@ def cmd_prune_r1(args):
     meta = {
         "tool": "detangle_turbo_basin_cli",
         "source_file": os.path.basename(args.input),
-        "model_family": "MOSS-Image" if family == "moss" else "MiniMax H3",
+        "model_family": FAMILY_LABELS[family],
         "rank": str(args.rank),
         "min_block": str(args.min_block),
         "max_block": str(args.max_block),
@@ -274,7 +317,7 @@ def cmd_compile_basin(args):
 
 def cmd_inspect_mi(args):
     family, pairs = parse_pairs(args.input, args.family)
-    focus_proj = "ffn_up_gate" if family == "moss" else "mlp.fc1"
+    focus_proj = FAMILY_FOCUS[family]
     rows = []
     with safe_open(args.input, framework="pt", device="cpu") as f:
         for (b, proj), spec in pairs.items():
@@ -307,7 +350,7 @@ def main():
     p1 = sub.add_parser("prune-r1", help="Export a minimal pruned Rank-1/Rank-k Turbo LoRA")
     p1.add_argument("--in", dest="input", required=True)
     p1.add_argument("--out", required=True)
-    p1.add_argument("--family", choices=["auto", "moss", "h3"], default="auto")
+    p1.add_argument("--family", choices=["auto", "moss", "h3", "krea2", "wan", "qwen"], default="auto")
     p1.add_argument("--rank", type=int, default=1)
     p1.add_argument("--min-block", type=int, default=21)
     p1.add_argument("--max-block", type=int, default=-1)
@@ -327,7 +370,7 @@ def main():
 
     p3 = sub.add_parser("inspect-mi", help="Zero-sampling weight-space MI block profile")
     p3.add_argument("--in", dest="input", required=True)
-    p3.add_argument("--family", choices=["auto", "moss", "h3"], default="auto")
+    p3.add_argument("--family", choices=["auto", "moss", "h3", "krea2", "wan", "qwen"], default="auto")
     p3.set_defaults(func=cmd_inspect_mi)
 
     args = ap.parse_args()
