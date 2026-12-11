@@ -168,6 +168,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
     j21 = load_json_safe(out_root / "exp21_h3_video_quality_graft/exp21_metrics.json")
     j22 = load_json_safe(out_root / "exp22_ig46_34blk_2d_detangle/exp22_metrics.json")
     j23 = load_json_safe(out_root / "exp23_h3_ig46_ood/exp23_metrics.json")
+    j24 = load_json_safe(out_root / "exp24_ig46_style_coexistence/exp24_metrics.json")
     jq1 = load_json_safe(out_root / "q1_comfy_node_parity/q1_metrics.json")
     jq9 = load_json_safe(out_root / "q9_krea2_node_parity/q9_krea2_metrics.json")
 
@@ -1042,6 +1043,45 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "full_1870MB_4s",
         })
 
+    # 6J: Exp 24B — Ideogram 4.6 Style-LoRA Coexistence (Realism Engine V5 @ 0.85)
+    if (out_root / "exp24_ig46_style_coexistence/tiles/graft_5s_v1_style__clockmaker__s5001.jpg").is_file():
+        e24_prompts = [
+            ("clockmaker", "65-Word Clockmaker (+ Realism V5)"),
+            ("cafe_portrait", "Milanese Barista ESPRESSO €1.50 (+ Realism V5)"),
+            ("beach", "89-Word Sunset Beach Woman (+ Realism V5)"),
+        ]
+        e24_arms, e24_imgs = [], {p: {} for p, _ in e24_prompts}
+        for ak, lbl, grp, mb, desc in [
+            ("native_12s_no_style", "Native IG 4.6 (12s, No Style Ref)", "control", 0.0, "12s Native without Realism V5 (shows baseline look before Style LoRA)."),
+            ("native_12s_style", "Native IG 4.6 + Realism V5 (12s Oracle)", "reference", 0.0, "Ground-truth Style LoRA target (6.75 s/img): creamy highlights & subtle film shadows."),
+            ("full_847MB_4s_style", "847 MB Full v1 (4s) + Realism V5", "baseline", 846.8, "Clobbers Style LoRA (vsStyleTea 14.76 > vsNoStyle 14.12!): crushes shadows into HDR teal-black!"),
+            ("r4_v1_4s_style", "26.5 MB R4 v1 (4s) + Realism V5", "control", 26.46, "Same late-step Style interference (vsStyleTea 14.75) when Turbo stays ON all 4 steps."),
+            ("graft_5s_v1_style", "★ 5s Native Graft (R4 v1 S1 -> Native+Realism, 2.64s!)", "winner", 26.46, "FASTER than 4s full (2.64s vs 3.04s), cuts vsStyleTea -28% (14.76->10.61), flips Style Margin positive (+1.08), restores Oracle look!"),
+            ("r4_transfer_4s_style", "26.5 MB R4 Transfer-4.6 (4s) + Realism", "control", 26.53, "Pruned Transfer-4.6 (|cos|=1.000 vs v1): identical late-step Style clobbering (14.83)."),
+            ("graft_5s_transfer_style", "★ 5s Native Graft (Transfer S1 -> Native+Realism, 2.63s!)", "winner", 26.53, "2.57× faster than 12s Style Oracle, top CLIP (27.73), vsStyleTea 10.78!"),
+        ]:
+            m = j24.get("part_b_style", {}).get(ak, {})
+            e24_arms.append(_arm(ak, lbl, grp, desc, size_mb=mb, speed=m.get("s_per_img"), clip=m.get("clip"),
+                                 dino=m.get("dino_div"), pat=m.get("patch_div"), lap=m.get("lap_rms"), vs_tea=m.get("vs_style_teacher")))
+            for p, _ in e24_prompts:
+                e24_imgs[p][ak] = {f"s{sd}": f"exp24_ig46_style_coexistence/tiles/{ak}__{p}__s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
+        suites.append({
+            "id": "ig46_exp24b_style",
+            "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+            "exp_class": "Unseen OOD & Live Nodes",
+            "title": "Exp 24B · Style-LoRA Coexistence Showdown (Realism Engine V5 @ 0.85: 5s Graft vs 4s Full!)",
+            "subtitle": "Style LoKr expands to PR=896 in late blocks while Turbo collapses to PR=1.7! Dropping Turbo after Step 1 (5s Native Graft, 2.63s) slashes vsStyleTeacher -28% (14.76->10.61) while beating 4s Full speed!",
+            "aspect": "1/1",
+            "col_label": "Seed",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (5001, 5002, 5003, 5004)],
+            "prompts": [{"id": p, "name": nm, "sheet": f"exp24_ig46_style_coexistence/exp24b_style_coexistence_{p}.jpg"} for p, nm in e24_prompts],
+            "metric_cols": [["size_mb","MB ↓",1,True],["speed","s/img ↓",2,True],["vs_tea","vsStyle ↓",2,True],["clip","CLIP ↑",2,False],["pat","PatD ↑",2,False],["lap","Sharp ↑",2,False]],
+            "arms": e24_arms,
+            "images": e24_imgs,
+            "default_a": "graft_5s_v1_style",
+            "default_b": "full_847MB_4s_style",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -1090,6 +1130,9 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp24a_style_mi", "Ideogram 4.6 (9.3B Zero-Shift)", "6-Family MI", "Exp 24A · Spectral Inversion: Style LoRAs (PR -> 896) vs Turbo LoRAs (PR -> 1.7)", "exp24_ig46_style_coexistence/exp24a_turbo_vs_style_lora_mi.png", "Same 9.3B backbone: Realism V5 LoKr expands 399->896 & Vintage Beauties rises 4.6->7.1 in late blocks while TurboTime collapses 4.0->1.7 (518x gap!)!"),
+        ("exp24b_clk", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 24B · Style-LoRA Coexistence (Clockmaker + Realism Engine V5 @ 0.85)", "exp24_ig46_style_coexistence/exp24b_style_coexistence_clockmaker.jpg", "5s Native Graft (2.63s) cuts vsStyleTeacher -28% (14.76->10.61), restoring 12s Style Oracle film shadows that 4s Full crushed!"),
+        ("exp24b_barista", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 24B · Style-LoRA Coexistence (Milanese Barista ESPRESSO €1.50)", "exp24_ig46_style_coexistence/exp24b_style_coexistence_cafe_portrait.jpg", "Restores airy morning sunbeams, clean chrome reflections & crisp ESPRESSO €1.50 chalkboard at 2.57x speed!"),
         ("exp23a_ig46_ood", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 23A · Ideogram 4.6 8 Unseen OOD Prompts (5s Native Graft vs 4s Full vs 12s Native)", "exp23_h3_ig46_ood/exp23a_ig46_ood8_showcase.jpg", "5s Native Graft (2.63s) beats 4s 847 MB full (3.01s), fixes snow_owl anatomy & RARE BOOKS signage, matches 12s Native lighting!"),
         ("exp23b_h3_ood", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 23B · MiniMax-H3 39f Video 6 Unseen OOD Prompts Showcase", "exp23_h3_ig46_ood/exp23b_h3_ood6_showcase.jpg", "Unseen 39f 832x480 video prompts comparing 1,866 MB Full 4s vs 3.91 MB R1 M=0 vs 5s Quality Graft -> LX8s R4."),
         ("exp23b_h3_tmp", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 23B · MiniMax-H3 Unseen OOD Temporal Strips (f0->f19->f38)", "exp23_h3_ig46_ood/exp23b_h3_ood6_temporal.jpg", "Prague violinist, sparking forge blacksmith & Bangkok wok flame temporal continuity strips."),

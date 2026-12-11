@@ -143,3 +143,21 @@ Standing guardrails for every scheduled check-in:
     - **`3.91 MB` R1 `M=0` (`478×` smaller):** `4.10 s/clip`, lifts unseen video diversity **`+39%` (`DINO 13.72` vs Full `9.90`)**, top `PatD = 51.81`, smooth `mot = 10.42`, `tCos = 0.840`.
     - **`★ 5s Graft -> 21 MB LX8s R4` (`5.11 s/clip`):** Recovers `CLIP = 28.53` (matching `1.87 GB` Full `28.70`), lifts diversity **`+35%` (`DINO 13.35` vs `9.90`)**, achieves **HIGHEST sharpness (`lap = 13.43` > Full `13.23`)** and **HIGHEST temporal coherence (`tCos = 0.890` vs Full `0.820`)** with crisp Prague violin bowing, blacksmith spark showers, and natural Bangkok wok tossing!
   - **All-Models Review Deck (`review_deck.html`) & GitHub Pages (`turbo.html`):** Upgraded Review Deck to **`32` interactive A/B suites across `6` models, `14` speedup rows, `65` sheets/MI plots, `2,381` verified image tiles (`missing=0`)**, refreshed `ComfyUI-Dials/docs/turbo.html`, `FINDINGS_AND_ROADMAP.md`, and visual dossier.
+
+---
+
+## Phase 3 Queue — Turbo vs Style LoRA Spectral Contrast, Style Coexistence & Alternative H3 Distillations
+
+- [x] **Q23 (`Exp 24`) — Ideogram 4.6 `TurboTime-Transfer 4.6` vs `TurboTime-v1` vs Style LoRAs (`Realism_Engine_V5` & `ID_Vintage_Beauties_v1`) Spectral MI + Live `5s Native Graft` Style-LoRA Coexistence Showdown:** *(COMPLETED & EYEBALL-VERIFIED)*
+  - **Part A (Spectral Inversion Proof on Same 9.3B Backbone, `17.9s`):**
+    - **Turbo LoRAs (`TurboTime v1` & `TurboTime-Transfer 4.6`):** Effective rank **collapses DOWN** into late blocks (`early PR 4.03 -> late PR 1.73`, `late adaln PR = 1.21`, **`E@r1 = 81.2%`**, **`E@r4 = 89.7%`**). Also revealed `TurboTime-Transfer 4.6` (`927 MB` Diffusers) is an exact key-reformat of `v1` (`|cos(u1)| = 1.000` across all 34 blocks!); exported ComfyUI-native `6.69 MB R1` & `26.53 MB R4` BF16 files.
+    - **Style Adapters (`ID_Vintage_Beauties_v1` Rank-32 LoRA & `Realism_Engine_Ideogram_V5` LoKr):** Effective rank **EXPANSION UP** in late blocks — `Vintage Beauties` rises `4.60 -> 7.14` (`4.1×` higher rank despite `4×` smaller max rank!), and `Realism_Engine_V5` explodes **`399.34 -> 896.21` (`518×` higher rank than TurboTime, `E@r1 = 6.1%`)**! Directly proves *why* Turbo LoRAs clobber Style LoRAs when left active in late blocks (`B17–33`).
+  - **Part B (Live 7-Arm Style-LoRA Coexistence — `Realism_Engine_Ideogram_V5 @ 0.85`, `84` renders):**
+    - Running `847 MB Full 4s` (`3.04s`) or `26.5 MB R4 4s` (`2.66s`) all 4 steps sits **closer to No-Style (`14.12`) than to the `12s Native + Realism V5` Oracle (`vsStyleTea = 14.76`, Style Margin `-0.64`)**, visibly crushing Clockmaker shadows into harsh HDR teal-black and cluttering Barista chrome reflections!
+    - **`★ 5s Native Graft (R4 Step 1 -> Pure Native + Realism V5 Steps 2–5)` (`2.63–2.64 s/img` — FASTER than 4s Full `3.04s` & `2.57×` faster than `12s` Oracle `6.75s`!):** Cuts distance to Style Teacher by **`-28%` (`14.76 -> 10.61`)**, **flips Style Margin back positive (`10.61 < vsNoStyle 11.69`, `+1.08` toward Style Oracle!)**, and visually restores the exact creamy film highlights, wood texture, and clean Milanese `ESPRESSO €1.50` atmosphere! *(Honest eyeball note: keeping heavy `Realism_V5 @ 0.85` on Step 1 still triggered a beach `s5002` double-woman seed split across all fast arms.)*
+
+- [ ] **Q24 (`Exp 25`) — MiniMax-H3 Alternative Distillations (`FastVideo VSA Data-Free 4-Step` & `HyperFlow Flash 14B`) Spectral Weight-Diff MI + Zero-Shot Basin & `463 KB` Zero-Hook LoRA Transfer:**
+  - Test whether non-DMD/non-LoRA MiniMax-H3 distillations (`FastVideo VSA Data-Free 4-Step` & `HyperFlow Flash 14B`) obey the same late-block low-rank law and accept our video basins & `463 KB` zero-hook DeTangle Kohya Basin LoRAs zero-shot across 39-frame video!
+
+- [ ] **Q25 (`Exp 26`) — MiniMax-H3-Image Ultra-High-Res (`4 MP` `2048px` vs `2560×1440` vs `9 MP` `3072px`) Resolution-Agnostic Basin Scaling & Native-4MP-Compiled vs Zero-Shot-Video Basin Showdown:**
+  - Stress-test resolution-agnostic `4×4` spatial basins across native `4 MP`, `16:9` `2560×1440`, and `9.4 MP` `3072×3072` H3-Image, and compile a Native 4MP H3-Image basin directly from 4MP trajectories to benchmark against zero-shot video-compiled basins.

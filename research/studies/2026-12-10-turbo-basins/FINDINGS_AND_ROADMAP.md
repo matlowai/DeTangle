@@ -407,7 +407,18 @@ Validating both Phase 2 headline winners on completely unseen OOD prompts (zero 
 | **H3 Video** `3.91 MB` R1 `M=0` (`4s`, `478×`) | **`3.91 MB`** | **`4.10s`** | `28.19 ± 2.50` | **`13.72` (`+39%`)** | **`51.81`** | `12.75` | `tCos 0.840` (`mot 10.42`) |
 | **★ H3 Video `5s Graft → 21 MB LX8s R4`** | `25.3 MB` | `5.11s` | **`28.53 ± 2.67`** | **`13.35` (`+35%`)** | `50.36` | **`13.43`** | **`tCos 0.890`** (`mot 8.72`, crisp motion!) |
 
-* **Status:** All `22` queued GPU stages (`Q1`–`Q22`) and `24` research experiments (`Exp 0`–`Exp 23`) are complete and eyeball-verified.
+* **Status:** All `22` Phase 1–2 GPU stages (`Q1`–`Q22`) plus Phase 3 `Q23` (`Exp 24`) are complete and eyeball-verified.
+
+### 3.29 `Exp 24` — Spectral Inversion (Turbo vs Style LoRAs on Same 9.3B Backbone) & `5s Native Graft` Style-LoRA Coexistence
+
+Directly comparing **two Turbo LoRAs** (`TurboTime v1` & `TurboTime-Transfer 4.6`) against **two Style/Aesthetic adapters** (`ID_Vintage_Beauties_v1` Rank-32 LoRA & `Realism_Engine_Ideogram_V5` LoKr via exact Kronecker singular-value outer products) on the exact same `9.3B` Ideogram 4.6 backbone proves *why* Turbo adapters collapse to Rank 1 while Style adapters stay high-rank — and *why* leaving Turbo active after Step 1 destroys creator Style LoRAs:
+
+* **Part A — Spectral Inversion Across Depth (`17.9s` GPU MI):**
+  - **Turbo LoRAs (`TurboTime v1` & `Transfer 4.6`):** Effective rank **collapses DOWN** from early to late blocks (`4.03 → 1.73`, `late adaln PR = 1.21`, `E@r1 = 81.2%`, `E@r4 = 89.7%`). Spectral cosine also proved `TurboTime-Transfer 4.6` (`927 MB` Diffusers) is an exact key-reformat of `v1` (`|cos(u1)| = 1.000` across all 34 blocks); exported ComfyUI-native `6.69 MB R1` / `26.53 MB R4` BF16 files.
+  - **Style LoRAs (`Vintage Beauties R32` & `Realism Engine V5 LoKr`):** Effective rank **EXPANDS UP** in late blocks (`B17–33`): `Vintage Beauties` rises `4.60 → 7.14` (`4.1×` higher effective rank despite a `4×` smaller rank cap!), and `Realism_Engine_V5` explodes **`399.34 → 896.21` (`518×` higher effective rank than TurboTime, `E@r1 = 6.1%`)** — proving late blocks carry high-dimensional aesthetic & micro-texture knowledge that a late-block Rank-1 Turbo delta directly overwrites!
+* **Part B — Live Style-LoRA Coexistence (`Realism_Engine_Ideogram_V5 @ 0.85`, `84` Renders):**
+  - **`847 MB` Full 4s (`3.04s`) & `26.5 MB` R4 4s (`2.66s`):** Sit **closer to the No-Style base (`14.12`) than to the `12s Native + Realism V5` Oracle (`vsStyleTea = 14.76`, Style Margin `-0.64`)**, visibly crushing shadows into harsh HDR teal-black and cluttering highlights!
+  - **★ `5s Native Graft (R4 Step 1 → Pure Native + Realism V5 Steps 2–5)` (`2.63–2.64 s/img` — FASTER than 4s Full `3.04s` & `2.57×` faster than `12s` Oracle `6.75s`!):** Slashes distance to the Style Oracle by **`-28%` (`14.76 → 10.61`)**, **flips Style Margin positive (`10.61 < vsNoStyle 11.69`, `+1.08` toward Style Oracle!)**, preserves `CLIP = 27.73` (vs Oracle `27.66`), and visually restores creamy natural lighting, wood grain, and crisp `ESPRESSO €1.50` Milanese atmosphere! *(Honest eyeball note: heavy `Realism_V5 @ 0.85` active on Step 1 still seeded a `beach s5002` double-woman split across fast arms.)*
 
 ---
 
