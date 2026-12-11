@@ -470,6 +470,15 @@ Testing whether Style adapters should be gated OFF on Step 1 vs kept permanently
   - **MI Prediction Validated Live:** `3.91 MB R1 B28–49 M=0` breaks clone lock (`DINO 21.50`) but softens background pines (`lap 9.11` vs `14.17`); `35.6 MB R4 All-50 M=0` (`55×` smaller) restores HD sharpness (`lap 11.77`) at **`+53%` DINO (`21.05`)**.
   - **★ `5s HD Graft + Zero-Shot 480p-Compiled Basin (space="spatial")` (`14.13 s/clip`):** Lifts HD video diversity **`+76%` over `1,956 MB` Full (`DINO = 24.18` vs `13.75`, `PatD = 60.77`, `LumD = 61.58`)**, matches Full sharpness (`lap = 13.57` vs `14.17`), and hits the **highest temporal coherence of all 5 arms (`tCos = 0.958` vs Full `0.943`)**, proving `480p`-compiled `4×4` spatial basins transfer resolution-agnostically to HD `1280×720` video! *(Honest speed note: steady-state baked `int8_convrot` Full ran `9.12s` vs `13.4–14.1s` for dynamic `comfy_force_forward` hooks across `2.3×` HD tokens.)*
 
+### 3.35 `Exp 30` — Physical Block-Remapping Proof on 47-Block Pruned `HyperFlow Flash 14B` & 4-Paradigm `463 KB` Transfer (`FastH3 8-Step v2`)
+
+* **Part A — Textbook Causal Block-Remapping Proof on Structurally Pruned `HyperFlow Flash 14B` (`47` Blocks, Deleted `[6,21,22]`, Factored `B01–23`, 6 Steps, `3.32–3.88 s/clip`):**
+  - **Unmapped (`B36+40+44` — wrong physical depth):** Blindly loading our 50-block LightX2V `463 KB × 3` zero-hook DeTangle LoRAs yields **`8/8` dead-frozen clones** (`DINO = 6.96, PatD = 14.97, LumD = 1.31`) because `A_det` fires into shifted layers `B39,43,47`!
+  - **★ Physically Remapped (`36→33, 40→37, 44→41` — exact same `463 KB` weights, 0 retraining, 0 hooks!):** Renaming ONLY those 3 block indices explodes to **`DINO = 25.11` (`3.61×`!), `PatD = 52.19` (`3.49×`!), `LumD = 23.19` (`17.7×`!)** at **`3.79 s/clip`** across 8 dramatically distinct camera setups (close-up helmet visor, full-body sunlit clearing, back-angle shield silhouette, wide sword stride) with smooth 39-frame motion (`tCos = 0.916`) — **`1.96×` higher DINO than explicit remapped residual hooks (`12.80`)**!
+  - **Auto-Spread:** Remapped `B33+37+41` spatial basin lifts `DINO 21.71 → 24.09` and sharpness `20.87 → 22.66` (outperforming unmapped `22.14`).
+* **Part B — 4th Independent H3 Paradigm (`FastH3 8-Step v2` Data-Free 8-Step, `5.57–5.61 s/clip`):**
+  - Zero-shot LightX2V spatial basin Auto-Spread lifts `DINO 20.04 → 22.32` and boosts motion **`+38%` (`3.96 → 5.47`)**; the exact same 4-step-compiled **`463 KB` zero-hook DeTangle LoRAs** active across ALL 8 steps run at **`5.57 s/clip`** (`0.00s` steady-state overhead vs Base `5.61s`) with `DINO = 20.76, PatD = 58.59, tCos = 0.931 > Base 0.927`, completing a **4-paradigm zero-shot H3 transfer proof** (`4s LightX2V DMD`, `4s FastVideo VSA`, `6s Pruned HyperFlow 14B`, and `8s FastH3 v2`)!
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups

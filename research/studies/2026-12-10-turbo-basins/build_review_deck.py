@@ -174,6 +174,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
     j27 = load_json_safe(out_root / "exp27_ig46_temporal_disentangle/exp27_metrics.json")
     j28 = load_json_safe(out_root / "exp28_h3img_4mp_detangle/exp28_metrics.json")
     j29 = load_json_safe(out_root / "exp29_h3_anti_distill_768p/exp29_metrics.json")
+    j30 = load_json_safe(out_root / "exp30_hyperflow14b_and_fasth3v2/exp30_metrics.json")
     jq1 = load_json_safe(out_root / "q1_comfy_node_parity/q1_metrics.json")
     jq9 = load_json_safe(out_root / "q9_krea2_node_parity/q9_krea2_metrics.json")
 
@@ -1326,6 +1327,70 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "hd_full_1956MB_4s",
         })
 
+    # 6P: Exp 30A & 30B — Structurally Pruned HyperFlow Flash 14B (47-Blk Block-Remapping Proof!) & FastH3 8-Step v2
+    if (out_root / "exp30_hyperflow14b_and_fasth3v2/tiles/hf_c8_hf_detangle_remapped_knight_vid_c0.jpg").is_file():
+        e30a_arms, e30a_imgs = [], {"knight_vid": {}, "clockmaker_vid": {}}
+        for ak, lbl, grp, kb, desc in [
+            ("hf_detangle_unmapped", "463 KB LoRAs UNMAPPED B36+40+44 (Frozen Clones!)", "baseline", 463.2, "Wrong physical depth after deleting [6,21,22]: 8/8 dead-frozen clones (DINO 6.96, PatD 14.97, LumD 1.31)!"),
+            ("hf_detangle_remapped", "★ 463 KB LoRAs REMAPPED B33+37+41 (0 HOOKS, 3.61× DINO!)", "winner", 463.2, "EXACT SAME 463 KB TENSORS — just renaming 36->33, 40->37, 44->41 explodes to DINO 25.11 (3.61×), PatD 52.19 (3.49×), LumD 23.19 (17.7×) at 3.79s — 1.96× higher than explicit residual hooks!"),
+            ("hf_residual_remapped", "Residual Spatial Basin REMAPPED B33+37+41 (s=2.5)", "basin", 6580.0, "Explicit Step 1–2 remapped residual hook (DINO 12.80, PatD 37.17, tCos 0.931) — beaten nearly 2× by 463 KB zero-hook LoRAs!"),
+        ]:
+            m = j30.get("part_a_hyperflow_8corners", {}).get(ak, {})
+            e30a_arms.append(_arm(ak, lbl, grp, desc, size_kb=kb, speed=m.get("s_per_clip"), dino=m.get("dino_div"),
+                                  pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_rms"), mot=m.get("motion_l1")))
+            for p in ("knight_vid", "clockmaker_vid"):
+                e30a_imgs[p][ak] = {f"c{ci}": f"exp30_hyperflow14b_and_fasth3v2/tiles/hf_c8_{ak}_{p}_c{ci}.jpg" for ci in range(8)}
+        suites.append({
+            "id": "h3_exp30a_hyperflow_remap",
+            "model": "MiniMax-H3 Video (50-blk)",
+            "exp_class": "Zero-Hook DeTangle",
+            "title": "Exp 30A · HyperFlow Flash 14B (47-Blk Pruned): Unmapped Clones vs Physically Remapped B33+37+41 (3.61× DINO!)",
+            "subtitle": "Causal proof on 47-block structurally pruned HyperFlow 14B (deleted [6,21,22]): unmapped 463 KB LoRAs freeze (DINO 6.96); renaming ONLY 36->33, 40->37, 44->41 explodes to DINO 25.11 (17.7× LumD!) at 3.79 s/clip with 0 hooks!",
+            "aspect": "16/9",
+            "col_label": "Corner (s6001)",
+            "cols": [{"id": cid, "label": clbl} for cid, clbl in c8],
+            "prompts": [
+                {"id": "knight_vid", "name": "Weathered Knight Forest (47-Blk HyperFlow 14B)", "sheet": "exp30_hyperflow14b_and_fasth3v2/exp30a_hyperflow_8corners_knight_vid.jpg"},
+                {"id": "clockmaker_vid", "name": "Swiss Clockmaker (47-Blk HyperFlow 14B)", "sheet": "exp30_hyperflow14b_and_fasth3v2/exp30a_hyperflow_8corners_clockmaker_vid.jpg"},
+            ],
+            "metric_cols": [["size_kb","KB ↓",1,True],["speed","s/clip ↓",2,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["mot","Motion ↑",2,False]],
+            "arms": e30a_arms,
+            "images": e30a_imgs,
+            "default_a": "hf_detangle_remapped",
+            "default_b": "hf_detangle_unmapped",
+        })
+
+    if (out_root / "exp30_hyperflow14b_and_fasth3v2/tiles/f8_seed_fasth3_8s_basin_knight_vid_s6001.jpg").is_file():
+        e30b_arms, e30b_imgs = [], {"knight_vid": {}, "clockmaker_vid": {}}
+        for ak, lbl, grp, desc in [
+            ("fasth3_8s_base", "FastH3 8-Step v2 Base (Data-Free 8s, 5.61s)", "baseline", "Stock data-free FastH3 8-Step v2 (mot 3.96, DINO 20.04)."),
+            ("fasth3_8s_basin", "★ + Zero-Shot LightX2V Spatial Basin (+38% Motion!)", "winner", "Zero-shot 4s-compiled spatial basin on 8s FastH3 v2 (5.59s): lifts DINO 20.04->22.32 & motion +38% (3.96->5.47)!"),
+        ]:
+            m = j30.get("part_b_fasth3v2_8s_seeds", {}).get(ak, {})
+            e30b_arms.append(_arm(ak, lbl, grp, desc, speed=m.get("s_per_clip"), dino=m.get("dino_div"),
+                                  pat=m.get("patch_div"), lum=m.get("lum_div"), mot=m.get("motion_l1")))
+            for p in ("knight_vid", "clockmaker_vid"):
+                e30b_imgs[p][ak] = {f"s{sd}": f"exp30_hyperflow14b_and_fasth3v2/tiles/f8_seed_{ak}_{p}_s{sd}.jpg" for sd in (6001, 6002, 6003)}
+        suites.append({
+            "id": "h3_exp30b_fasth3v2_8s",
+            "model": "MiniMax-H3 Video (50-blk)",
+            "exp_class": "Basins & 2D Depth",
+            "title": "Exp 30B · Data-Free FastH3 8-Step v2 Zero-Shot Transfer (+38% Motion & 463 KB All-8s LoRAs!)",
+            "subtitle": "4th independent MiniMax-H3 paradigm (8-step data-free v2): zero-shot LightX2V spatial basin boosts motion +38% (3.96->5.47) & DINO 20.04->22.32; 463 KB zero-hook LoRAs steer cleanly across all 8 steps at 5.57s (tCos 0.931)!",
+            "aspect": "16/9",
+            "col_label": "Seed (8s v2)",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (6001, 6002, 6003)],
+            "prompts": [
+                {"id": "knight_vid", "name": "Weathered Knight Forest (FastH3 8s v2)", "sheet": "exp30_hyperflow14b_and_fasth3v2/exp30b_fasth3v2_8s_seeds_knight_vid.jpg"},
+                {"id": "clockmaker_vid", "name": "Swiss Clockmaker (FastH3 8s v2)", "sheet": "exp30_hyperflow14b_and_fasth3v2/exp30b_fasth3v2_8s_seeds_clockmaker_vid.jpg"},
+            ],
+            "metric_cols": [["speed","s/clip ↓",2,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["mot","Motion ↑",2,False]],
+            "arms": e30b_arms,
+            "images": e30b_imgs,
+            "default_a": "fasth3_8s_basin",
+            "default_b": "fasth3_8s_base",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -1374,6 +1439,9 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp30a_hf_knt", "MiniMax-H3 Video (50-blk)", "Zero-Hook DeTangle", "Exp 30A · HyperFlow 14B (47-Blk Pruned): Unmapped Clones vs Remapped B33+37+41 (3.61× DINO!)", "exp30_hyperflow14b_and_fasth3v2/exp30a_hyperflow_8corners_knight_vid.jpg", "Row 1 (unmapped B36+40+44) = 8/8 dead clones (DINO 6.96); Row 2 (remapped B33+37+41, exact same 463 KB weights, 0 hooks!) explodes to DINO 25.11 & 17.7x LumD at 3.79s!"),
+        ("exp30a_hf_clk", "MiniMax-H3 Video (50-blk)", "Zero-Hook DeTangle", "Exp 30A · HyperFlow 14B Block-Remapping Proof (Clockmaker, 0 Hooks)", "exp30_hyperflow14b_and_fasth3v2/exp30a_hyperflow_8corners_clockmaker_vid.jpg", "Same causal proof on Clockmaker: renaming 36->33, 40->37, 44->41 wakes up 8 distinct workshops at 3.79s, beating explicit residual hooks!"),
+        ("exp30b_f8_tmp", "MiniMax-H3 Video (50-blk)", "Zero-Hook DeTangle", "Exp 30B · FastH3 8-Step v2 Zero-Shot 463 KB LoRAs Temporal Proof (All 8 Steps, tCos 0.931!)", "exp30_hyperflow14b_and_fasth3v2/exp30b_fasth3v2_8s_detangle_temporal_clockmaker_vid.jpg", "4th H3 paradigm! 4-step LightX2V 463 KB LoRAs run hook-free across all 8 steps of FastH3 v2 at exact Base speed (5.57s) with crisp tweezers motion!"),
         ("exp29a_mi", "MiniMax-H3 Video (50-blk)", "6-Family MI", "Exp 29A · Anti-Distillation Training Adapter v1 vs 768p HD Turbo Suite (50-Block Signed MI)", "exp29_h3_anti_distill_768p/exp29a_h3_anti_distill_and_768p_mi.png", "De-distill Training Adapter v1 collapses to Rank 1 past B28 (PR 1.69, E@r1 81.3%) locking onto the EXACT same Step-1 AdaLN detector v1 (18σ–31σ) with orthogonal output u1!"),
         ("exp29b_hd_knt", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 29B · Native HD 1280×720 39f Knight Showdown (+76% DINO, Top tCos 0.958!)", "exp29_h3_anti_distill_768p/exp29b_hd768p_seeds_knight_vid.jpg", "Row 1 (1.96 GB Full 768p) clones identical knight poses; Row 5 (5s HD Graft + Zero-Shot 480p Basin) breaks collapse (+76% DINO) with razor-sharp golden forest light!"),
         ("exp29b_hd_clk_tmp", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 29B · Native HD 1280×720 Temporal Proof f0→f19→f38 (Clockmaker, tCos 0.958)", "exp29_h3_anti_distill_768p/exp29b_hd768p_temporal_s6001_clockmaker_vid.jpg", "Crisp HD 720p tweezers lifting brass wheel smoothly across 39 frames in a sunlit Swiss workshop."),
