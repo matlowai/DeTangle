@@ -170,6 +170,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
     j23 = load_json_safe(out_root / "exp23_h3_ig46_ood/exp23_metrics.json")
     j24 = load_json_safe(out_root / "exp24_ig46_style_coexistence/exp24_metrics.json")
     j25 = load_json_safe(out_root / "exp25_h3_alt_distills/exp25_metrics.json")
+    j26 = load_json_safe(out_root / "exp26_h3img_4mp_9mp/exp26_metrics.json")
     jq1 = load_json_safe(out_root / "q1_comfy_node_parity/q1_metrics.json")
     jq9 = load_json_safe(out_root / "q9_krea2_node_parity/q9_krea2_metrics.json")
 
@@ -1115,6 +1116,68 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "vsa_residual_8c",
         })
 
+    # 6L: Exp 26B — Native 4MP H3-Image: Zero-Shot Video Basin vs 18.4s Native-4MP Image Basin (Auto-Spread & 8-Corners!)
+    if (out_root / "exp26_h3img_4mp_9mp/tiles/4mp_seed_h3img_4mp_native_basin_beach_s5001.jpg").is_file():
+        e26s_arms, e26s_imgs = [], {"beach": {}, "clockmaker": {}}
+        for ak, lbl, grp, desc in [
+            ("h3img_4mp_base", "Native 4MP 2048px Base (6s)", "baseline", "Stock native 2048x2048 4MP MiniMax-H3-Image baseline (3.48 s/img, lap 23.66)."),
+            ("h3img_4mp_video_basin", "4MP + Zero-Shot Video Basin (s=2.5)", "basin", "Zero-shot transfer from LightX2V/Pika video basin (3.55 s/img)."),
+            ("h3img_4mp_native_basin", "★ 4MP + 18.4s Native-4MP Image Basin (s=2.5, +55% LumD!)", "winner", "Compiled in 18.4s directly from 4MP PDD trajectories: DINO 27.96->32.86 (+18%), LumD 56.31->87.05 (+55%) at exact baseline sharpness (lap 23.66)!"),
+        ]:
+            m = j26.get("part_b_4mp_seeds", {}).get(ak, {})
+            e26s_arms.append(_arm(ak, lbl, grp, desc, speed=m.get("s_per_img"), dino=m.get("dino_div"),
+                                  pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_1k")))
+            for p in ("beach", "clockmaker"):
+                e26s_imgs[p][ak] = {f"s{sd}": f"exp26_h3img_4mp_9mp/tiles/4mp_seed_{ak}_{p}_s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
+        suites.append({
+            "id": "h3img_exp26b_native_vs_video_seeds",
+            "model": "MiniMax-H3-Image (Native 6s PDD)",
+            "exp_class": "Basins & 2D Depth",
+            "title": "Exp 26B · Native 4MP Auto-Spread: 18.4s Native-4MP Basin vs Zero-Shot Video Basin (+55% LumD!)",
+            "subtitle": "Compiled in 18.4s (6.58 MB): Native-4MP Basin lifts DINO 27.96->32.86 & LumD 56.31->87.05 at exact baseline sharpness (lap 23.66), flipping the entire Pacific coastline on s5004!",
+            "aspect": "1/1",
+            "col_label": "Seed (4MP)",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (5001, 5002, 5003, 5004)],
+            "prompts": [
+                {"id": "beach", "name": "89-Word Sunset Beach Woman (4MP)", "sheet": "exp26_h3img_4mp_9mp/exp26b_4mp_video_vs_native_seeds_beach.jpg"},
+                {"id": "clockmaker", "name": "65-Word Clockmaker (4MP)", "sheet": "exp26_h3img_4mp_9mp/exp26b_4mp_video_vs_native_seeds_clockmaker.jpg"},
+            ],
+            "metric_cols": [["speed","s/img ↓",2,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False]],
+            "arms": e26s_arms,
+            "images": e26s_imgs,
+            "default_a": "h3img_4mp_native_basin",
+            "default_b": "h3img_4mp_base",
+        })
+
+        e26c_arms, e26c_imgs = [], {"beach": {}, "clockmaker": {}}
+        for ak, lbl, grp, desc in [
+            ("video_basin_8c", "Zero-Shot Video Basin 8-Corners (s=2.5)", "basin", "Video-compiled basin on locked seed s5001: subtle framing & lighting shifts (DINO 10.98, PatD 26.91)."),
+            ("native_basin_8c", "★ Native-4MP Image Basin 8-Corners (2.87× DINO, 5.66× LumD!)", "winner", "Visits 8 totally distinct 4MP coastlines & Swiss rooms on s5001 (DINO 31.50, PatD 57.27, LumD 82.68; s=1.5-1.8 optimal for smooth grain)!"),
+        ]:
+            m = j26.get("part_b_4mp_8corners", {}).get(ak, {})
+            e26c_arms.append(_arm(ak, lbl, grp, desc, dino=m.get("dino_div"), pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_1k")))
+            for p in ("beach", "clockmaker"):
+                e26c_imgs[p][ak] = {f"c{ci}": f"exp26_h3img_4mp_9mp/tiles/4mp_c8_{ak}_{p}_c{ci}.jpg" for ci in range(8)}
+        suites.append({
+            "id": "h3img_exp26b_native_vs_video_8c",
+            "model": "MiniMax-H3-Image (Native 6s PDD)",
+            "exp_class": "Basins & 2D Depth",
+            "title": "Exp 26B · Native 4MP Locked-Seed 8-Corners: Native-4MP Basin vs Video Basin (2.87× DINO!)",
+            "subtitle": "Head-to-head on locked seed s5001 at 2048×2048: Native-4MP Basin unlocks 2.87× DINO (31.50 vs 10.98), 2.13× PatD (57.27) & 5.66× LumD (82.68) across 8 distinct coastlines & rooms!",
+            "aspect": "1/1",
+            "col_label": "Corner (s5001)",
+            "cols": [{"id": cid, "label": clbl} for cid, clbl in c8],
+            "prompts": [
+                {"id": "beach", "name": "89-Word Sunset Beach Woman (4MP 8c)", "sheet": "exp26_h3img_4mp_9mp/exp26b_4mp_8corners_video_vs_native_beach.jpg"},
+                {"id": "clockmaker", "name": "65-Word Clockmaker (4MP 8c)", "sheet": "exp26_h3img_4mp_9mp/exp26b_4mp_8corners_video_vs_native_clockmaker.jpg"},
+            ],
+            "metric_cols": [["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False]],
+            "arms": e26c_arms,
+            "images": e26c_imgs,
+            "default_a": "native_basin_8c",
+            "default_b": "video_basin_8c",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -1163,6 +1226,10 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp26c_9mp_full", "MiniMax-H3-Image (Native 6s PDD)", "Basins & 2D Depth", "Exp 26C · Ultra-High-Res 9.44 MP (3072×3072) Resolution-Agnostic Basin Scaling (9.33 s/img!)", "exp26_h3img_4mp_9mp/exp26c_9mp_3072x3072_full.jpg", "Single 4x4 bilinear Native-4MP basin scales zero-retraining to 3072x3072 (9.44 MP!): steered DINO 30.12, PatD 53.44!"),
+        ("exp26c_9mp_crops", "MiniMax-H3-Image (Native 6s PDD)", "Basins & 2D Depth", "Exp 26C · True 1:1 512px Pixel Center-Crops at 9.44 MP (3072×3072!)", "exp26_h3img_4mp_9mp/exp26c_9mp_3072x3072_1to1_crops.jpg", "Medium-format linen threads & skin pores on c3/c7; honest 1:1 catch shows c0 (---) at s=2.5 adds painterly stippling (use s=1.5-1.8 for corners!)."),
+        ("exp26c_16x9", "MiniMax-H3-Image (Native 6s PDD)", "Basins & 2D Depth", "Exp 26C · Widescreen 16:9 (2560×1440, 3.69 MP, 3.18 s/img) Resolution-Agnostic Basin", "exp26_h3img_4mp_9mp/exp26c_16x9_2560x1440_full.jpg", "Swings woman & wooden pier from center-left to right third of 16:9 widescreen frame (steered DINO 24.51, PatD 54.92)!"),
+        ("exp26b_8c_bch", "MiniMax-H3-Image (Native 6s PDD)", "Basins & 2D Depth", "Exp 26B · Native 4MP Locked-Seed 8-Corners: Native-4MP Basin vs Video Basin (2.87× DINO!)", "exp26_h3img_4mp_9mp/exp26b_4mp_8corners_video_vs_native_beach.jpg", "18.4s Native-4MP Basin visits 8 totally distinct coastlines & pier angles on locked seed s5001 (5.66x LumD vs Video Basin!)."),
         ("exp25a_alt_mi", "MiniMax-H3 Video (50-blk)", "6-Family MI", "Exp 25A · Three Independent H3 Distillations Converge on B28–B45 (FastVideo VSA + HyperFlow 14B)", "exp25_h3_alt_distills/exp25a_h3_alt_distills_mi.png", "FastVideo VSA Data-Free executes 300%–349% AdaLN surgery jumping at B27–32; HyperFlow drops [6,21,22] & factors B01–23 while keeping B24–48 full-rank!"),
         ("exp25c_tmp_clk", "MiniMax-H3 Video (50-blk)", "Zero-Hook DeTangle", "Exp 25C · FastVideo VSA Data-Free 4s Temporal Proof (Zero-Shot 463 KB LoRAs, Clockmaker)", "exp25_h3_alt_distills/exp25c_vsa_temporal_c0_c7_clockmaker_vid.jpg", "LightX2V-compiled 463 KB LoRAs transfer zero-shot with 0 hooks onto merged data-free FastVideo VSA (tCos 0.950)!"),
         ("exp25c_tmp_knt", "MiniMax-H3 Video (50-blk)", "Zero-Hook DeTangle", "Exp 25C · FastVideo VSA Data-Free 4s Temporal Proof (Zero-Shot 463 KB LoRAs, Knight)", "exp25_h3_alt_distills/exp25c_vsa_temporal_c0_c7_knight_vid.jpg", "Smooth 39f forest tracking across flipped knight facing/sword poses with zero hooks on data-free FastVideo VSA!"),

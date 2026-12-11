@@ -431,6 +431,16 @@ Testing two non-DMD full-weight MiniMax-H3 distillations sharing the exact `int8
   - **★ Zero-Shot `463 KB × 3` DeTangle LoRAs (`32/32` Flawless Clips, `0` Hooks!):** LightX2V-compiled `463 KB` Kohya LoRAs loaded hook-free into merged data-free `FastVideo VSA` across all 4 steps hit **`DINO = 19.29, PatD = 52.17, tCos = 0.950`** — **beating BOTH explicit Step-1 Residual Steering (`DINO 18.67, PatD 49.32`) AND vanilla base temporal coherence (`tCos 0.947`)**!
   - **Honest Eyeball Catch (`Auto-Spread`):** Zero-shot Late `B36–44` Auto-Spread (`s=3.0`) lifts `DINO 20.23 → 30.61` (`+51%`, `tCos 0.964`, `s=2.0–2.5` recommended to avoid painterly tilt on `clockmaker s6001`), while stacking uncalibrated Early `s=2.0 + Late s=2.5` blew out `s6001` into woven blue noise — confirming Early `B23–28` needs `s_early ≤ 1.0` cross-distillation while Late `B36–44` & `463 KB` zero-hook LoRAs transfer `32/32` cleanly out of the box.
 
+### 3.31 `Exp 26` — Native `4 MP` Basin Compilation (`18.4s`) vs Zero-Shot Video Basin & `9.44 MP` (`3072×3072`) Resolution-Agnostic Scaling
+
+* **Part A — `18.4s` Native `4 MP` Basin Compilation:** Capturing 16 native `2048×2048` PDD trajectories at `[36, 40, 44]` compiled `h3img_4mp_native_b36_40_44.basin.safetensors` (`6.58 MB`) in **`18.4s`**, with low principal-angle overlap against the Video Basin (`ch_top1 = 0.240 @ B36, 0.229 @ B40, 0.120 @ B44`) — exposing complementary image-native diversity axes.
+* **Part B — Head-to-Head Native `4 MP` (`2048×2048`, `3.48–3.62 s/img`):**
+  - **Auto-Spread (`s = 2.5`, `8/8` clean `4 MP` photos):** `Native-4MP Basin` lifts `DINO 27.96 → 32.86 (+18%)`, `PatD 58.56 → 66.92`, **`LumD 56.31 → 87.05 (+55%!)`** at **exact baseline sharpness (`lap1k = 23.66` vs `23.66`)** (flipping the entire Pacific coastline & pier right-to-left on `beach s5004`).
+  - **Locked-Seed `2³ = 8` Corners (`s5001`):** `Native-4MP Basin` achieves **`2.87×` higher DINO (`31.50` vs Video Basin `10.98`)**, **`2.13×` PatD (`57.27` vs `26.91`)**, and **`5.66×` LumD (`82.68` vs `14.62`)** across 8 totally distinct coastlines and Swiss workshops!
+* **Part C — Ultra-High-Res Resolution-Agnostic Scaling (`16:9` `2560×1440` & `9.44 MP` `3072×3072`):** One `4×4` bilinear basin scales zero-retraining to **`2560×1440` (`3.18 s/img`, steered `DINO 24.51, PatD 54.92`)** and **`3072×3072` (`9.44 MP` in `9.33 s/img`, steered `DINO 30.12, PatD 53.44`)**, delivering true medium-format linen threads & skin pores on `1:1` 512px center crops (`c3`, `c7`). *(Honest `1:1` crop note: `s = 2.5` slightly over-drove the all-negative `c0 (---)` corner into painterly stippling, calibrating `s = 1.5–1.8` for fixed-corner permutation on `h3img_4mp_native_b36_40_44` while `s = 2.5` stays spotless on Auto-Spread.)*
+
+**All 25 queued GPU stages (`Q1`–`Q25`) and 27 research experiments (`Exp 0`–`Exp 26`) across Phases 1–3 are 100% complete and eyeball-verified.**
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
