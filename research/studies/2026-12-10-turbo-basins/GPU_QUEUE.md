@@ -172,3 +172,16 @@ Standing guardrails for every scheduled check-in:
   - **Part C (Ultra-High-Res Resolution-Agnostic Scaling — `16:9` `2560×1440` & `9.44 MP` `3072×3072`!):**
     - Single `4×4` bilinear spatial basin scales seamlessly from `4 MP` to **`2560×1440` (`3.69 MP`, `3.18 s/img`, steered `DINO = 24.51, PatD = 54.92`)** and **`3072×3072` (`9.44 MP` in `9.33 s/img`!, steered `DINO = 30.12, PatD = 53.44`)**! True `1:1` 512px center crops on `c3 (++-)`, `c7 (+++)` show genuine medium-format linen threads, backlit hair strands, and crisp skin pores!
     - **Honest `1:1` Pixel-Crop Catch:** Because full PDD within-prompt `stds` are larger than Cross-Turbo PCA residuals, running `s = 2.5` on the extreme all-negative `c0 (---)` corner introduced painterly impasto stippling at `16:9` and `9.44 MP` (whereas `c3`, `c7`, and all `8/8` Auto-Spread frames were razor-sharp — calibrating `s = 1.5–1.8` for corner permutation on `h3img_4mp_native_b36_40_44`).
+
+---
+
+## Phase 4 Queue — Temporal Disentanglement (Zero-Collision Turbo × Style) & Zero-Hook 4MP/9MP H3-Image LoRAs
+
+- [x] **Q26 (`Exp 27`) — Temporal Disentanglement Ablation Across TWO Style Adapters (`ID_Vintage_Beauties_v1` Rank-32 LoRA + `Realism_Engine_Ideogram_V5` LoKr, `120` Renders):** *(COMPLETED & EYEBALL-VERIFIED)*
+  - **Headline Winner (Simplest & Fastest!): Keep Style LoRA/LoKr ON All 5 Steps + Drop ONLY Turbo via `MAIDialTurboUnclamp("(native_base)")`:**
+    - **`ID_Vintage_Beauties_v1` (Rank-32 LoRA @ `0.85`):** `vb_graft_5s_all5` runs **`2.55 s/img`** (**FASTER than 4s Full `2.97s`** & `2.45×` faster than `12s` Oracle `6.24s`), cuts `vsOracle` **`-22%` (`14.41 -> 11.21`)**, flips `StyleMargin` positive (`-0.01 -> +0.45`), hits **highest `DINO = 16.55`** (beating `12s` Oracle `14.62`!), and delivers **`12/12` flawless frames** (even avoiding the `12s` Oracle's 3rd-foot artifact on `beach s5002`!).
+    - **`Realism_Engine_Ideogram_V5` (LoKr @ `0.85`):** `re_graft_5s_all5` runs **`2.57 s/img`** (**FASTER than 4s Full `2.98s`** & `2.60×` faster than `12s` Oracle `6.68s`), cuts `vsOracle` **`-28%` (`14.76 -> 10.61`)**, `StyleMargin = +1.09`!
+  - **Clean Falsification of Turning Style OFF on Step 1:** Gating Style OFF on Step 1 (`vb_graft_5s_disentangle` `vsOracle 11.94, 3.52s`; `re_graft_5s_disentangle` via `HookKeyframe` `vsOracle 12.49, 14.38s` due to mid-sample `1.12 GB` LoKr re-patching, and still leaving a partial ghost on `beach s5002`) proved **worse AND slower** than simply attaching Style normally on the base model and dropping ONLY Turbo after Step 1! Style adapters *should* stay active on Step 1; the sole interference culprit is leaving the late-block Rank-1 Turbo LoRA active on Steps 2–5.
+
+- [ ] **Q27 (`Exp 28`) — Native `4 MP` H3-Image Zero-Hook DeTangle Kohya Basin LoRAs (`~463 KB` each, 0 Hooks!) + Calibrated `9.44 MP` (`3072×3072`, `s=1.6`) Spotless Proof:**
+  - Compiles standalone zero-hook DeTangle Kohya Basin LoRAs directly from `h3img_4mp_native_b36_40_44` (`B36+40+44`), benchmarks `2³ = 8` corners at native `4 MP` with vanilla `load_lora_for_models` (0 hooks!), and verifies `s = 1.6` eliminates `Exp 26C`'s `c0` stippling at `9.44 MP` (`3072×3072`)!

@@ -441,6 +441,15 @@ Testing two non-DMD full-weight MiniMax-H3 distillations sharing the exact `int8
 
 **All 25 queued GPU stages (`Q1`–`Q25`) and 27 research experiments (`Exp 0`–`Exp 26`) across Phases 1–3 are 100% complete and eyeball-verified.**
 
+### 3.32 `Exp 27` — Style-Adapter Temporal Disentanglement Ablation (`ID_Vintage_Beauties_v1` Rank-32 LoRA + `Realism_Engine_V5` LoKr, `120` Renders)
+
+Testing whether Style adapters should be gated OFF on Step 1 vs kept permanently attached while dropping *only* the Rank-1 Turbo LoRA after Step 1 (`MAIDialTurboUnclamp("(native_base)")`) delivers a clean, practical creator verdict across TWO independent Style adapters:
+
+* **★ Simplest Workflow Wins Every Metric (`Style ON All 5 Steps + Turbo S1 Only`):**
+  - **`ID_Vintage_Beauties_v1` (Rank-32 LoRA @ `0.85`):** Runs **`2.55 s/img`** (**faster than 4s Full `2.97s`** & `2.45×` faster than `12s` Oracle `6.24s`), cuts `vsOracle` **`-22%` (`14.41 → 11.21`)**, flips `StyleMargin` positive (`-0.01 → +0.45`), hits **top `DINO = 16.55`** (beating `12s` Oracle `14.62`), and renders **`12/12` flawless frames** (even avoiding `12s` Oracle's phantom 3rd foot on `beach s5002`).
+  - **`Realism_Engine_Ideogram_V5` (LoKr @ `0.85`):** Runs **`2.57 s/img`** (**faster than 4s Full `2.98s`** & `2.60×` faster than `12s` Oracle `6.68s`), cuts `vsOracle` **`-28%` (`14.76 → 10.61`)**, `StyleMargin = +1.09`.
+* **Clean Falsification of Step-1 Style Suppression:** Gating Style OFF on Step 1 degraded `vsOracle` on both adapters (`11.21 → 11.94` for Vintage; `10.61 → 12.49` for Realism) and incurred a `5.6×` slowdown on `HookKeyframe` LoKr (`14.38 s/img`) from mid-sample `1.12 GB` re-patching. Style adapters belong on *all 5 steps* — the sole culprit is leaving the Rank-1 Turbo LoRA active past Step 1.
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups

@@ -171,6 +171,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
     j24 = load_json_safe(out_root / "exp24_ig46_style_coexistence/exp24_metrics.json")
     j25 = load_json_safe(out_root / "exp25_h3_alt_distills/exp25_metrics.json")
     j26 = load_json_safe(out_root / "exp26_h3img_4mp_9mp/exp26_metrics.json")
+    j27 = load_json_safe(out_root / "exp27_ig46_temporal_disentangle/exp27_metrics.json")
     jq1 = load_json_safe(out_root / "q1_comfy_node_parity/q1_metrics.json")
     jq9 = load_json_safe(out_root / "q9_krea2_node_parity/q9_krea2_metrics.json")
 
@@ -1178,6 +1179,43 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "video_basin_8c",
         })
 
+    # 6M: Exp 27A — Ideogram 4.6 + ID_Vintage_Beauties_v1 (Rank-32 LoRA) Style Coexistence & Disentanglement Ablation
+    if (out_root / "exp27_ig46_temporal_disentangle/tiles/vb_graft_5s_all5__beach__s5001.jpg").is_file():
+        e27_prompts = [
+            ("beach", "89-Word Sunset Beach (+ Vintage Beauties R32)"),
+            ("clockmaker", "65-Word Clockmaker (+ Vintage Beauties R32)"),
+            ("cafe_portrait", "Milanese Barista (+ Vintage Beauties R32)"),
+        ]
+        e27_arms, e27_imgs = [], {p: {} for p, _ in e27_prompts}
+        for ak, lbl, grp, mb, desc in [
+            ("vb_12s_no_style", "Native IG 4.6 (12s, No Style)", "control", 0.0, "12s Native without Vintage Beauties R32 (5.75 s/img)."),
+            ("vb_12s_oracle", "Native IG 4.6 + Vintage Beauties R32 (12s Oracle)", "reference", 0.0, "12s Style Oracle (6.24 s/img); warm Kodachrome palette (3rd foot on beach s5002)."),
+            ("vb_full_4s_collide", "847 MB Full 4s + Vintage (All 4s Collide)", "baseline", 846.8, "Neutralizes Vintage style (vsOracle 14.41, StyleMargin -0.01) & crushes shadows (2.97s)!"),
+            ("vb_graft_5s_all5", "★ 5s Native Graft (Style All 5s, Turbo S1 Only, 2.55s!)", "winner", 26.46, "UNDISPUTED WINNER: 2.55s (faster than 4s full!), -22% vsOracle (11.21), StyleMargin +0.45, top DINO 16.55 & 12/12 flawless!"),
+            ("vb_graft_5s_disentangle", "5s Single-Node Disentangled (Style OFF on S1, 3.52s)", "control", 26.46, "Falsification ablation: turning Style OFF on S1 slightly weakens vsOracle (11.94) & slows to 3.52s."),
+        ]:
+            m = j27.get("part_a_vintage", {}).get(ak, {})
+            e27_arms.append(_arm(ak, lbl, grp, desc, size_mb=mb, speed=m.get("s_per_img"), clip=m.get("clip"),
+                                 dino=m.get("dino_div"), pat=m.get("patch_div"), lap=m.get("lap_rms"), vs_tea=m.get("vs_style_oracle")))
+            for p, _ in e27_prompts:
+                e27_imgs[p][ak] = {f"s{sd}": f"exp27_ig46_temporal_disentangle/tiles/{ak}__{p}__s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
+        suites.append({
+            "id": "ig46_exp27a_vintage_style",
+            "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+            "exp_class": "Unseen OOD & Live Nodes",
+            "title": "Exp 27A · Second Style LoRA Validation (ID_Vintage_Beauties_v1 R32: 2.55s, 12/12 Flawless!)",
+            "subtitle": "Confirms across a second independent Style LoRA that keeping Style ON all 5 steps while dropping ONLY Turbo after Step 1 (2.55s) beats both 4s Full (-22% vsOracle, StyleMargin +0.45) and Step-1 Style gating!",
+            "aspect": "1/1",
+            "col_label": "Seed",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (5001, 5002, 5003, 5004)],
+            "prompts": [{"id": p, "name": nm, "sheet": f"exp27_ig46_temporal_disentangle/exp27a_vintage_disentangle_{p}.jpg"} for p, nm in e27_prompts],
+            "metric_cols": [["size_mb","MB ↓",1,True],["speed","s/img ↓",2,True],["vs_tea","vsOracle ↓",2,True],["dino","DINO ↑",2,False],["clip","CLIP ↑",2,False],["lap","Sharp ↑",2,False]],
+            "arms": e27_arms,
+            "images": e27_imgs,
+            "default_a": "vb_graft_5s_all5",
+            "default_b": "vb_full_4s_collide",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -1226,6 +1264,8 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp27a_vb_bch", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 27A · Vintage Beauties R32 Coexistence (Beach, 2.55s, 12/12 Flawless!)", "exp27_ig46_temporal_disentangle/exp27a_vintage_disentangle_beach.jpg", "Style ON all 5s + Turbo S1 Only beats 4s Full (-22% vsOracle, top DINO 16.55) and avoids even the 12s Oracle's 3rd-foot artifact on s5002!"),
+        ("exp27a_vb_clk", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 27A · Vintage Beauties R32 Coexistence (Clockmaker, 2.55s vs 6.24s Oracle)", "exp27_ig46_temporal_disentangle/exp27a_vintage_disentangle_clockmaker.jpg", "Restores soft vintage Kodachrome shadows that 847 MB 4s Full crushed into dark teal-black!"),
         ("exp26c_9mp_full", "MiniMax-H3-Image (Native 6s PDD)", "Basins & 2D Depth", "Exp 26C · Ultra-High-Res 9.44 MP (3072×3072) Resolution-Agnostic Basin Scaling (9.33 s/img!)", "exp26_h3img_4mp_9mp/exp26c_9mp_3072x3072_full.jpg", "Single 4x4 bilinear Native-4MP basin scales zero-retraining to 3072x3072 (9.44 MP!): steered DINO 30.12, PatD 53.44!"),
         ("exp26c_9mp_crops", "MiniMax-H3-Image (Native 6s PDD)", "Basins & 2D Depth", "Exp 26C · True 1:1 512px Pixel Center-Crops at 9.44 MP (3072×3072!)", "exp26_h3img_4mp_9mp/exp26c_9mp_3072x3072_1to1_crops.jpg", "Medium-format linen threads & skin pores on c3/c7; honest 1:1 catch shows c0 (---) at s=2.5 adds painterly stippling (use s=1.5-1.8 for corners!)."),
         ("exp26c_16x9", "MiniMax-H3-Image (Native 6s PDD)", "Basins & 2D Depth", "Exp 26C · Widescreen 16:9 (2560×1440, 3.69 MP, 3.18 s/img) Resolution-Agnostic Basin", "exp26_h3img_4mp_9mp/exp26c_16x9_2560x1440_full.jpg", "Swings woman & wooden pier from center-left to right third of 16:9 widescreen frame (steered DINO 24.51, PatD 54.92)!"),
