@@ -241,6 +241,20 @@ Capturing Step-1 (`last_step = 1`) video activations at `B36, B40, B44` across *
   - **`B36+40+44` (`clockmaker_vid`):** **`DINO = 20.10`, `PatD = 37.00`, `LumD = 18.81`, `lap = 16.51`, `mot = 7.77`, `tCos = 0.819`** — flips cleanly across distinct vintage lamps (round dome vs. rectangular hood), clothing/aprons, brass workshop props, and window lighting while every corner smoothly animates lifting the brass escapement wheel (`f0 → f19 → f38`).
   - **`B44` (`knight_vid`):** **`DINO = 6.99`, `PatD = 39.04`, `LumD = 24.68`, `lap = 11.47`, `mot = 11.37`, `tCos = 0.947`** — cleanly shifts camera framing, armor highlight/crest, pine forest shafts, and weapon stance across corners with smooth 39-frame tracking motion.
 
+### 3.13 `Exp 8` — Pika H3 Flex (`1,956 MB → 21 MB`) & Zero-Shot Video → Image Basin Transfer on `MiniMax-H3-Image`
+
+* **Part A — `Pika H3 Flex` (`1,956 MB`, 6-step, `832×480`, `39` frames, `shift_video = 12.0`):** Unlike aggressive 4-step LightX2V DMD (literal `late PR = 1.00`), `Pika H3 Flex` preserves a gentle low-rank spectrum (`early PR = 1.69, E@r1 = 0.785`; `late PR = 3.35, E@r1 = 0.645`), directly explaining why it retains stronger base variety. Pruning it live via `MAIDialTurboUnclamp` to match its spectral rank (**`r4_B20–49`, `~21 MB` BF16 eq — `93×` smaller**) runs **`1.44×` faster (`6.28 s/clip` vs. `9.04 s/clip`)** while *beating* the `1,956 MB` original on diversity (`DINO = 19.72` vs. `19.68`, `PatD = 57.79` vs. `55.89`) and motion (`5.55` vs. `5.10`); even `r1_B28–49` (`3.9 MB`, `497×` smaller) runs `1.56×` faster (`5.78s`) with clean 39-frame motion (`5.58`). Setting `M = 0 (g=2)` lifts motion `+20%` (`6.13`, `knight 7.86 → 9.73`), and chaining our `Exp 6C` H3 video basin zero-shot (`Auto-Spread`) reaches `PatD = 58.73`.
+* **Part B — `MiniMax-H3-Image` (Native 6-Step PDD, `1024×1024`, `1.07 s/img`) Zero-Shot Video → Image Basin Transfer:** Applying our **video-compiled** `h3_b36_40_44_cross_turbo_pca.basin.safetensors` directly onto `MiniMaxH3ImageModel` (native 6-step PDD, `pdd_sigmas = [1.0, 0.9675, 0.8875, 0.75, 0.5328, 0.2320, 0.0]`, zero image calibration!) via `MAIDialBasinRack` works out of the box with zero sharpness loss (`lap = 26.10` vs. `26.08`): `Auto-Spread (s = 2.5, g = 2)` lifts `DINO = 26.11 → 28.94` (`PatD 57.45 → 58.92`), and fixed-seed `s5001` `2³ = 8` corners achieve **`DINO = 12.13, PatD = 28.86, lap = 35.50`** on the 89-word Sunset Beach Woman (where flipping `PC1` cleanly mirrors the entire Pacific coastline, surf, and wooden pier left-to-right!) and **`DINO = 13.85, PatD = 31.61`** on the 65-word Clockmaker.
+
+### 3.14 Master Cross-Architecture Summary Table (4 Distillation Regimes)
+
+| Model & Distillation Regime | Original Size | Pruned Circuit (Compression) | Live Speedup | Late Block `PR` | Zero-Sample `b*` Peak | Verified Steering / Unclamp Headline |
+|---|---:|---|---:|---:|---|---|
+| **MOSS-Image-SFT** (4s Euler DMD) | `1,134 MB` | **`1.83 MB` BF16 `r1 B25–41` (`621×`)** / `4.47 MB` FP32 `B21–41` (`254×`) | **`1.87×`** (`1.02s` vs `1.91s`) | `1.67–2.02` | **`B34`** (`81%` depth; exact empirical `b*`) | `M = 0.25` breaks clones zero-shot (`lap 8.09 vs 6.53`, `DINO 15.0`); `5s Graft` (`1.68s`) best overall quality; `265 KB` DeTangle LoRAs self-gate `5–10×` (0 hooks) |
+| **MiniMax-H3 FL2VA** (4s LightX2V) | `1,866 MB` | **`3.91 MB` BF16 `r1 B28–49` (`477×`)** | **`1.66×`** (`3.55s` vs `5.88s`) | **`1.00–1.02`** | **`B43–44`** (`88%` depth; ReDiverse `B45`) | `shift_video = 12` needs `gate_steps = 2–3` (`+37%` DINO beating full); `Exp 6C` video PCA (`B44` ch PC1+2 `73.6%`) hits `clockmaker` `DINO 20.1, lap 16.5` on 1 seed |
+| **MiniMax-H3 FL2VA** (6s Pika H3 Flex) | `1,956 MB` | **`21 MB` BF16 `r4 B20–49` (`93×`)** / `3.9 MB` `r1` (`497×`) | **`1.44×`** (`6.28s` vs `9.04s`) | `3.35` | Late `B28–49` | `r4_B20–49` beats `1.96 GB` full on `PatD` (`57.8 vs 55.9`) & motion (`5.55 vs 5.10`); `M=0 (g=2)` lifts motion `+20%`; zero-shot `Exp 6C` basin hits `PatD 58.7` |
+| **MiniMax-H3-Image** (Native 6s PDD) | Built-in PDD | `6.58 MB` **video-compiled** `Exp 6C` basin (0 image rollouts) | `1.07–1.09 s/img` (`0%` overhead) | Built-in | `B36+40+44` (zero-shot) | Cross-modality video → image transfer works zero-shot (`lap 26.10 vs 26.08`): `Auto-Spread` `DINO 26.1 → 28.9`; `s5001` 8-corners mirror beach coastline (`PatD 28.9, lap 35.5`) |
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
@@ -256,5 +270,5 @@ Capturing Step-1 (`last_step = 1`) video activations at `B36, B40, B44` across *
    - `compile-basin`: Exports canonical `dials_basin_v1` `.basin.safetensors` from Counterfactual Rollout atlases (`B26+B30+B34`) or Cross-Turbo PCA outputs.
    - `inspect-mi`: Zero-sampling weight-space MI block profiler for any MOSS-Image or MiniMax-H3 LoRA.
 
-### Next Research Follow-Ups
-1. **MiniMax-H3-Image Cross-Check & Publication Table Polish (`Exp 8`):** Verify `MAIDialTurboUnclamp` and `MAIDialBasinRack` transfer cleanly on MiniMax-H3-Image if weights are present locally and finalize cross-architecture publication tables.
+### Status
+All five queued GPU verification stages (`Q1`–`Q5`) and nine core research experiments (`Exp 0`–`Exp 8`) are complete, eyeball-verified, and reflected in shipped `ComfyUI-MAINodes` / `ComfyUI-Dials` nodes, offline `DeTangle` CLI tooling, and the interactive GitHub Pages showcase (`ComfyUI-Dials/docs/turbo.html`).
