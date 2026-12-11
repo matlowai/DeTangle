@@ -263,6 +263,13 @@ Exact `[6144, 6144]` GPU Gram eigendecomposition of `ΔW = W(krea-2-raw-plus-dis
 * **Spontaneous Full-Weight Low-Rank Collapse (Out of Rank `6,144`):** Even without any LoRA bottleneck, unconstrained 13B full-weight distillation collapses late blocks (`B14–27`) to **`PR = 6.8` (`attn.wq`, `E@r1 = 0.434, E@r16 = 0.842`)**, **`PR = 9.6` (`mlp.down`, `E@r16 = 0.822`)**, and **`PR = 12.4–13.0` (`mlp.gate/up`)** — plunging in `B25–27` to **`E@r1 = 0.68` and `E@r16 = 0.98`** (and `B0` `mlp.gate` `E@r16 = 0.80`).
 * **Universal Step-1 AdaLN Lock-On at `~82%` Depth:** Late-block `|cos(v1, shift(σ))|` climbs monotonically toward `σ → 1.0` (`5×–8×` above the `1/√6144 = 0.0128` floor; peaking at `0.139` [`10.9σ`] on `attn.wq B23` and `0.368` [`28.8σ`] on `mlp.gate B0`). Analytical Step-1 kick sits flat across `B02–20` before spiking at **`B23` (`82%` depth — matching MOSS `81%` `B34` and MiniMax-H3 `88%` `B44`!)** and `B27` (`9.51`). Beneath an isotropic ~3% FP8 noise floor, `krea2_turbo_fp8_scaled` shares pixel-identical top singular AdaLN alignment with `s71`.
 
+### 3.16 `Exp 10` — `DeTangle` Compiled Zero-Hook Self-Gating `463 KB` Kohya Basin LoRAs for MiniMax-H3 Video (`53.6×` Late-Step Silencing)
+
+Applying the same closed-form `delta_surgery_seed.core.solve(A_unreg, Xc=Steps3_4, Xt=Steps1_2)` to MiniMax-H3 `mlp.fc2` (`in_dim = 14,336`, `B36, B40, B44`, `55.6s` capture) compiles our `Exp 6C` video basins into **3 standalone `463.2 KB` FP32 H3 Kohya `.safetensors` LoRAs** (`h3_detangle_basin_{1,2,3}_r2_fp32.safetensors`):
+
+* **Over `50:1` Held-Out Self-Gating:** Retains **`99.3%–100.7%` (`cos = 0.999–1.000`)** on held-out Steps 1–2 while silencing Steps 3–4 by **`27.0×–53.6×`** (`Early/Late SNR` rises from `0.80–0.96` up to **`51.15×`** at `B44`).
+* **Live 39-Frame Video Proof (`s6001`, 4 NFEs, `832×480`):** Running `detangle_all4_0hooks` across all 4 steps with **zero activation hooks** is visually indistinguishable from explicit Steps 1–2 gating (`clockmaker_vid`: `DINO 19.87 vs 20.70`, `PatD 41.06 vs 41.28`, `lap 15.45 vs 15.48`, `motion_L1 8.17 vs 8.17`; `knight_vid`: `motion_L1 10.89 vs 10.93`, `tCos 0.959`), completely eliminating the `-13% to -14%` motion freeze (`mot 7.12 / 9.32`) and sharpness dip (`lap 14.54`) suffered by unregularized `unreg_all4`. Also exported pre-pruned `pika_h3_flex_fl2va_r4_B20_49_bf16.safetensors` (`1,865.6 MB → 21.37 MB`, `87.3×` smaller, `80.7%` energy).
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
