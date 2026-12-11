@@ -916,6 +916,7 @@ button{cursor:pointer}button:hover{border-color:var(--dim)}button.on{border-colo
 .pane.wipe .cell{position:absolute;inset:0;width:100%;height:100%}
 .pane.wipe .cell img{width:100%;height:100%;max-height:none;object-fit:contain}
 .pane.wipe .cell.cb{clip-path:inset(0 0 0 var(--w,50%))}
+.pane.wipe .tag{max-width:calc(50% - 14px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pane.wipe .tag.b{left:auto;right:8px}
 .pane.wipe .divider{display:block;position:absolute;top:0;bottom:0;left:var(--w,50%);width:2px;background:var(--pick);z-index:5;pointer-events:none;box-shadow:0 0 8px rgba(0,0,0,.85)}
 .pane.wipe .divider::after{content:"⇄";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;background:var(--pick);color:#14161a;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,.7)}
@@ -1254,8 +1255,8 @@ function renderSuiteStage(){
   const ua = s.images[pr.id]?.[ra.arm]?.[col.id] || "";
   const ub = s.images[pr.id]?.[rb.arm]?.[col.id] || "";
   $("#ab-img-a").src = ua; $("#ab-img-b").src = ub;
-  $("#ab-tag-a").textContent = `A: ${ra.label} (${col.label})`;
-  $("#ab-tag-b").textContent = `B: ${rb.label} (${col.label})`;
+  $("#ab-tag-a").textContent = `A: ${ra.label} (${col.label})`; $("#ab-tag-a").title = `A: ${ra.label} (${col.label})`;
+  $("#ab-tag-b").textContent = `B: ${rb.label} (${col.label})`; $("#ab-tag-b").title = `B: ${rb.label} (${col.label})`;
 
   // Metric delta ribbon
   if(s.metric_cols.length){
@@ -1337,9 +1338,9 @@ function renderSpeedTable(){
     renderSpeedTable();
   });
   $("#sp-tbl tbody").innerHTML = rows.map(r => `<tr data-sid="${r.suite||''}" data-aid="${r.atlas_id||''}">
-    <td><b>${r.model}</b></td><td style="text-align:left">${r.arm}</td>` +
+    <td style="white-space:normal;max-width:170px"><b>${r.model}</b></td><td style="text-align:left;white-space:normal;max-width:240px">${r.arm}</td>` +
     SP_COLS.map(([k,_,dec,lb]) => `<td${r[k]>0?barStyle(r[k],rng[k][0],rng[k][1],lb):""}>${r[k]>0?(k.endsWith("_x")?r[k].toFixed(dec)+"×":r[k].toFixed(dec)):"MI"}</td>`).join("") +
-    `<td style="text-align:left;white-space:normal;max-width:420px;color:var(--dim)">${r.metric_note}</td></tr>`).join("");
+    `<td style="text-align:left;white-space:normal;min-width:210px;max-width:340px;color:var(--dim)">${r.metric_note}</td></tr>`).join("");
   $$("#sp-tbl tbody tr").forEach(tr => tr.onclick = () => {
     if(tr.dataset.aid){
       atA = tr.dataset.aid;
