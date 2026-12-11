@@ -175,6 +175,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
     j28 = load_json_safe(out_root / "exp28_h3img_4mp_detangle/exp28_metrics.json")
     j29 = load_json_safe(out_root / "exp29_h3_anti_distill_768p/exp29_metrics.json")
     j30 = load_json_safe(out_root / "exp30_hyperflow14b_and_fasth3v2/exp30_metrics.json")
+    j31 = load_json_safe(out_root / "exp31_ig46_triple_stack_2k/exp31_metrics.json")
     jq1 = load_json_safe(out_root / "q1_comfy_node_parity/q1_metrics.json")
     jq9 = load_json_safe(out_root / "q9_krea2_node_parity/q9_krea2_metrics.json")
 
@@ -1391,6 +1392,116 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "fasth3_8s_base",
         })
 
+    # 6Q: Exp 31A1, 31A2 & 31B — Ideogram 4.6 Creator Triple-Stack + 16:9 (1344x768) & 2K (1536x1536) Scaling
+    if (out_root / "exp31_ig46_triple_stack_2k/tiles/a1_vb_triple_2d_basin_beach_s5001.jpg").is_file():
+        e31a_arms, e31a_imgs = [], {"beach": {}, "clockmaker": {}}
+        for ak, lbl, grp, src_sec, desc in [
+            ("vb_12s_oracle", "12s Native + Vintage Beauties R32 (Oracle, 6.62s)", "reference", "part_a1_vintage_triple", "12-step Vintage Beauties Style Oracle."),
+            ("vb_graft_5s", "5s Native Graft + Vintage R32 (2.43s)", "basin", "part_a1_vintage_triple", "Fast 5s Native Graft + Vintage R32 without basins (LumD 27.67, vsOracle 12.09)."),
+            ("vb_triple_2d_basin", "★ Triple-Stack: 5s Graft + Vintage R32 + 2D Basins (2.49s, +56% LumD!)", "winner", "part_a1_vintage_triple", "2.66× faster than Oracle, +56% LumD (43.12), PatD 49.49 > Oracle 42.31, ZERO style dilution (vsOracle 12.21), flips beach s5002 cliff & pier!"),
+            ("re_12s_oracle", "12s Native + Realism V5 LoKr (Oracle, 5.83s)", "reference", "part_a1_realism_triple", "12-step Realism Engine V5 LoKr Style Oracle."),
+            ("re_graft_5s", "5s Native Graft + Realism V5 LoKr (2.53s)", "basin", "part_a1_realism_triple", "Fast 5s Native Graft + Realism V5 without basins (PatD 44.85)."),
+            ("re_triple_2d_basin", "★ Triple-Stack: 5s Graft + Realism V5 LoKr + 2D Basins (2.54s, 0 Dups!)", "winner", "part_a1_realism_triple", "0.01s overhead, lifts DINO +13%, PatD 50.27, LumD +27% (39.61), and eliminates beach s5002 double-woman split (0/8 dups)!"),
+        ]:
+            m = j31.get(src_sec, {}).get(ak, {})
+            e31a_arms.append(_arm(ak, lbl, grp, desc, speed=m.get("s_per_img"), dino=m.get("dino_div"),
+                                  pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_rms"), vs_tea=m.get("vs_style_oracle")))
+            for p in ("beach", "clockmaker"):
+                e31a_imgs[p][ak] = {f"s{sd}": f"exp31_ig46_triple_stack_2k/tiles/a1_{ak}_{p}_s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
+        suites.append({
+            "id": "ig46_exp31a1_triple_stack",
+            "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+            "exp_class": "Basins & 2D Depth",
+            "title": "Exp 31A1 · Ideogram 4.6 Creator Triple-Stack: 5s Native Graft + Style LoRA/LoKr + 2D Spatial Basins (2.49s!)",
+            "subtitle": "Combines all 3 IG 4.6 breakthroughs across Vintage R32 (+56% LumD, 0 style dilution!) & Realism V5 LoKr (PatD 50.27, 0/8 dups!) at 2.49–2.54 s/img (2.3–2.7× faster than 12s Oracle)!",
+            "aspect": "1/1",
+            "col_label": "Seed",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (5001, 5002, 5003, 5004)],
+            "prompts": [
+                {"id": "beach", "name": "89-Word Sunset Beach (Triple-Stack)", "sheet": "exp31_ig46_triple_stack_2k/exp31a1_vb_triple_seeds_beach.jpg"},
+                {"id": "clockmaker", "name": "65-Word Clockmaker (Triple-Stack)", "sheet": "exp31_ig46_triple_stack_2k/exp31a1_vb_triple_seeds_clockmaker.jpg"},
+            ],
+            "metric_cols": [["speed","s/img ↓",2,True],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["vs_tea","vsOracle ↓",2,True],["dino","DINO ↑",2,False],["lap","Sharp ↑",2,False]],
+            "arms": e31a_arms,
+            "images": e31a_imgs,
+            "default_a": "vb_triple_2d_basin",
+            "default_b": "vb_graft_5s",
+        })
+
+    if (out_root / "exp31_ig46_triple_stack_2k/tiles/a2_vb_triple_397kb_0hooks_clockmaker_c0.jpg").is_file():
+        e31a2_arms, e31a2_imgs = [], {"clockmaker": {}, "beach": {}}
+        for ak, lbl, grp, desc in [
+            ("vb_triple_397kb_0hooks", "★ 5-Adapter Stack: Graft + Vintage R32 + 397 KB × 3 (0 Basin Hooks!)", "winner", "Stacks 5 adapters cleanly with 0 basin hooks: 16/16 spotless renders (0/8 beach dups!)."),
+            ("vb_triple_early_basin", "Triple-Stack: Graft + Vintage R32 + Early B4/5/8 Spatial (2.63s)", "basin", "Wide layout swings (PatD 32.55, LumD 17.69, cliff flip on c2; honest catch: beach c3 split -> use s=0.8–1.0 on heavy style!)."),
+        ]:
+            m = j31.get("part_a2_vb_triple_8corners", {}).get(ak, {})
+            e31a2_arms.append(_arm(ak, lbl, grp, desc, speed=m.get("s_per_img"), dino=m.get("dino_div"),
+                                   pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_rms")))
+            for p in ("clockmaker", "beach"):
+                e31a2_imgs[p][ak] = {f"c{ci}": f"exp31_ig46_triple_stack_2k/tiles/a2_{ak}_{p}_c{ci}.jpg" for ci in range(8)}
+        suites.append({
+            "id": "ig46_exp31a2_5adapter_8c",
+            "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+            "exp_class": "Zero-Hook DeTangle",
+            "title": "Exp 31A2 · 5-Adapter Triple-Stack 8-Corners: Vintage R32 + 397 KB Zero-Hook LoRAs vs Early Basin",
+            "subtitle": "Locked-seed s5001 8-corners stacking 5 LoRAs (R4 Turbo S1 + Vintage R32 + 3× 397 KB DeTangle, 16/16 spotless!) vs Early B4/5/8 Spatial Basin (2.63s).",
+            "aspect": "1/1",
+            "col_label": "Corner (s5001)",
+            "cols": [{"id": cid, "label": clbl} for cid, clbl in c8],
+            "prompts": [
+                {"id": "clockmaker", "name": "65-Word Clockmaker (+ Vintage R32)", "sheet": "exp31_ig46_triple_stack_2k/exp31a2_vb_triple_8corners_clockmaker.jpg"},
+                {"id": "beach", "name": "89-Word Sunset Beach (+ Vintage R32)", "sheet": "exp31_ig46_triple_stack_2k/exp31a2_vb_triple_8corners_beach.jpg"},
+            ],
+            "metric_cols": [["speed","s/img ↓",2,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False]],
+            "arms": e31a2_arms,
+            "images": e31a2_imgs,
+            "default_a": "vb_triple_early_basin",
+            "default_b": "vb_triple_397kb_0hooks",
+        })
+
+    if (out_root / "exp31_ig46_triple_stack_2k/tiles/b_2k_1536x1536_early_c0_beach.jpg").is_file():
+        e31b_arms, e31b_imgs = [], {"beach_16x9": {}, "clockmaker_16x9": {}, "beach_2k": {}, "beach_2k_1to1": {}, "clockmaker_2k": {}, "clockmaker_2k_1to1": {}}
+        b16 = j31.get("part_b_multi_aspect_2k", {}).get("16x9_1344x768", {})
+        b2k = j31.get("part_b_multi_aspect_2k", {}).get("2k_1536x1536", {})
+        for ak, lbl, grp, c0k, c7k, desc in [
+            ("early_spatial", "★ Early B4/5/8 Spatial Basin (s=1.2, 2.5s 16:9 / 6.7s 2K!)", "winner", "early_c0", "early_c7", "1024px basin flips pier across 16:9 (PatD 46.27) & stretches 2K (DINO 17.80, PatD 43.16) with 10/10 spotless 1:1 crops!"),
+            ("lora_397kb", "★ 397 KB Zero-Hook DeTangle LoRAs (s=±1.5, Exact Base Steady Speed!)", "winner", "lora_c0", "lora_c7", "Zero hooks! 2.36–2.46s at 16:9 & 6.36–6.40s at 2K (exact Base 6.37s!), sharper 1:1 crops than Base (lap 17.5–21.0)!"),
+        ]:
+            pk = "early_basin_c0_vs_c7" if ak == "early_spatial" else "detangle_397kb_c0_vs_c7"
+            e31b_arms.append(_arm(
+                ak, lbl, grp, desc,
+                dino=b2k.get("pair_contrast", {}).get(pk, {}).get("dino_div"),
+                pat=b16.get("pair_contrast", {}).get(pk, {}).get("patch_div"),
+                lap=b2k.get("crop512_lap_by_col", {}).get(c0k),
+            ))
+            for p in ("beach", "clockmaker"):
+                e31b_imgs[f"{p}_16x9"][ak] = {"c0": f"exp31_ig46_triple_stack_2k/tiles/b_16x9_1344x768_{c0k}_{p}.jpg", "c7": f"exp31_ig46_triple_stack_2k/tiles/b_16x9_1344x768_{c7k}_{p}.jpg"}
+                e31b_imgs[f"{p}_2k"][ak] = {"c0": f"exp31_ig46_triple_stack_2k/tiles/b_2k_1536x1536_{c0k}_{p}.jpg", "c7": f"exp31_ig46_triple_stack_2k/tiles/b_2k_1536x1536_{c7k}_{p}.jpg"}
+                e31b_imgs[f"{p}_2k_1to1"][ak] = {"c0": f"exp31_ig46_triple_stack_2k/tiles/b_2k_1536x1536_crop1to1_{c0k}_{p}.jpg", "c7": f"exp31_ig46_triple_stack_2k/tiles/b_2k_1536x1536_crop1to1_{c7k}_{p}.jpg"}
+        suites.append({
+            "id": "ig46_exp31b_16x9_and_2k",
+            "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+            "exp_class": "Basins & 2D Depth",
+            "title": "Exp 31B · Ideogram 4.6 Resolution-Agnostic 16:9 (1344×768) & 2K (1536×1536, 2.36 MP) + True 1:1 Crops!",
+            "subtitle": "Zero-retraining scaling from 1024px to widescreen 16:9 (2.5s) & 2K (6.4–6.9s): flips pier across 16:9 (PatD 46.27) & delivers 20/20 spotless 1:1 pixel crops!",
+            "aspect": "1/1",
+            "col_label": "Corner (s5001)",
+            "cols": [{"id": "c0", "label": "c0 (---)"}, {"id": "c7", "label": "c7 (+++)"}],
+            "prompts": [
+                {"id": "beach_16x9", "name": "Beach 16:9 (1344×768)", "sheet": "exp31_ig46_triple_stack_2k/exp31b_ig46_16x9_1344x768_full.jpg"},
+                {"id": "clockmaker_16x9", "name": "Clockmaker 16:9 (1344×768)", "sheet": "exp31_ig46_triple_stack_2k/exp31b_ig46_16x9_1344x768_full.jpg"},
+                {"id": "beach_2k", "name": "Beach 2K Full (1536×1536)", "sheet": "exp31_ig46_triple_stack_2k/exp31b_ig46_2k_1536x1536_full.jpg"},
+                {"id": "beach_2k_1to1", "name": "Beach 2K True 1:1 512px Crop", "sheet": "exp31_ig46_triple_stack_2k/exp31b_ig46_2k_1536x1536_1to1_crops.jpg"},
+                {"id": "clockmaker_2k", "name": "Clockmaker 2K Full (1536×1536)", "sheet": "exp31_ig46_triple_stack_2k/exp31b_ig46_2k_1536x1536_full.jpg"},
+                {"id": "clockmaker_2k_1to1", "name": "Clockmaker 2K True 1:1 512px Crop", "sheet": "exp31_ig46_triple_stack_2k/exp31b_ig46_2k_1536x1536_1to1_crops.jpg"},
+            ],
+            "metric_cols": [["dino","2K DINO ↑",2,False],["pat","16:9 PatD ↑",2,False],["lap","2K 1:1 Lap ↑",2,False]],
+            "arms": e31b_arms,
+            "images": e31b_imgs,
+            "default_a": "early_spatial",
+            "default_b": "lora_397kb",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -1439,6 +1550,9 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp31a1_vb_bch", "Ideogram 4.6 (9.3B Zero-Shift)", "Basins & 2D Depth", "Exp 31A1 · IG 4.6 Triple-Stack: 5s Graft + Vintage R32 + 2D Spatial Basins (2.49s, +56% LumD!)", "exp31_ig46_triple_stack_2k/exp31a1_vb_triple_seeds_beach.jpg", "0.06s overhead, +56% LumD (43.12), PatD 49.49 > 12s Oracle, flips beach s5002 cliff & pier with ZERO Vintage style dilution (vsOracle 12.21)!"),
+        ("exp31b_16x9", "Ideogram 4.6 (9.3B Zero-Shift)", "Basins & 2D Depth", "Exp 31B · IG 4.6 Widescreen 16:9 (1344×768, 2.5s) Pier Flip & 397 KB 0-Hook LoRAs!", "exp31_ig46_triple_stack_2k/exp31b_ig46_16x9_1344x768_full.jpg", "1024px-compiled 4x4 spatial basin flips the wooden pier all the way across a 16:9 cinema frame (PatD 46.27) with zero retraining!"),
+        ("exp31b_2k_crops", "Ideogram 4.6 (9.3B Zero-Shift)", "Basins & 2D Depth", "Exp 31B · IG 4.6 True 1:1 512px Pixel Crops at 2K (1536×1536, 2.36 MP, 10/10 Spotless!)", "exp31_ig46_triple_stack_2k/exp31b_ig46_2k_1536x1536_1to1_crops.jpg", "Razor-sharp windswept hair, knit stitching, gold gears & hands across both Early Spatial (DINO 17.80) and 397 KB 0-hook LoRAs (6.36s exact Base speed)!"),
         ("exp30a_hf_knt", "MiniMax-H3 Video (50-blk)", "Zero-Hook DeTangle", "Exp 30A · HyperFlow 14B (47-Blk Pruned): Unmapped Clones vs Remapped B33+37+41 (3.61× DINO!)", "exp30_hyperflow14b_and_fasth3v2/exp30a_hyperflow_8corners_knight_vid.jpg", "Row 1 (unmapped B36+40+44) = 8/8 dead clones (DINO 6.96); Row 2 (remapped B33+37+41, exact same 463 KB weights, 0 hooks!) explodes to DINO 25.11 & 17.7x LumD at 3.79s!"),
         ("exp30a_hf_clk", "MiniMax-H3 Video (50-blk)", "Zero-Hook DeTangle", "Exp 30A · HyperFlow 14B Block-Remapping Proof (Clockmaker, 0 Hooks)", "exp30_hyperflow14b_and_fasth3v2/exp30a_hyperflow_8corners_clockmaker_vid.jpg", "Same causal proof on Clockmaker: renaming 36->33, 40->37, 44->41 wakes up 8 distinct workshops at 3.79s, beating explicit residual hooks!"),
         ("exp30b_f8_tmp", "MiniMax-H3 Video (50-blk)", "Zero-Hook DeTangle", "Exp 30B · FastH3 8-Step v2 Zero-Shot 463 KB LoRAs Temporal Proof (All 8 Steps, tCos 0.931!)", "exp30_hyperflow14b_and_fasth3v2/exp30b_fasth3v2_8s_detangle_temporal_clockmaker_vid.jpg", "4th H3 paradigm! 4-step LightX2V 463 KB LoRAs run hook-free across all 8 steps of FastH3 v2 at exact Base speed (5.57s) with crisp tweezers motion!"),

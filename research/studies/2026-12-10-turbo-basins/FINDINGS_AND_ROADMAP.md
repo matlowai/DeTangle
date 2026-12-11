@@ -479,6 +479,16 @@ Testing whether Style adapters should be gated OFF on Step 1 vs kept permanently
 * **Part B — 4th Independent H3 Paradigm (`FastH3 8-Step v2` Data-Free 8-Step, `5.57–5.61 s/clip`):**
   - Zero-shot LightX2V spatial basin Auto-Spread lifts `DINO 20.04 → 22.32` and boosts motion **`+38%` (`3.96 → 5.47`)**; the exact same 4-step-compiled **`463 KB` zero-hook DeTangle LoRAs** active across ALL 8 steps run at **`5.57 s/clip`** (`0.00s` steady-state overhead vs Base `5.61s`) with `DINO = 20.76, PatD = 58.59, tCos = 0.931 > Base 0.927`, completing a **4-paradigm zero-shot H3 transfer proof** (`4s LightX2V DMD`, `4s FastVideo VSA`, `6s Pruned HyperFlow 14B`, and `8s FastH3 v2`)!
 
+### 3.36 `Exp 31` — Ideogram 4.6 Creator Triple-Stack (`5s Native Graft` + Style LoRA/LoKr + 2D Basins) & `16:9` / `2K` Resolution-Agnostic Scaling
+
+* **Part A — Dual-Style Triple-Stack Coexistence (`16/16` Spotless Auto-Spread Renders!):**
+  - **`ID_Vintage_Beauties_v1` Rank-32 LoRA (`2.49 s/img` — `0.06s` overhead, `2.66×` faster than `12s` Oracle!):** Stacking 2D Spatial Basins (`B4+5+8` + `B24+27+30`, `space="spatial"`) on `5s Native Graft + Vintage R32` jumps **`LumD +56%` (`27.67 → 43.12`)** and **`PatD 43.55 → 49.49`** (beating `12s` Oracle `42.31 / 25.23`), flips the Pacific cliff & pier on `beach s5002`, and holds **zero style dilution (`vsOracle 12.21` vs `12.09`)**!
+  - **`Realism_Engine_Ideogram_V5` LoKr (`2.54 s/img` — `0.01s` overhead, `2.30×` faster than `12s` Oracle!):** Lifts `DINO +13%` (`12.41 → 13.99`), `PatD 44.85 → 50.27`, `LumD +27%` (`31.15 → 39.61`), and eliminates `beach s5002`'s double-woman artifact (`0/8` dups)!
+  - **5-Adapter Locked-Seed 8-Corners (`A2`):** Stacking `R4 Turbo S1` + `Vintage R32` + `3 × 397 KB` zero-hook DeTangle LoRAs renders **`16/16` spotless (`0/8` beach dups)**; `Early B4/5/8 Spatial (s=1.2)` gives `15/16` crisp layout swings (`c2` pier flip; `beach c3` double-woman catch calibrates `s=0.8–1.0` for Early fixed corners over heavy Style LoRAs).
+* **Part B — Resolution-Agnostic `16:9` (`1344×768`) & `2K` (`1536×1536`, `2.36 MP`) Proof (`20/20` Spotless!):**
+  - **`16:9` `1344×768` (`2.36–2.53 s/img` steady):** `Early Spatial` flips the entire wooden pier left↔right across widescreen (`PatD = 46.27`, `1:1 lap 19.37–19.64 > Base 18.83`); `397 KB` zero-hook LoRAs hit `PatD = 28.52` at exact Base steady speed (`2.36–2.46s`).
+  - **`2K` `1536×1536` (`2.36 MP`, `6.36–6.96 s/img` steady):** `Early Spatial` hits **`DINO = 17.80, PatD = 43.16`** with **`10/10` spotless `1:1` `512px` pixel crops** (hair strands, knit stitching, gears, hands — ZERO stippling!); `397 KB` zero-hook LoRAs match exact Base steady speed (`6.36–6.40s` vs `6.37s`) while improving `1:1` sharpness (`lap 17.51–17.96` vs Base `14.74`)!
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
