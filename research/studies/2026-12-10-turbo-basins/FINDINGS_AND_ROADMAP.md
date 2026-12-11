@@ -460,6 +460,16 @@ Testing whether Style adapters should be gated OFF on Step 1 vs kept permanently
 
 **All 27 queued GPU stages (`Q1`–`Q27`) and 29 research experiments (`Exp 0`–`Exp 28`) across Phases 1–4 are 100% complete and eyeball-verified.**
 
+### 3.34 `Exp 29` — Anti-Distillation `Training Adapter v1` Geometry & Live Native HD `1280×720` (`768p`) 39-Frame MiniMax-H3 Video
+
+* **Part A — Exact 50-Block Signed Frobenius & `v1/u1` MI Across 6 MiniMax-H3 Adapters (`16.0s`):**
+  - **Anti-Distillation Geometry (`minimax_h3_training_adapter_v1`, `155 MB` R16 Ostris De-Distill Adapter):** Unlike Style LoRAs (which *expand* rank in late blocks, `Exp 24A`), a de-distillation training adapter **collapses into Rank 1 right past `B28`** (`PR 3.08 → 1.69`, `E@r1 = 81.3%`, norm doubling `1.62 → 3.46`) and **locks onto the exact same `B28–B49` Step-1 AdaLN input detector `v1`** (`late |v1| = 0.242`, `18σ–31σ` above random `0.0136`!) while steering an almost orthogonal output direction (`|u1| = 0.099`, `cos_F = +0.027`) — intercepting the Step-1 trajectory without destructive weight cancellation.
+  - **`768p` HD Turbo Suite (`v1.0`, `v1.1` adaptive, `v0.1 SLA` vs `480p` & `v4_step600`):** All 4 Turbo adapters stay `cos_F ≈ 0.000` across `B00–B27` and surge strictly positive (`+0.151..+0.50`, `|v1| = 0.33–0.75`) past `B28`. Adaptive `v1.1` automatically reduces rank in late blocks (`47.5 → 35.0`), while `768p` carries significant `B00–24` energy (`||dW|| = 2.01–2.63`, `late PR = 3.50–4.33, E@r1 = 58–63%`), predicting `R4 All-50` beats `R1 B28–49` alone at HD resolution.
+* **Part B — Live Native HD `1280×720` 39-Frame MiniMax-H3 Video (`30` HD Clips):**
+  - **`1,956 MB` Full `768p v1.0` (`9.12 s/clip` steady):** Severe clone lock on `knight_vid` (`DINO = 13.75`).
+  - **MI Prediction Validated Live:** `3.91 MB R1 B28–49 M=0` breaks clone lock (`DINO 21.50`) but softens background pines (`lap 9.11` vs `14.17`); `35.6 MB R4 All-50 M=0` (`55×` smaller) restores HD sharpness (`lap 11.77`) at **`+53%` DINO (`21.05`)**.
+  - **★ `5s HD Graft + Zero-Shot 480p-Compiled Basin (space="spatial")` (`14.13 s/clip`):** Lifts HD video diversity **`+76%` over `1,956 MB` Full (`DINO = 24.18` vs `13.75`, `PatD = 60.77`, `LumD = 61.58`)**, matches Full sharpness (`lap = 13.57` vs `14.17`), and hits the **highest temporal coherence of all 5 arms (`tCos = 0.958` vs Full `0.943`)**, proving `480p`-compiled `4×4` spatial basins transfer resolution-agnostically to HD `1280×720` video! *(Honest speed note: steady-state baked `int8_convrot` Full ran `9.12s` vs `13.4–14.1s` for dynamic `comfy_force_forward` hooks across `2.3×` HD tokens.)*
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups

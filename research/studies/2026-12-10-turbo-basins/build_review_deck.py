@@ -173,6 +173,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
     j26 = load_json_safe(out_root / "exp26_h3img_4mp_9mp/exp26_metrics.json")
     j27 = load_json_safe(out_root / "exp27_ig46_temporal_disentangle/exp27_metrics.json")
     j28 = load_json_safe(out_root / "exp28_h3img_4mp_detangle/exp28_metrics.json")
+    j29 = load_json_safe(out_root / "exp29_h3_anti_distill_768p/exp29_metrics.json")
     jq1 = load_json_safe(out_root / "q1_comfy_node_parity/q1_metrics.json")
     jq9 = load_json_safe(out_root / "q9_krea2_node_parity/q9_krea2_metrics.json")
 
@@ -1289,6 +1290,42 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "lora_463kb_s25",
         })
 
+    # 6O: Exp 29B — Native HD 1280x720 (768p, 39-Frame) MiniMax-H3 Video Benchmark
+    if (out_root / "exp29_h3_anti_distill_768p/tiles/hd_hd_graft_5s_basin_clockmaker_vid_s6001.jpg").is_file():
+        e29_arms, e29_imgs = [], {"clockmaker_vid": {}, "knight_vid": {}}
+        for ak, lbl, grp, mb, desc in [
+            ("hd_full_1956MB_4s", "1,956 MB Full 768p v1.0 (4s, 9.12s steady)", "baseline", 1956.2, "Stock 1.96 GB 768p 4s Turbo: severe knight pose clone lock across s6001–s6003 (DINO 13.75)!"),
+            ("hd_r1_3.9MB_M0_4s", "3.91 MB 768p R1 B28–49 M=0 (500×, 4s)", "unclamp", 3.91, "Breaks clone lock (DINO 21.50), validates MI prediction that dropping 768p's B00–24 energy softens HD pines (lap 9.11)."),
+            ("hd_r4_35MB_all50_M0", "35.6 MB 768p R4 All-50 M=0 (55×, 4s)", "unclamp", 35.6, "Restores crisp HD armor & workshop detail (lap 11.77) while keeping +53% DINO over Full (21.05 vs 13.75)!"),
+            ("hd_graft_5s_lx8s", "5s HD Graft (R4 All-50 -> 21 MB LX8s R4)", "basin", 56.9, "Smooth 5s HD refinement lifting temporal coherence to tCos 0.951."),
+            ("hd_graft_5s_basin", "★ 5s HD Graft + Zero-Shot 480p Basin (DINO +76%, Top tCos 0.958!)", "winner", 63.5, "HD WINNER: +76% DINO (24.18 vs 13.75), PatD 60.77, LumD 61.58, sharp lap 13.57 & HIGHEST tCos 0.958 — 480p basin scales zero-shot to 720p/768p!"),
+        ]:
+            m = j29.get("part_b_hd768p_video", {}).get(ak, {})
+            e29_arms.append(_arm(ak, lbl, grp, desc, size_mb=mb, speed=m.get("s_per_clip"), dino=m.get("dino_div"),
+                                 pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_rms"),
+                                 mot=m.get("motion_l1"), tcos=m.get("tcos")))
+            for p in ("clockmaker_vid", "knight_vid"):
+                e29_imgs[p][ak] = {f"s{sd}": f"exp29_h3_anti_distill_768p/tiles/hd_{ak}_{p}_s{sd}.jpg" for sd in (6001, 6002, 6003)}
+        suites.append({
+            "id": "h3_exp29b_hd768p_video",
+            "model": "MiniMax-H3 Video (50-blk)",
+            "exp_class": "Basins & 2D Depth",
+            "title": "Exp 29B · Native HD 1280×720 (39-Frame) MiniMax-H3 Video: 768p Full vs R1/R4 vs 5s Graft + Zero-Shot 480p Basin!",
+            "subtitle": "First live HD 1280×720 39f showdown (30 clips): 5s HD Graft + Zero-Shot 480p Basin (space='spatial') lifts diversity +76% (DINO 24.18 vs Full 13.75) with matching sharpness (13.57) & TOP temporal coherence (tCos 0.958)!",
+            "aspect": "16/9",
+            "col_label": "Seed (HD 720p)",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (6001, 6002, 6003)],
+            "prompts": [
+                {"id": "knight_vid", "name": "Weathered Knight Forest (HD 1280×720 39f)", "sheet": "exp29_h3_anti_distill_768p/exp29b_hd768p_seeds_knight_vid.jpg"},
+                {"id": "clockmaker_vid", "name": "Swiss Clockmaker (HD 1280×720 39f)", "sheet": "exp29_h3_anti_distill_768p/exp29b_hd768p_seeds_clockmaker_vid.jpg"},
+            ],
+            "metric_cols": [["size_mb","MB ↓",1,True],["speed","s/clip ↓",2,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lap","Sharp ↑",2,False],["tcos","tCos ↑",3,False]],
+            "arms": e29_arms,
+            "images": e29_imgs,
+            "default_a": "hd_graft_5s_basin",
+            "default_b": "hd_full_1956MB_4s",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -1337,6 +1374,9 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp29a_mi", "MiniMax-H3 Video (50-blk)", "6-Family MI", "Exp 29A · Anti-Distillation Training Adapter v1 vs 768p HD Turbo Suite (50-Block Signed MI)", "exp29_h3_anti_distill_768p/exp29a_h3_anti_distill_and_768p_mi.png", "De-distill Training Adapter v1 collapses to Rank 1 past B28 (PR 1.69, E@r1 81.3%) locking onto the EXACT same Step-1 AdaLN detector v1 (18σ–31σ) with orthogonal output u1!"),
+        ("exp29b_hd_knt", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 29B · Native HD 1280×720 39f Knight Showdown (+76% DINO, Top tCos 0.958!)", "exp29_h3_anti_distill_768p/exp29b_hd768p_seeds_knight_vid.jpg", "Row 1 (1.96 GB Full 768p) clones identical knight poses; Row 5 (5s HD Graft + Zero-Shot 480p Basin) breaks collapse (+76% DINO) with razor-sharp golden forest light!"),
+        ("exp29b_hd_clk_tmp", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 29B · Native HD 1280×720 Temporal Proof f0→f19→f38 (Clockmaker, tCos 0.958)", "exp29_h3_anti_distill_768p/exp29b_hd768p_temporal_s6001_clockmaker_vid.jpg", "Crisp HD 720p tweezers lifting brass wheel smoothly across 39 frames in a sunlit Swiss workshop."),
         ("exp28d_9mp_crops", "MiniMax-H3-Image (Native 6s PDD)", "Basins & 2D Depth", "Exp 28D · 9.44 MP (3072×3072) Spotless 1:1 Crops: Spatial-Only (lap 14.5) & 463 KB 0-Hook LoRAs!", "exp28_h3img_4mp_detangle/exp28d_9mp_rootcause_and_lora_s25_1to1_crops.jpg", "Dropping basis_ch (space='spatial' s=1.6) kills 100% of c0 stippling (102.7->14.5) while hitting DINO 30.23; 463.2 KB 0-hook LoRAs @ ±2.5 are spotless at exact Base steady-state speed (8.18s)!"),
         ("exp28d_9mp_full", "MiniMax-H3-Image (Native 6s PDD)", "Basins & 2D Depth", "Exp 28D · 9.44 MP Full Frames: Spatial-Only (DINO 30.23, PatD 63.6) & 463 KB 0-Hook Pier Flip!", "exp28_h3img_4mp_detangle/exp28d_9mp_rootcause_and_lora_s25_full.jpg", "Row 2 (Spatial-Only s=1.6) & Row 4 (463.2 KB 0-hook LoRAs @ ±2.5) both flip the Pacific pier left<->right at 9.44 MP with zero stippling!"),
         ("exp28b_4mp_clk", "MiniMax-H3-Image (Native 6s PDD)", "Zero-Hook DeTangle", "Exp 28B · Native 4MP H3-Image 463.2 KB Zero-Hook DeTangle LoRAs vs Calibrated Residual (Clockmaker)", "exp28_h3img_4mp_detangle/exp28b_h3img_4mp_detangle_8corners_clockmaker.jpg", "gate_mlp-calibrated 463.2 KB Kohya LoRAs (4.1x-8.8x S3-6 quiet, 0 hooks) alongside 4.83s shipped BasinDialRack (DINO 25.52)!"),
