@@ -1,47 +1,52 @@
 #!/usr/bin/env python3
-"""Build a self-contained local interactive A/B review deck (`review_deck.html`) for all Turbo Basins experiments.
+"""Build a unified, multi-model interactive A/B Review Deck (`review_deck.html`) covering ALL Turbo Basins work.
 
-Modeled directly on the house `a6-review` / `compare_deck` dark-slate review UI (`ComfyUI-MAINodes/tools/compare_deck`):
-  - Head-to-head A/B stage with interactive Wipe slider (drag directly on image or range input),
-    Side-by-Side, and Spacebar Blink toggle, plus synced 1x-4x pan/zoom and fullscreen A/B
-  - Tab 1: 20 Completely Unseen OOD Prompts (`Exp 17`, 440 full-res 1024x1024 renders, CLIP-ViT-L/14 + DINOv2)
-  - Tab 2: Sunset Beach Woman 8-Arm Showdown + Fixed-Seed 2^3=8 Corner Permuter
-  - Tab 3: All 18 Experiments & 5 DiT Families Atlas (`Exp 0`-`Exp 17`, `Q1`, `Q9`, `Q15`) with group filters
-  - Sortable metric tables with inline visual bars (`a6-review` style), `-> A` / `-> B` buttons on every card,
-    localStorage-persisted starred picks, and one-click Markdown export.
+Modeled on the house `a6-review` / `compare_deck` dark-slate UX (`ComfyUI-MAINodes/tools/compare_deck`):
+  - Unified Model dropdown (MOSS-Image, MiniMax-H3 Video, Pika H3 Flex, MiniMax-H3-Image, 13B Krea 2, All 5 Families)
+  - Experiment Class filter pills (Speedup & Compression, Unclamp & Truth Table, Basins & 2D Depth,
+    Zero-Hook DeTangle, Unseen OOD & Live Nodes)
+  - 20 interactive A/B suites with pixel-exact sliced tiles & full-res 1024px renders across every model:
+      * Wipe slider (drag directly on image or range input), Side-by-Side, Blink (Spacebar), Synced 1x-5x Zoom/Pan,
+        auto 16:9 widescreen (video) vs 1:1 square (image), live A vs B metric deltas, sortable inline-bar tables,
+        and localStorage-persisted Starred Picks Markdown export.
+  - Tab 2: Interactive Cross-Architecture Speedup & Compression Dashboard (click any row to jump to its A/B suite)
+  - Tab 3: Complete Full-Sheet, Temporal Filmstrip & 5-Family MI Plot Atlas (45+ figures, wipe/sbs/lightbox)
+  - Tab 4: Starred Picks Markdown export
 
-Media stays untouched under `$DETANGLE_TURBO_OUT` (nothing copied into code repos). Serve `$DETANGLE_TURBO_OUT`
-locally with `python3 -m http.server 8780 --bind 127.0.0.1` and open `http://127.0.0.1:8780/review_deck.html`.
+All renders and sliced tiles remain strictly under `$DETANGLE_TURBO_OUT` (zero media copied into code repos).
 """
 from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
+
+from PIL import Image
 
 from moss_turbo_pipe import env_path
 
 
 UNSEEN_PROMPTS = [
-    ("street_sax", "New Orleans Jazz Sax", "Candid 35mm street photo of a jazz saxophonist under wet sodium streetlights outside a brick theater after rain."),
-    ("snow_owl", "Arctic Snowy Owl", "Snowy owl mid-flight over windswept Arctic tundra at blue hour, crisp feathers catching pale gold light."),
-    ("kyoto_garden", "Kyoto Autumn Moss Garden", "Traditional Japanese moss garden in autumn rain with crimson maple leaves on a dark koi pond & wooden bridge."),
-    ("bakery_sign", "Parisian Bakery ('BOULANGERIE 1924')", "Sunlit Parisian artisan bakery storefront with golden croissants, sourdough loaves, and gold 'BOULANGERIE 1924' lettering."),
-    ("desert_rover", "Utah Sandstone Arch Rover", "Expedition Land Rover parked beside red sandstone arches at twilight with campfire glow & canvas tent."),
-    ("ramen_macro", "Tonkotsu Ramen Macro", "Overhead editorial food photo of steaming tonkotsu ramen with soft-boiled egg, charred chashu, scallions & nori."),
-    ("opera_hall", "Baroque Opera House", "Wide architectural photo of a grand baroque opera house with crimson velvet balconies, frescoes & chandelier."),
-    ("surfer_barrel", "Emerald Ocean Barrel Surfer", "Action water photo of a surfer tucked inside a translucent emerald barrel wave with backlit sparkling spray."),
-    ("botanist_greenhouse", "Victorian Orchid Greenhouse", "Young botanist tending rare orchids inside a misty Victorian glass conservatory in dappled morning sun."),
-    ("steam_train", "Scottish Highlands Steam Train", "Vintage black steam locomotive puffing white smoke across a high stone viaduct through misty Highland hills."),
-    ("neon_arcade", "1980s Neon Tokyo Arcade", "Nostalgic 1980s Japanese arcade alley glowing with CRT cabinets, magenta/cyan neon & vinyl floor reflections."),
-    ("glassblower", "Molten Glassblower Studio", "Master glassblower shaping glowing molten orange glass with sparks & radiant heat inside a dim brick studio."),
-    ("alpine_lake", "Dolomites Glacial Lake", "Turquoise glacial lake ringed by snow-dusted Dolomite peaks and a timber boathouse mirrored in still water."),
-    ("vintage_librarian", "Mahogany Library Room", "Sunlit university library reading room with towering mahogany shelves, brass lamps, ladders & leather volumes."),
-    ("red_fox", "Frosted Meadow Red Fox", "Curious red fox sitting alert in frost-covered meadow grass at sunrise with visible breath plume."),
-    ("harbor_dusk", "Mediterranean Harbor Dusk", "Fishing harbor at dusk with colorful wooden boats beside pastel cliffside stucco houses & calm reflections."),
-    ("ceramic_studio", "Pottery Wheel Stoneware", "Close-up documentary photo of clay-covered hands throwing a tall stoneware vase on a spinning wheel."),
-    ("cyclist_alps", "French Alps Switchback Cyclist", "Road cyclist climbing a misty Alpine hairpin switchback at golden sunrise with long shadows."),
-    ("astronaut_crater", "Lunar Crater Astronaut", "Lone astronaut on a shadowed lunar crater rim looking at a luminous crescent Earth in pitch black space."),
-    ("jazz_vinyl", "Brooklyn Loft Vinyl Room", "Cozy sunlit Brooklyn loft with floor-to-ceiling vinyl records, leather chair, spinning turntable & monstera."),
+    ("street_sax", "New Orleans Jazz Sax"),
+    ("snow_owl", "Arctic Snowy Owl"),
+    ("kyoto_garden", "Kyoto Autumn Moss Garden"),
+    ("bakery_sign", "Parisian Bakery ('BOULANGERIE 1924')"),
+    ("desert_rover", "Utah Sandstone Arch Rover"),
+    ("ramen_macro", "Tonkotsu Ramen Macro"),
+    ("opera_hall", "Baroque Opera House"),
+    ("surfer_barrel", "Emerald Ocean Barrel Surfer"),
+    ("botanist_greenhouse", "Victorian Orchid Greenhouse"),
+    ("steam_train", "Scottish Highlands Steam Train"),
+    ("neon_arcade", "1980s Neon Tokyo Arcade"),
+    ("glassblower", "Molten Glassblower Studio"),
+    ("alpine_lake", "Dolomites Glacial Lake"),
+    ("vintage_librarian", "Mahogany Library Room"),
+    ("red_fox", "Frosted Meadow Red Fox"),
+    ("harbor_dusk", "Mediterranean Harbor Dusk"),
+    ("ceramic_studio", "Pottery Wheel Stoneware"),
+    ("cyclist_alps", "French Alps Switchback Cyclist"),
+    ("astronaut_crater", "Lunar Crater Astronaut"),
+    ("jazz_vinyl", "Brooklyn Loft Vinyl Room"),
 ]
 
 
@@ -49,157 +54,794 @@ def load_json_safe(p: Path) -> dict:
     return json.loads(p.read_text()) if p.is_file() else {}
 
 
-def build_manifest(out_root: Path) -> dict:
-    exp17 = load_json_safe(out_root / "exp17_unseen20_clip_pareto" / "exp17_metrics.json")
-    beach_m = load_json_safe(out_root / "pages_beach_showcase" / "beach_metrics.json")
+def slice_sheet(
+    out_root: Path,
+    sheet_rel: str,
+    suite_id: str,
+    prompt_id: str,
+    row_keys: list[str],
+    col_keys: list[str],
+    lw: int,
+    top: int,
+    tw: int,
+    th: int,
+    pad: int = 8,
+) -> dict[tuple[str, str], str]:
+    """Slice exact grid cells from a contact sheet into `_review_tiles/<suite>/<prompt>/` (cached)."""
+    src = out_root / sheet_rel
+    if not src.is_file():
+        return {}
+    tile_dir = out_root / "_review_tiles" / suite_id / prompt_id
+    tile_dir.mkdir(parents=True, exist_ok=True)
+    im = None
+    mapping: dict[tuple[str, str], str] = {}
+    for ri, rk in enumerate(row_keys):
+        for ci, ck in enumerate(col_keys):
+            rel = f"_review_tiles/{suite_id}/{prompt_id}/{rk}__{ck}.jpg"
+            dst = out_root / rel
+            if not dst.is_file():
+                if im is None:
+                    im = Image.open(src).convert("RGB")
+                x0 = lw + ci * (tw + pad)
+                y0 = top + ri * (th + pad)
+                crop = im.crop((x0, y0, min(x0 + tw, im.width), min(y0 + th, im.height)))
+                crop.save(dst, "JPEG", quality=92)
+            mapping[(rk, ck)] = rel
+    return mapping
 
-    # Tab 1: Exp 17 Unseen 20 OOD Arms
-    exp17_arms_meta = [
-        ("full_1134MB", "baseline", 1134.0, 4, "Original 1.13 GB Rank-128 4-step Turbo (M=1.0). Tight clone lock across seeds."),
-        ("micro_1.8MB_M025", "winner", 1.83, 4, "4-Step Daily Driver Winner: 621x smaller, 1.82x faster, closes 82% of DINO gap at ΔCLIP=-0.02, zero anatomy defects."),
-        ("micro_4MB_M000", "unclamp", 4.47, 4, "Max 4-Step Spread: closes 89% of DINO gap & beats full on CLIP (30.10). Rare double-head on botanist_greenhouse s9101."),
-        ("micro_1.8MB_M025_basin", "basin", 2.98, 4, "Zero-shot OOD BasinRack Auto-Spread on 20 unseen prompts: ΔCLIP=-0.01, cleanest DeBand (1.130) of all 6 arms."),
-        ("graft_5s_M025", "winner", 4.47, 5, "5-Step Quality Graft Overall Winner: still faster than 4s full (1.61s vs 1.78s), +26% sharper (lap 17.34), crisp text."),
-        ("teacher_25s", "reference", 0.0, 25, "25-Step Base Teacher Oracle (CFG 3.0, 50 NFEs, 8.74 s/img; rendered on seeds s9101-s9102)."),
-    ]
-    exp17_rows = []
-    for arm_id, grp, mb, steps, desc in exp17_arms_meta:
-        m = exp17.get("arms", {}).get(arm_id, {})
-        seeds = [9101, 9102] if arm_id == "teacher_25s" else [9101, 9102, 9103, 9104]
-        exp17_rows.append({
-            "arm": arm_id,
-            "label": m.get("label", arm_id),
-            "group": grp,
-            "desc": desc,
-            "size_mb": mb,
-            "steps": steps,
-            "seeds": seeds,
-            "s_per_img": m.get("s_per_img"),
-            "clip": m.get("clip_score"),
-            "clip_ci": m.get("clip_score_ci95"),
-            "dino": m.get("dino_div"),
-            "pat": m.get("patch_div"),
-            "lum": m.get("lum_div"),
-            "lap": m.get("lap_rms"),
-            "band": m.get("band"),
-            "vs_tea": m.get("vs_teacher"),
-            "img_tpl": f"exp17_unseen20_clip_pareto/img_cache/{arm_id}/{{prompt}}_s{{seed}}.jpg",
-        })
 
-    # Tab 2: Sunset Beach Woman 8-Arm Showdown + Fixed-Seed 2^3=8 Corners
-    beach_meta = [
-        ("full_1134MB_M100", "1,134 MB Full Turbo (M=1.0)", "baseline", 1134.0, 4, "Stiff dead-center clone lock across seeds (PatD 32.77) and softest output (lap 6.53)."),
-        ("micro_1.8MB_M025", "1.83 MB BF16 R1 + M=0.25", "winner", 1.83, 4, "4s Daily Driver Winner (ultra-tiny): 621x smaller, 1.87x faster (1.02s), sharpest 4s (lap 8.09), candid strides."),
-        ("micro_4MB_M025", "4.47 MB FP32 R1 + M=0.25", "winner", 4.47, 4, "4s Daily Driver Winner (FP32): highest semantic DINO diversity (15.00), stays closest to teacher (9.35)."),
-        ("micro_4MB_M000", "4.47 MB FP32 R1 + M=0.00", "unclamp", 4.47, 4, "Max 4s pose freedom (PatD 43.64, closes 66% of teacher gap): candid sideways splashing stride on s5002."),
-        ("micro_4MB_M100", "4.47 MB FP32 R1 + M=1.00 (clamped control)", "control", 4.47, 4, "4.47 MB R1 with M still clamped at 1.0 — proves pruning alone speeds up 1.7x while M=0.25 is what breaks the clones."),
-        ("micro_4MB_M025_autospread", "4.47 MB R1 + Basin Auto-Spread", "basin", 9.27, 4, "Adds deterministic per-seed 4x4 spatial + channel Basin steering at zero speed cost (1.09s, PatD 41.20)."),
-        ("graft_5s_M025", "5-Step Quality Graft (R1->8s R4)", "winner", 4.47, 5, "Overall Quality + Diversity Winner: faster than 4s full (1.68s vs 1.91s), cleanest DeBand (1.113), crisp pier & gulls."),
-        ("teacher_25s", "25-Step Base Teacher (CFG 3.0)", "reference", 0.0, 25, "50-NFE Teacher Oracle (9.01 s/img): widest layout spread (PatD 49.01) and sharpest detail (lap 18.04)."),
-    ]
-    beach_rows = []
-    b_arms = beach_m.get("arms", {})
-    for key, lbl, grp, mb, steps, desc in beach_meta:
-        m = b_arms.get(key, {})
-        beach_rows.append({
-            "arm": key,
-            "label": lbl,
-            "group": grp,
-            "desc": desc,
-            "size_mb": mb,
-            "steps": steps,
-            "s_per_img": m.get("s_per_img"),
-            "dino": m.get("dino_div"),
-            "pat": m.get("patch_div"),
-            "lum": m.get("lum_div"),
-            "lap": m.get("lap_rms"),
-            "band": m.get("band"),
-            "vs_tea": m.get("vs_teacher"),
-            "img_tpl": f"pages_beach_showcase/tiles/beach_{key}_s{{seed}}.jpg",
-        })
-
-    beach_corners = [
-        {
-            "key": "cross_turbo_b34",
-            "label": "Cross-Turbo PCA B34 (1.15 MB, 0 teacher rollouts)",
-            "tpl": "pages_beach_showcase/tiles/beach_corner_cross_turbo_b34_c{c}.jpg",
-            "desc": "Zero-base-rollout Cross-Turbo PCA steering via MAIDialBasinRack on locked seed s5001 (PatD 18.90, band 1.036).",
-        },
-        {
-            "key": "detangle_265kb_0hooks",
-            "label": "DeTangle 265 KB x3 Zero-Hook Kohya LoRAs (all 4 steps)",
-            "tpl": "pages_beach_showcase/tiles/beach_corner_detangle_265kb_0hooks_c{c}.jpg",
-            "desc": "Standard Kohya LoRAs active on ALL 4 steps with ZERO activation hooks (5x-10x quieter on Steps 2-4, lap 7.90).",
-        },
-    ]
-
-    # Tab 3: Complete Experiment Atlas across all 5 DiT Families (verified paths only!)
-    atlas_candidates = [
-        ("exp17_pareto", "MOSS-Image", "Exp 17 · 20 Unseen OOD Pareto (CLIP + DINO)", "exp17_unseen20_clip_pareto/exp17_unseen20_pareto.png",
-         "440 unseen renders: 1.83 MB R1 M=0.25 closes 82% of DINO gap at ΔCLIP=-0.02; 5s Graft jumps +26% sharper."),
-        ("exp17_showcase", "MOSS-Image", "Exp 17 · 6 Unseen OOD Prompts Eyeball Check", "exp17_unseen20_clip_pareto/exp17_unseen6_showcase_s9101.jpg",
-         "BOULANGERIE 1924, NEW ORLEANS, Victorian greenhouse, glassblower, red fox, Brooklyn loft (shows why M=0.25 beats M=0.00)."),
-        ("q15_workflows", "ComfyUI Live", "Q15 · All 4 Shipped 3-Family Workflows (4/4 PASS)", "q15_workflow_smoke/q15_all4_workflows_verified.jpg",
-         "Live end-to-end ComfyUI execution proof: MOSS 4s (1.18s), MOSS 5s Graft (1.35s), MiniMax-H3 39f (3.40s), Krea 2 Dual Basins (3.20s)."),
-        ("exp16a_5fam", "5-Family MI", "Exp 16A · Five Independent DiT Families Universal Law", "exp16_five_family_and_2d_grid/exp16a_five_family_mi.png",
-         "Wan 14B R256 hits floor at ReDiverse b*=28; Qwen-Image 60-blk plunges to PR=1.27 (E@r1=90.5%) with 7.5x img peak at B51 (86% depth)."),
-        ("exp16b_2d_beach", "13B Krea 2", "Exp 16B · Krea 2 4x4 2D Camera x Pose Grid (Beach)", "exp16_five_family_and_2d_grid/exp16b_krea2_2d_grid_beach.jpg",
-         "Locked seed s5001: Row 4 (Early B06-14 c7) mirrors the Pacific coastline across all 4 Late columns while Columns turn pose & gaze (+83% DINO)."),
-        ("exp16b_2d_clock", "13B Krea 2", "Exp 16B · Krea 2 4x4 2D Framing x Lighting Grid (Clockmaker)", "exp16_five_family_and_2d_grid/exp16b_krea2_2d_grid_clockmaker.jpg",
-         "New Krea 2 locked-seed record (DINO 20.93, lap 11.66): Columns sweep sunlit ivory -> golden -> chiaroscuro -> noir (3.5x Row LumD)."),
-        ("exp15_atlas", "13B Krea 2", "Exp 15 · Krea 2 Full 28-Block Bimodal PR Atlas", "exp15_krea2_full_pr_atlas/exp15_krea2_28block_pr_atlas.png",
-         "Uncovers bimodal collapse: Primary Early-Mid spatial cliff at B07-09 (sp_PR 0.608) + Secondary Late AdaLN dip at B22-24 (0.717)."),
-        ("exp15_beach", "13B Krea 2", "Exp 15 · Krea 2 Depth Double Dissociation (Beach)", "exp15_krea2_full_pr_atlas/exp15_krea2_depth_8corners_beach.jpg",
-         "Early-Mid B06+10+14 boosts Beach PatD +41% and LumD 3.65x — c7 (+++) literally mirrors coastline & pier left-to-right!"),
-        ("exp15_clock", "13B Krea 2", "Exp 15 · Krea 2 Depth Double Dissociation (Clockmaker)", "exp15_krea2_full_pr_atlas/exp15_krea2_depth_8corners_clockmaker.jpg",
-         "Exact mirror opposite: Late B17+20+23 boosts Clockmaker PatD +25% and LumD 2.65x (sunlit <-> chiaroscuro & lamp swaps)."),
-        ("exp14_clock", "13B Krea 2", "Exp 14 · 529 KB DeTangle Zero-Hook Krea 2 LoRAs (Clockmaker)", "exp14_krea2_compiled_basin_loras/exp14_krea2_detangle_8corners_clockmaker.jpg",
-         "Up to 17.2x quieter on Steps 2-4 (SNR 31.1x). Vanilla load_lora_for_models (Row 2, 0 hooks!) matches explicit Step-1 gating (-41% drift)."),
-        ("exp13_seeds", "13B Krea 2", "Exp 13 · Krea 2 Chained Unclamp -> BasinRack Synergy", "exp13_krea2_unclamp_basin_synergy/exp13_krea2_synergy_seeds_clockmaker.jpg",
-         "R4 M=0.25 -> Basin opens sunlit window on s5004 (LumD 44.36, +184% vs full); 9.1 MB R1 -> Basin hits top DINO 26.47."),
-        ("exp13_8c", "13B Krea 2", "Exp 13 · Proof M=1.0 Suppresses Fixed-Seed Basin Steering", "exp13_krea2_unclamp_basin_synergy/exp13_krea2_synergy_8corners_clockmaker.jpg",
-         "On the exact same basin file & seed s5001, dropping M=1.0->0.25 jumps Clockmaker 8-corner DINO +43% (13.10 -> 18.67)."),
-        ("exp11_beach", "13B Krea 2", "Exp 11 · Zero-Retraining 9.0 MB Krea 2 R1 Extraction (Beach)", "exp11_krea2_live/exp11_krea2_beach_compare.jpg",
-         "2,915x smaller than 26.28 GB BF16 diff: turns blurry base raw into crisp 4-step photography (lap 14.69 vs 13.43 full) + 2x DINO."),
-        ("exp11_clock", "13B Krea 2", "Exp 11 · Zero-Retraining 9.0 MB Krea 2 R1 & M-Unclamp (Clockmaker)", "exp11_krea2_live/exp11_krea2_clockmaker_compare.jpg",
-         "Breaks 26 GB full Turbo green-lamp clone lock (+65% DINO on R16 M=0, 2x DINO on 9 MB R1) on a 3rd DiT family."),
-        ("exp9_prof", "5-Family MI", "Exp 9 · Full-Weight 13B Krea 2 Weight-Diff MI (No LoRA!)", "exp9_krea2_mi/exp9_krea2_block_profiles.png",
-         "Out of max rank 6,144, unconstrained full-weight distill spontaneously collapses late blocks to PR=6.8-13.0 (E@r1->0.68) & spikes at B23 (82%)."),
-        ("exp10_h3", "MiniMax-H3", "Exp 10 · 463 KB DeTangle Zero-Hook H3 Video LoRAs (53.6x Quiet!)", "exp10_h3_compiled_basin_loras/exp10_h3_8corners_clockmaker_vid.jpg",
-         "53.6x quieter on Steps 3-4 (SNR 51.15x). Row 2 (0 hooks, all 4 steps) matches explicit gating pixel-for-pixel & fixes -14% motion freeze."),
-        ("exp10_h3_tmp", "MiniMax-H3", "Exp 10 · H3 0-Hook Video Temporal Check (f0 -> f19 -> f38)", "exp10_h3_compiled_basin_loras/exp10_h3_temporal_c0_vs_c7_clockmaker_vid.jpg",
-         "Two distinct studio basins on locked seed s6001 rendered with plain Kohya LoRAs & zero activation hooks, smooth 39-frame motion."),
-        ("exp8b_vid2img", "MiniMax-H3", "Exp 8B · Zero-Shot Video -> Image Basin Transfer (MiniMax-H3-Image)", "exp8_pika_and_h3_image/exp8b_h3img_8corners_video_to_image.jpg",
-         "Video-compiled Exp 6C basin steers native 6-step PDD H3-Image zero-shot (1.07 s/img, lap 35.50) — PC1 mirrors the beach coastline!"),
-        ("exp8a_pika", "MiniMax-H3", "Exp 8A · Pika H3 Flex (1,956 MB -> 21 MB, 1.44x Faster)", "exp8_pika_and_h3_image/exp8a_pika_knight_vid_seeds.jpg",
-         "21 MB Rank-4 B20-49 (93x smaller) runs 1.44x faster (6.28s vs 9.04s) while beating 1.96 GB full on PatD & motion; zero-shot H3 basin hits PatD 58.7."),
-        ("exp6c_h3", "MiniMax-H3", "Exp 6C · Zero-Base-Rollout H3 Cross-Turbo PCA Video Basins", "exp6c_h3_cross_turbo_basins/exp6c_h3_8corners_clockmaker_vid.jpg",
-         "Compiled from 8 H3 Turbo LoRAs in 127s (0 teacher rollouts; B44 ch PC1+2=73.6%). Locked seed s6001 hits DINO 20.10, PatD 37.00, lap 16.51."),
-        ("exp6b_h3_tmp", "MiniMax-H3", "Exp 6B · Live 39f H3 Video (1.87 GB -> 3.91 MB, 1.66x Faster)", "exp6b_h3_truth_table/exp6b_h3_clockmaker_vid_temporal_s6001.jpg",
-         "477x compression (3.91 MB R1 B28-49) runs 1.66x faster (3.55s vs 5.88s) with smooth 39-frame gear-lifting motion."),
-        ("exp6_h3_mi", "5-Family MI", "Exp 6 · MiniMax-H3 50-Block MI (Literal PR=1.00 & B43-44 Peak)", "exp6_h3_mi/exp6_h3_block_profiles.png",
-         "6 of 8 H3 LoRAs collapse to literal PR=1.00 past B26; zero-sampling Step-1 kick peaks at B43-44 (within 1 block of ReDiverse B45!)."),
-        ("exp7_moss", "MOSS-Image", "Exp 7 · 265 KB DeTangle Zero-Hook MOSS LoRAs (Clockmaker)", "exp7_compiled_basin_loras/exp7_8corners_clockmaker.jpg",
-         "5x-10x quieter on Steps 2-4 (SNR 15.5x). All-4-step 0-hook Row 2 matches explicit Step-1 gating and beats residual steering on sharpness."),
-        ("exp7_cafe", "MOSS-Image", "Exp 7 · 265 KB Zero-Hook Text Hygiene (OPEN 24H Cafe Sign)", "exp7_compiled_basin_loras/exp7_8corners_cafe_sign.jpg",
-         "Null-space silencing removes double-chalkboard late-step leakage seen in unregularized Row 1 while keeping crisp signage across 8 corners."),
-        ("q1_moss_node", "ComfyUI Live", "Q1 · Live ComfyUI MAIDialTurboUnclamp & 5s Graft Parity", "q1_comfy_node_parity/q1_unclamp_clockmaker.jpg",
-         "Shipped ComfyUI V3 node live on MOSS: M=1.0 -> 0.25 -> 0.00 lifts DINO 12.82 -> 19.03 -> 23.68 at 0.92 s/img; 5s Graft hits lap 11.79."),
-        ("q1_portrait", "ComfyUI Live", "Q1 · Resolution-Agnostic 832x1216 Portrait Auto-Spread", "q1_comfy_node_parity/q1_portrait_832x1216_autospread.jpg",
-         "4x4 spatial basin calibrated at 1024x1024 bilinearly scales to non-square 832x1216 portrait (PatD 33.4 -> 45.4, LumD 9.5 -> 19.9)."),
-        ("exp4a_moss_mi", "5-Family MI", "Exp 4A · MOSS-Image 42-Block MI & Step-1 AdaLN Lock-On", "exp4a_weight_mi/mi_block_profiles.png",
-         "Late blocks collapse to PR=1.67-2.02 and zero-sampling Step-1 AdaLN kick peaks at B34 (81% depth) — exact empirical collapsed block b*!"),
-    ]
-    atlas_rows = []
-    for aid, grp, title, rel, desc in atlas_candidates:
-        if (out_root / rel).is_file():
-            atlas_rows.append({"id": aid, "group": grp, "title": title, "src": rel, "desc": desc})
+def build_sliced_suite(
+    out_root: Path,
+    suite_id: str,
+    model: str,
+    exp_class: str,
+    title: str,
+    subtitle: str,
+    aspect: str,
+    col_label: str,
+    cols: list[tuple[str, str]],
+    metric_cols: list[list[Any]],
+    arms_spec: list[dict[str, Any]],
+    prompt_sheets: list[tuple[str, str, str, int, int, int, int]],
+    default_a: str | None = None,
+    default_b: str | None = None,
+) -> dict[str, Any]:
+    """Build a standard A/B suite by slicing one or more prompt contact sheets."""
+    row_keys = [a["arm"] for a in arms_spec]
+    col_keys = [c[0] for c in cols]
+    images: dict[str, dict[str, dict[str, str]]] = {}  # prompt -> arm -> col -> rel
+    prompts_out = []
+    for pid, pname, sheet_rel, lw, top, tw, th in prompt_sheets:
+        m = slice_sheet(out_root, sheet_rel, suite_id, pid, row_keys, col_keys, lw, top, tw, th)
+        if not m:
+            continue
+        prompts_out.append({"id": pid, "name": pname, "sheet": sheet_rel})
+        images[pid] = {rk: {ck: m[(rk, ck)] for ck in col_keys} for rk in row_keys}
 
     return {
-        "unseen_prompts": [{"id": pid, "name": nm, "desc": ds} for pid, nm, ds in UNSEEN_PROMPTS],
-        "exp17_rows": exp17_rows,
-        "beach_rows": beach_rows,
-        "beach_corners": beach_corners,
+        "id": suite_id,
+        "model": model,
+        "exp_class": exp_class,
+        "title": title,
+        "subtitle": subtitle,
+        "aspect": aspect,
+        "col_label": col_label,
+        "cols": [{"id": cid, "label": clbl} for cid, clbl in cols],
+        "prompts": prompts_out,
+        "metric_cols": metric_cols,
+        "arms": arms_spec,
+        "images": images,
+        "default_a": default_a or (row_keys[1] if len(row_keys) > 1 else row_keys[0]),
+        "default_b": default_b or row_keys[0],
+    }
+
+
+def _arm(arm_id: str, label: str, group: str, desc: str, **metrics) -> dict[str, Any]:
+    d = {"arm": arm_id, "label": label, "group": group, "desc": desc}
+    for k, v in metrics.items():
+        if v is not None:
+            d[k] = round(float(v), 3) if isinstance(v, (int, float)) else v
+    return d
+
+
+def build_manifest(out_root: Path) -> dict[str, Any]:
+    j17 = load_json_safe(out_root / "exp17_unseen20_clip_pareto/exp17_metrics.json")
+    j_beach = load_json_safe(out_root / "pages_beach_showcase/beach_metrics.json")
+    j3b = load_json_safe(out_root / "exp3b_minrank/exp3b_summary.json")
+    j4c = load_json_safe(out_root / "exp4c_truth_table/exp4c_summary.json")
+    j6b = load_json_safe(out_root / "exp6b_h3_truth_table/exp6b_h3_metrics.json")
+    j6b2 = load_json_safe(out_root / "exp6b_h3_truth_table/exp6b2_h3_shift12_metrics.json")
+    j6c = load_json_safe(out_root / "exp6c_h3_cross_turbo_basins/exp6c_metrics.json")
+    j7 = load_json_safe(out_root / "exp7_compiled_basin_loras/exp7_metrics.json")
+    j8 = load_json_safe(out_root / "exp8_pika_and_h3_image/exp8_metrics.json")
+    j10 = load_json_safe(out_root / "exp10_h3_compiled_basin_loras/exp10_metrics.json")
+    j11 = load_json_safe(out_root / "exp11_krea2_live/exp11_metrics.json")
+    j12 = load_json_safe(out_root / "exp12_krea2_basins/exp12_metrics.json")
+    j13 = load_json_safe(out_root / "exp13_krea2_unclamp_basin_synergy/exp13_metrics.json")
+    j14 = load_json_safe(out_root / "exp14_krea2_compiled_basin_loras/exp14_metrics.json")
+    j15 = load_json_safe(out_root / "exp15_krea2_full_pr_atlas/exp15_metrics.json")
+    j16 = load_json_safe(out_root / "exp16_five_family_and_2d_grid/exp16_metrics.json")
+    jq1 = load_json_safe(out_root / "q1_comfy_node_parity/q1_metrics.json")
+    jq9 = load_json_safe(out_root / "q9_krea2_node_parity/q9_krea2_metrics.json")
+
+    suites: list[dict[str, Any]] = []
+    c8 = [(f"c{i}", f"c{i} ({''.join('+' if ((i>>b)&1) else '-' for b in range(3))})") for i in range(8)]
+    s5 = [(f"s{s}", f"s{s}") for s in (5001, 5002, 5003, 5004)]
+    s6 = [(f"s{s}", f"s{s}") for s in (6001, 6002, 6003, 6004)]
+    s4 = [(f"s{s}", f"s{s}") for s in (4001, 4002, 4003, 4004)]
+
+    # ==================== 1. MOSS-IMAGE SUITES ====================
+    # 1A: Exp 17 — 20 Unseen OOD Prompts (440 full-res 1024x1024 renders)
+    e17_meta = [
+        ("full_1134MB", "1,134 MB Full Turbo (M=1.0, 4s)", "baseline", 1134.0, "Original 1.13 GB Rank-128 4-step Turbo baseline."),
+        ("micro_1.8MB_M025", "★ 1.83 MB R1 + M=0.25 (4s Winner)", "winner", 1.83, "621x smaller, 1.82x faster (0.98s), closes 82% of Teacher DINO gap at ΔCLIP=-0.02, zero anatomy flaws."),
+        ("micro_4MB_M000", "4.47 MB R1 + M=0.00 (4s Max)", "unclamp", 4.47, "Closes 89% of DINO gap & beats full on CLIP (30.10). Rare double-head on botanist_greenhouse s9101."),
+        ("micro_1.8MB_M025_basin", "1.83 MB R1 + Basin Auto-Spread", "basin", 2.98, "Zero-shot OOD Basin transfer on 20 unseen prompts: ΔCLIP=-0.01, cleanest DeBand (1.130)."),
+        ("graft_5s_M025", "★ 5-Step Quality Graft (R1->8s R4)", "winner", 4.47, "Faster than 4s full (1.61s vs 1.78s), +26% sharper (lap 17.34), crisp unseen signage."),
+        ("teacher_25s", "25-Step Base Teacher (CFG 3.0)", "reference", 0.0, "50-NFE Teacher Oracle (8.74 s/img; seeds s9101-s9102)."),
+    ]
+    e17_arms, e17_imgs = [], {}
+    for pid, _ in UNSEEN_PROMPTS:
+        e17_imgs[pid] = {}
+    for ak, lbl, grp, mb, desc in e17_meta:
+        m = j17.get("arms", {}).get(ak, {})
+        e17_arms.append(_arm(ak, lbl, grp, desc, size_mb=mb, speed=m.get("s_per_img"), clip=m.get("clip_score"),
+                             dino=m.get("dino_div"), pat=m.get("patch_div"), lum=m.get("lum_div"),
+                             lap=m.get("lap_rms"), band=m.get("band"), vs_tea=m.get("vs_teacher")))
+        for pid, _ in UNSEEN_PROMPTS:
+            e17_imgs[pid][ak] = {}
+            for sd in (9101, 9102, 9103, 9104):
+                use_sd = sd if (ak != "teacher_25s" or sd <= 9102) else 9101
+                e17_imgs[pid][ak][f"s{sd}"] = f"exp17_unseen20_clip_pareto/img_cache/{ak}/{pid}_s{use_sd}.jpg"
+    suites.append({
+        "id": "moss_exp17_ood20",
+        "model": "MOSS-Image (5B)",
+        "exp_class": "Unseen OOD & Live Nodes",
+        "title": "Exp 17 · 20 Completely Unseen OOD Prompts (440× 1024px, CLIP + Speedup)",
+        "subtitle": "Full 1024×1024 renders across 20 zero-overlap prompts (CLIP-ViT-L/14 + DINOv2 + DeBand). Proves 1.83 MB R1 M=0.25 closes 82% of Teacher diversity gap with ΔCLIP = -0.02 and 1.82× speedup!",
+        "aspect": "1/1",
+        "col_label": "Seed",
+        "cols": [{"id": f"s{s}", "label": f"s{s}"} for s in (9101, 9102, 9103, 9104)],
+        "prompts": [{"id": pid, "name": nm, "sheet": "exp17_unseen20_clip_pareto/exp17_unseen20_pareto.png"} for pid, nm in UNSEEN_PROMPTS],
+        "metric_cols": [["size_mb","Size MB",2,True],["speed","s/img ↓",2,True],["clip","CLIP ↑",2,False],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False],["band","DeBand ↓",3,True]],
+        "arms": e17_arms,
+        "images": e17_imgs,
+        "default_a": "micro_1.8MB_M025",
+        "default_b": "full_1134MB",
+    })
+
+    # 1B: MOSS Sunset Beach Woman 8-Arm Showdown
+    b_meta = [
+        ("full_1134MB_M100", "1,134 MB Full Turbo (M=1.0)", "baseline", 1134.0, "Stiff dead-center clone lock across seeds (PatD 32.77) and softest output (lap 6.53)."),
+        ("micro_4MB_M100", "4.47 MB R1 + M=1.00 (clamped ctrl)", "control", 4.47, "Proves pruning alone gives 1.7x speedup while M=0.25 is what breaks clone collapse."),
+        ("micro_1.8MB_M025", "★ 1.83 MB BF16 R1 + M=0.25 (4s Winner)", "winner", 1.83, "621x smaller, 1.87x faster (1.02s), sharpest 4s (lap 8.09), candid balanced strides."),
+        ("micro_4MB_M025", "★ 4.47 MB FP32 R1 + M=0.25 (FP32 Winner)", "winner", 4.47, "Highest semantic DINO diversity (15.00), closest to Teacher (9.35)."),
+        ("micro_4MB_M000", "4.47 MB R1 + M=0.00 (Max Pose Spread)", "unclamp", 4.47, "Widest 4s pose freedom (PatD 43.64, candid sideways splashing stride on s5002)."),
+        ("micro_4MB_M025_autospread", "4.47 MB R1 + Basin Auto-Spread", "basin", 9.27, "Zero-overhead deterministic per-seed 4x4 spatial + channel steering (1.09s)."),
+        ("graft_5s_M025", "★ 5-Step Quality Graft (Overall Winner)", "winner", 4.47, "Faster than 4s full (1.68s vs 1.91s), cleanest DeBand (1.113), crisp pier & gulls."),
+        ("teacher_25s", "25-Step Base Teacher (CFG 3.0)", "reference", 0.0, "50-NFE Teacher Oracle (9.01s): widest spread (PatD 49.01) & sharpest detail."),
+    ]
+    b_arms, b_imgs = [], {"beach": {}}
+    for ak, lbl, grp, mb, desc in b_meta:
+        m = j_beach.get("arms", {}).get(ak, {})
+        b_arms.append(_arm(ak, lbl, grp, desc, size_mb=mb, speed=m.get("s_per_img"), dino=m.get("dino_div"),
+                           pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_rms"),
+                           band=m.get("band"), vs_tea=m.get("vs_teacher")))
+        b_imgs["beach"][ak] = {f"s{sd}": f"pages_beach_showcase/tiles/beach_{ak}_s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
+    suites.append({
+        "id": "moss_beach_8arm",
+        "model": "MOSS-Image (5B)",
+        "exp_class": "Speedup & Compression",
+        "title": "Sunset Beach Woman · 8-Arm Speedup, Compression & Quality Showdown",
+        "subtitle": "Richly detailed 89-word Sunset Beach stress test comparing 1,134 MB Full Turbo against 1.83–4.47 MB Micro-R1 (1.87× faster), 5-Step Quality Graft, and 25-Step Teacher.",
+        "aspect": "1/1",
+        "col_label": "Seed",
+        "cols": [{"id": f"s{s}", "label": f"s{s}"} for s in (5001, 5002, 5003, 5004)],
+        "prompts": [{"id": "beach", "name": "89-Word Sunset Beach Woman", "sheet": "pages_beach_showcase/beach_seeds_compare.jpg"}],
+        "metric_cols": [["size_mb","Size MB",2,True],["speed","s/img ↓",2,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False],["band","DeBand ↓",3,True],["vs_tea","vsTea ↓",2,True]],
+        "arms": b_arms,
+        "images": b_imgs,
+        "default_a": "micro_1.8MB_M025",
+        "default_b": "full_1134MB_M100",
+    })
+
+    # 1B-2: MOSS Sunset Beach Fixed-Seed 2^3=8 Basin Corners
+    bc_meta = [
+        ("cross_turbo_b34", "Cross-Turbo PCA B34 Residual Basin (s5001)", "basin", "Runtime MAIDialBasinRack residual steering at B34 across 2^3=8 sign corners."),
+        ("detangle_265kb_0hooks", "★ DeTangle 265 KB × 3 Kohya LoRAs (ALL 4s, 0 HOOKS!)", "winner", "Zero activation hooks! Vanilla Kohya LoRAs self-gate 5-10x on Steps 2-4 and visit 8 sharp beach lighting/pose minima."),
+    ]
+    bc_arms, bc_imgs = [], {"beach": {}}
+    for ak, lbl, grp, desc in bc_meta:
+        m = j_beach.get("corners", {}).get(ak, {})
+        bc_arms.append(_arm(ak, lbl, grp, desc, dino=m.get("dino_div"), pat=m.get("patch_div"),
+                            lum=m.get("lum_div"), lap=m.get("lap_rms"), band=m.get("band")))
+        bc_imgs["beach"][ak] = {f"c{i}": f"pages_beach_showcase/tiles/beach_corner_{ak}_c{i}.jpg" for i in range(8)}
+    suites.append({
+        "id": "moss_beach_corners",
+        "model": "MOSS-Image (5B)",
+        "exp_class": "Zero-Hook DeTangle",
+        "title": "Sunset Beach Woman · Fixed-Seed s5001 2³=8 Corners (Residual B34 vs 265 KB 0-Hook LoRAs)",
+        "subtitle": "Compare runtime MAIDialBasinRack steering directly against 265 KB zero-hook DeTangle Kohya LoRAs on the exact same locked Sunset Beach seed s5001.",
+        "aspect": "1/1",
+        "col_label": "Corner",
+        "cols": [{"id": cid, "label": clbl} for cid, clbl in c8],
+        "prompts": [{"id": "beach", "name": "89-Word Sunset Beach Woman (s5001)", "sheet": "pages_beach_showcase/beach_8corners_compare.jpg"}],
+        "metric_cols": [["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False],["band","DeBand ↓",3,True]],
+        "arms": bc_arms,
+        "images": bc_imgs,
+        "default_a": "detangle_265kb_0hooks",
+        "default_b": "cross_turbo_b34",
+    })
+
+    # 1C: MOSS Exp 3B — 4-Step Min-Rank & Block Pruning Speedup Sweep (13 arms!)
+    d3b4 = j3b.get("4step_sft_akhaliq", {}).get("arms", {})
+    e3b4_arms = []
+    for ak, m in d3b4.items():
+        grp = "baseline" if ak == "full_orig" else ("winner" if ak in ("r1_B21_41", "r1_B25_41") else "micro")
+        e3b4_arms.append(_arm(ak, ak, grp, f"MOSS 4s pruning arm `{ak}` ({m.get('mb_bf16','?')} MB BF16 eq).",
+                              size_mb=m.get("mb_bf16"), speed=m.get("s_per_img"), dino=m.get("dino_div"),
+                              pat=m.get("patch_div"), lap=m.get("lap_rms"), band=m.get("band")))
+    suites.append(build_sliced_suite(
+        out_root, "moss_exp3b_4s_speedup", "MOSS-Image (5B)", "Speedup & Compression",
+        "Exp 3B · MOSS 4-Step Minimal-Size Rank & Block Pruning Speedup Sweep (1,134 MB → 1.01 MB)",
+        "Systematic pruning of blocks (B00..B33) and projections (all vs FFN-only vs attn-only) proving 1.8–4.5 MB late-block Rank-1 runs 1.8×–2.1× faster while preserving full 4-step quality.",
+        "1/1", "Seed", s4,
+        [["size_mb","BF16 MB ↓",2,True],["speed","s/img ↓",2,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lap","Sharp ↑",2,False],["band","DeBand ↓",3,True]],
+        e3b4_arms,
+        [("clockmaker", "65-Word Clockmaker", "exp3b_minrank/sheets/exp3b_4step_sft_akhaliq_clockmaker.jpg", 240, 56, 256, 256),
+         ("cafe_sign", "OPEN 24H Cafe Sign", "exp3b_minrank/sheets/exp3b_4step_sft_akhaliq_cafe_sign.jpg", 240, 56, 256, 256),
+         ("knight", "Misty Forest Knight", "exp3b_minrank/sheets/exp3b_4step_sft_akhaliq_knight.jpg", 240, 56, 256, 256),
+         ("cat_cafe", "Cat Cafe", "exp3b_minrank/sheets/exp3b_4step_sft_akhaliq_cat_cafe.jpg", 240, 56, 256, 256)],
+        default_a="r1_B25_41", default_b="full_orig",
+    ))
+
+    # 1C-2: MOSS Exp 3B — 8-Step Kromoss Min-Rank & Block Pruning Speedup Sweep (13 arms!)
+    d3b8 = j3b.get("8step_kromoss", {}).get("arms", {})
+    e3b8_arms = []
+    for ak, m in d3b8.items():
+        grp = "baseline" if ak == "full_orig" else ("winner" if ak in ("r1_B21_41", "r1_B25_41") else "micro")
+        e3b8_arms.append(_arm(ak, ak, grp, f"MOSS 8s Kromoss pruning arm `{ak}` ({m.get('mb_bf16','?')} MB BF16 eq).",
+                              size_mb=m.get("mb_bf16"), speed=m.get("s_per_img"), dino=m.get("dino_div"),
+                              pat=m.get("patch_div"), lap=m.get("lap_rms"), band=m.get("band")))
+    suites.append(build_sliced_suite(
+        out_root, "moss_exp3b_8s_speedup", "MOSS-Image (5B)", "Speedup & Compression",
+        "Exp 3B · MOSS 8-Step Kromoss Minimal-Size Rank & Block Pruning Speedup Sweep",
+        "8-step DMD2 pruning matrix comparing 1.2 GB full against late-block Rank-1, FFN-only, and Step-1 0.50 scaling across 4 prompts.",
+        "1/1", "Seed", s4,
+        [["size_mb","BF16 MB ↓",2,True],["speed","s/img ↓",2,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lap","Sharp ↑",2,False],["band","DeBand ↓",3,True]],
+        e3b8_arms,
+        [("clockmaker", "65-Word Clockmaker", "exp3b_minrank/sheets/exp3b_8step_kromoss_clockmaker.jpg", 240, 56, 256, 256),
+         ("cafe_sign", "OPEN 24H Cafe Sign", "exp3b_minrank/sheets/exp3b_8step_kromoss_cafe_sign.jpg", 240, 56, 256, 256),
+         ("knight", "Misty Forest Knight", "exp3b_minrank/sheets/exp3b_8step_kromoss_knight.jpg", 240, 56, 256, 256),
+         ("cat_cafe", "Cat Cafe", "exp3b_minrank/sheets/exp3b_8step_kromoss_cat_cafe.jpg", 240, 56, 256, 256)],
+        default_a="r1_B25_41", default_b="full_orig",
+    ))
+
+    # 1D: MOSS Exp 4C — 2^3 AdaLN Boolean Causal Truth Table (S / M / D)
+    d4c = j4c.get("arms", {})
+    e4c_arms = []
+    for ak, m in d4c.items():
+        grp = "baseline" if ak == "r1_base_S1M1D1" else ("winner" if ak in ("S1_M025_D1", "S1_M0_D1_noMean") else "unclamp")
+        e4c_arms.append(_arm(ak, ak, grp, f"Step-1 AdaLN decomposition arm `{ak}` in h_img = S[shift] + M[mean] + D[dev].",
+                             dino=m.get("dino_div"), pat=m.get("patch_div"), lum=m.get("lum_div"),
+                             lap=m.get("lap_rms"), band=m.get("band")))
+    suites.append(build_sliced_suite(
+        out_root, "moss_exp4c_truth_table", "MOSS-Image (5B)", "Unclamp & Truth Table",
+        "Exp 4C · MOSS 2³ AdaLN Boolean Causal Truth Table (S / M / D Isolation)",
+        "Proves S=1 (AdaLN shift) carries the sharp 4-step denoising engine while M=1 (scalar spatial mean) carries mode collapse — setting M=0.25 or 0.0 breaks clones at 0 extra NFEs.",
+        "1/1", "Seed", s4,
+        [["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False],["band","DeBand ↓",3,True]],
+        e4c_arms,
+        [("clockmaker", "65-Word Clockmaker", "exp4c_truth_table/sheets/exp4c_truth_clockmaker.jpg", 240, 56, 256, 256),
+         ("cafe_sign", "OPEN 24H Cafe Sign", "exp4c_truth_table/sheets/exp4c_truth_cafe_sign.jpg", 240, 56, 256, 256),
+         ("knight", "Misty Forest Knight", "exp4c_truth_table/sheets/exp4c_truth_knight.jpg", 240, 56, 256, 256),
+         ("cat_cafe", "Cat Cafe", "exp4c_truth_table/sheets/exp4c_truth_cat_cafe.jpg", 240, 56, 256, 256)],
+        default_a="S1_M025_D1", default_b="r1_base_S1M1D1",
+    ))
+
+    # 1E: MOSS Exp 7 — 265 KB DeTangle Zero-Hook Self-Gating Kohya Basin LoRAs
+    e7_arms = []
+    for ak, lbl, grp, desc in [
+        ("unreg_all4", "Unreg Kohya LoRAs (all 4s, leaks!)", "baseline", "Unregularized LoRAs active all 4 steps cause double-chalkboard leakage."),
+        ("detangle_all4_0hooks", "★ DeTangle 265 KB (ALL 4s, 0 HOOKS!)", "winner", "4.9x-10.3x quieter on Steps 2-4 (SNR 15.5x). Matches explicit gating & beats residual on sharpness!"),
+        ("detangle_step1_only", "DeTangle 265 KB (explicit Step-1)", "reference", "Explicit Step-1 gated reference ceiling."),
+        ("residual_basin_ref", "MAIDialBasinRack Residual Ref", "basin", "Runtime activation-hook residual steering reference."),
+    ]:
+        m = j7.get("eval_8corners", {}).get(ak, {})
+        e7_arms.append(_arm(ak, lbl, grp, desc, dino=m.get("dino_div"), pat=m.get("patch_div"),
+                            lum=m.get("lum_div"), lap=m.get("lap_rms"), band=m.get("band")))
+    suites.append(build_sliced_suite(
+        out_root, "moss_exp7_detangle_265kb", "MOSS-Image (5B)", "Zero-Hook DeTangle",
+        "Exp 7 · MOSS 265 KB DeTangle Zero-Hook Self-Gating Kohya Basin LoRAs (2³=8 Corners)",
+        "Closed-form null-space projection against Steps 2–4 compiles basins into 265 KB vanilla Kohya LoRAs that self-gate 5–10× with ZERO activation hooks.",
+        "1/1", "Corner", c8,
+        [["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False],["band","DeBand ↓",3,True]],
+        e7_arms,
+        [("clockmaker", "65-Word Clockmaker (s4001)", "exp7_compiled_basin_loras/exp7_8corners_clockmaker.jpg", 240, 56, 300, 300),
+         ("cafe_sign", "OPEN 24H Cafe Sign (s4001)", "exp7_compiled_basin_loras/exp7_8corners_cafe_sign.jpg", 240, 56, 300, 300),
+         ("knight", "Misty Forest Knight (s4001)", "exp7_compiled_basin_loras/exp7_8corners_knight.jpg", 240, 56, 300, 300)],
+        default_a="detangle_all4_0hooks", default_b="unreg_all4",
+    ))
+
+    # 1F: MOSS Q1 — Live ComfyUI MAIDialTurboUnclamp Node Parity
+    q1_arms = []
+    for ak, lbl, grp, desc in [
+        ("node_r1_M100", "Node: 4.47 MB R1 (M=1.0)", "baseline", "Shipped MAIDialTurboUnclamp V3 node at M=1.0 baseline."),
+        ("node_r1_M025", "★ Node: 4.47 MB R1 (M=0.25)", "winner", "0.92 s/img: lifts DINO 12.82 -> 19.03 & PatD 39.9 -> 48.0 live in ComfyUI."),
+        ("node_r1_M000", "Node: 4.47 MB R1 (M=0.00)", "unclamp", "0.92 s/img: lifts DINO to 23.68 & LumD to 52.81."),
+        ("node_otf_r1_M025", "Node: On-the-Fly QR-SVD from 1.13 GB (M=0.25)", "micro", "Zero pre-pruning needed: live QR-SVD matches pre-pruned 4.47 MB file (DINO 18.96 vs 19.03)."),
+        ("node_graft_5s", "★ Node: 5-Step Quality Graft (1.48s)", "winner", "DINO 21.13, sharpest lap 11.79 live through ComfyUI V3 node."),
+    ]:
+        m = jq1.get("suite_a", {}).get(ak, {})
+        q1_arms.append(_arm(ak, lbl, grp, desc, speed=m.get("s_per_img"), dino=m.get("dino_div"),
+                            pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_rms")))
+    suites.append(build_sliced_suite(
+        out_root, "moss_q1_live_node", "MOSS-Image (5B)", "Unseen OOD & Live Nodes",
+        "Q1 · Live ComfyUI MAIDialTurboUnclamp V3 Node Parity (0.92–1.48 s/img)",
+        "End-to-end live `comfy.sample.sample` parity proving on-the-fly QR-SVD from 1.13 GB matches pre-pruned 4.47 MB micro-R1 bit-closely.",
+        "1/1", "Seed", s4,
+        [["speed","s/img ↓",2,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False]],
+        q1_arms,
+        [("clockmaker", "65-Word Clockmaker", "q1_comfy_node_parity/q1_unclamp_clockmaker.jpg", 240, 56, 384, 384),
+         ("cafe_sign", "OPEN 24H Cafe Sign", "q1_comfy_node_parity/q1_unclamp_cafe_sign.jpg", 240, 56, 384, 384),
+         ("knight", "Misty Forest Knight", "q1_comfy_node_parity/q1_unclamp_knight.jpg", 240, 56, 384, 384)],
+        default_a="node_r1_M025", default_b="node_r1_M100",
+    ))
+
+    # ==================== 2. MINIMAX-H3 VIDEO (50-BLOCK, 39 FRAMES) ====================
+    # 2A: Exp 6B — 477x Compression & 1.66x Live Video Speedup
+    e6b_arms = []
+    for ak, lbl, grp, mb, desc in [
+        ("h3_full_M100", "1,866 MB Full H3 LightX2V (5.88s)", "baseline", 1865.6, "Original 1.87 GB 4-step H3 LightX2V video LoRA (5.88 s/clip, 39 frames)."),
+        ("h3_r1_B28_M100", "★ 3.91 MB R1 B28-49 (477×, 3.55s = 1.66× faster!)", "winner", 3.91, "477x smaller, 1.66x faster (3.55s vs 5.88s) with full smooth 39-frame motion (mot 11.09, tCos 0.857)!"),
+        ("h3_r1_B28_M050", "3.91 MB R1 B28-49 + M=0.50 (g=1)", "unclamp", 3.91, "Step-1 M=0.50 on shift_video=12.0."),
+        ("h3_r1_B28_M025", "3.91 MB R1 B28-49 + M=0.25 (g=1)", "unclamp", 3.91, "Step-1 M=0.25 on shift_video=12.0."),
+        ("h3_r1_B28_M000", "3.91 MB R1 B28-49 + M=0.00 (g=1)", "unclamp", 3.91, "Step-1 M=0.00 on shift_video=12.0 (see Exp 6B-2 for gate_steps=2-3 horizon!)."),
+        ("h3_r1_B28_onlyM", "3.91 MB R1 (S=0 M=1 D=0 control)", "control", 3.91, "Ablation removing S shift carrier -> collapses sharpness."),
+        ("h3_r1_B28_M000_allp", "3.91 MB R1 M=0.00 (all_projs)", "unclamp", 3.91, "Unclamping M across all linear projections."),
+    ]:
+        m = j6b.get("arms", {}).get(ak, {})
+        e6b_arms.append(_arm(ak, lbl, grp, desc, size_mb=mb, speed=m.get("s_per_clip"), dino=m.get("dino_div"),
+                             pat=m.get("patch_div"), lap=m.get("lap_rms"), mot=m.get("motion_l1"), tcos=m.get("tcos")))
+    suites.append(build_sliced_suite(
+        out_root, "h3_exp6b_speedup", "MiniMax-H3 Video (50-blk)", "Speedup & Compression",
+        "Exp 6B · MiniMax-H3 39-Frame Video: 1,866 MB → 3.91 MB (477× Smaller, 1.66× Faster!)",
+        "Live 832×480 × 39-frame video proof via MAIDialTurboUnclamp: late-block Rank-1 B28–49 shrinks 1.87 GB to 3.91 MB and speeds up 5.88s → 3.55s/clip with full smooth motion.",
+        "16/9", "Seed", s6,
+        [["size_mb","MB ↓",2,True],["speed","s/clip ↓",2,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lap","Sharp ↑",2,False],["mot","Motion ↑",2,False],["tcos","tCos",3,False]],
+        e6b_arms,
+        [("clockmaker_vid", "Clockmaker Swiss Workshop (39f)", "exp6b_h3_truth_table/exp6b_h3_clockmaker_vid_seeds.jpg", 230, 42, 332, 192),
+         ("knight_vid", "Misty Forest Knight (39f)", "exp6b_h3_truth_table/exp6b_h3_knight_vid_seeds.jpg", 230, 42, 332, 192)],
+        default_a="h3_r1_B28_M100", default_b="h3_full_M100",
+    ))
+
+    # 2B: Exp 6B-2 — shift_video=12.0 Multi-Step Horizon Discovery
+    e6b2_arms = []
+    for ak, m in j6b2.get("arms", {}).items():
+        grp = "baseline" if ak == "base_M100" else ("winner" if ak in ("M0_g2", "S0_M0_g2") else "unclamp")
+        e6b2_arms.append(_arm(ak, ak, grp, f"H3 shift_video=12.0 multi-step unclamp arm `{ak}` (sigmas=[1.0, 0.973, 0.923, 0.80, 0.0]).",
+                              dino=m.get("dino_div"), pat=m.get("patch_div"), lum=m.get("lum_div"),
+                              lap=m.get("lap_rms"), mot=m.get("motion_l1"), tcos=m.get("tcos")))
+    suites.append(build_sliced_suite(
+        out_root, "h3_exp6b2_shift12", "MiniMax-H3 Video (50-blk)", "Unclamp & Truth Table",
+        "Exp 6B-2 · MiniMax-H3 shift_video=12.0 Multi-Step Horizon (gate_steps=2–3 -> +37% DINO!)",
+        "Because shift_video=12 puts Step 1 at Δσ=0.027, extending M=0 across gate_steps=2–3 unlocks +37% DINO (beating 1.87 GB full!) without naive scale=0's blur/motion drop.",
+        "16/9", "Seed", s6,
+        [["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False],["mot","Motion ↑",2,False],["tcos","tCos",3,False]],
+        e6b2_arms,
+        [("knight_vid", "Misty Forest Knight (39f)", "exp6b_h3_truth_table/exp6b2_h3_shift12_knight_seeds.jpg", 210, 42, 332, 192)],
+        default_a="S0_M0_g2", default_b="base_M100",
+    ))
+
+    # 2C: Exp 6C — Zero-Base-Rollout Cross-Turbo PCA H3 Video Basins (8-Corners)
+    e6c_arms = []
+    for ak, lbl, grp, desc in [
+        ("b44_s25_g2", "B44 Single-Block Cross-Turbo PCA (2.19 MB)", "basin", "Single-block B44 basin (Channel PC1+2=73.6%): knight PatD 39.04, mot 11.37, tCos 0.947."),
+        ("b36_40_44_s25_g2", "★ B36+40+44 Multi-Block PCA (6.58 MB)", "winner", "Zero slow teacher rollouts (8 H3 Turbo LoRAs in 127s): clockmaker DINO 20.10, PatD 37.00, lap 16.51!"),
+    ]:
+        m = j6c.get("eval_8corners", {}).get(ak, {})
+        cm = m.get("clockmaker_vid", m)
+        e6c_arms.append(_arm(ak, lbl, grp, desc, dino=cm.get("dino_div"), pat=cm.get("patch_div"),
+                             lum=cm.get("lum_div"), lap=cm.get("lap_rms"), mot=cm.get("motion_l1"), tcos=cm.get("tcos")))
+    suites.append(build_sliced_suite(
+        out_root, "h3_exp6c_pca_basins", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth",
+        "Exp 6C · Zero-Base-Rollout MiniMax-H3 Cross-Turbo PCA Video Basins (2³=8 Corners)",
+        "Compiled from 8 community H3 Turbo LoRAs in 127s (0 teacher rollouts!), stacked on 3.91 MB Rank-1 on locked seed s6001.",
+        "16/9", "Corner", c8,
+        [["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False],["mot","Motion ↑",2,False],["tcos","tCos",3,False]],
+        e6c_arms,
+        [("clockmaker_vid", "Clockmaker Swiss Workshop (s6001, 39f)", "exp6c_h3_cross_turbo_basins/exp6c_h3_8corners_clockmaker_vid.jpg", 240, 42, 290, 168),
+         ("knight_vid", "Misty Forest Knight (s6001, 39f)", "exp6c_h3_cross_turbo_basins/exp6c_h3_8corners_knight_vid.jpg", 240, 42, 290, 168)],
+        default_a="b36_40_44_s25_g2", default_b="b44_s25_g2",
+    ))
+
+    # 2D: Exp 10 — 463 KB DeTangle Zero-Hook H3 Video Kohya Basin LoRAs (53.6x Quiet!)
+    e10_arms = []
+    for ak, lbl, grp, desc in [
+        ("unreg_all4", "Unreg Kohya LoRAs (all 4s — -14% motion freeze!)", "baseline", "Without Steps 3-4 null-space suppression, late-step firing freezes video motion by -13% to -14%."),
+        ("detangle_all4_0hooks", "★ DeTangle 463 KB (ALL 4s, 0 HOOKS! 53.6× quiet)", "winner", "53.6x quieter on Steps 3-4 (SNR 51.15x!): matches explicit gating pixel-for-pixel (mot 8.17 vs 8.17, lap 15.45)!"),
+        ("detangle_g2_only", "DeTangle 463 KB (explicit Steps 1–2 gate)", "reference", "Explicit runtime-gated reference ceiling."),
+    ]:
+        m = j10.get("eval_8corners", {}).get(ak, {})
+        cm = m.get("clockmaker_vid", m)
+        e10_arms.append(_arm(ak, lbl, grp, desc, dino=cm.get("dino_div"), pat=cm.get("patch_div"),
+                             lum=cm.get("lum_div"), lap=cm.get("lap_rms"), mot=cm.get("motion_l1"), tcos=cm.get("tcos")))
+    suites.append(build_sliced_suite(
+        out_root, "h3_exp10_detangle_463kb", "MiniMax-H3 Video (50-blk)", "Zero-Hook DeTangle",
+        "Exp 10 · 463 KB DeTangle Zero-Hook H3 Video Kohya Basin LoRAs (53.6× Late-Step Silencing!)",
+        "Standard Kohya LoRAs loaded across ALL 4 steps with ZERO hooks restore full 39-frame motion and match explicit gating pixel-for-pixel.",
+        "16/9", "Corner", c8,
+        [["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False],["mot","Motion ↑",2,False],["tcos","tCos",3,False]],
+        e10_arms,
+        [("clockmaker_vid", "Clockmaker Swiss Workshop (s6001, 39f)", "exp10_h3_compiled_basin_loras/exp10_h3_8corners_clockmaker_vid.jpg", 240, 42, 290, 168),
+         ("knight_vid", "Misty Forest Knight (s6001, 39f)", "exp10_h3_compiled_basin_loras/exp10_h3_8corners_knight_vid.jpg", 240, 42, 290, 168)],
+        default_a="detangle_all4_0hooks", default_b="unreg_all4",
+    ))
+
+    # ==================== 3. PIKA H3 FLEX (6-STEP VIDEO) ====================
+    e8a_arms = []
+    for ak, lbl, grp, mb, desc in [
+        ("pika_full_1956MB", "1,956 MB Full Pika H3 Flex (9.04s)", "baseline", 1956.0, "Flagship 6-step Pika H3 Flex video LoRA (late PR=3.35, 9.04 s/clip)."),
+        ("pika_r1_B28_4MB", "3.9 MB R1 B28-49 (497×, 5.78s = 1.56× faster)", "micro", 3.9, "497x smaller, 1.56x faster with smooth 39f motion (5.58)."),
+        ("pika_r4_B20_21MB", "★ 21.4 MB R4 B20-49 (93×, 6.28s = 1.44× faster!)", "winner", 21.4, "Matches Pika's spectral rank (PR=3.35): runs 1.44x faster while BEATING 1.96 GB full on DINO, PatD (57.8) & motion (5.55)!"),
+        ("pika_r4_M000_g2", "21.4 MB R4 + M=0 (g=2, +20% motion!)", "unclamp", 21.4, "Unclamping M lifts motion +20% (6.13 overall, knight 7.86 -> 9.73)!"),
+        ("pika_r4_autospread", "★ 21.4 MB R4 + Zero-Shot H3 Video Basin", "basin", 28.0, "Chains Exp 6C H3 video basin zero-shot -> PatD 58.73, flips s6001 into sunlit clearing & front-facing studio!"),
+    ]:
+        m = j8.get("part_a_pika", {}).get(ak, {})
+        e8a_arms.append(_arm(ak, lbl, grp, desc, size_mb=mb, speed=m.get("s_per_clip"), dino=m.get("dino_div"),
+                             pat=m.get("patch_div"), lap=m.get("lap_rms"), mot=m.get("motion_l1")))
+    suites.append(build_sliced_suite(
+        out_root, "pika_exp8a_speedup", "Pika H3 Flex (6-step Video)", "Speedup & Compression",
+        "Exp 8A · Pika H3 Flex: 1,956 MB → 21.4 MB (93× Smaller, 1.44× Faster) + Zero-Shot H3 Basins",
+        "Matching Pika's measured spectral rank (PR=3.35) with 21 MB Rank-4 B20–49 beats the 1.96 GB original on layout spread & motion while running 1.44× faster.",
+        "16/9", "Seed", s6,
+        [["size_mb","MB ↓",1,True],["speed","s/clip ↓",2,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lap","Sharp ↑",2,False],["mot","Motion ↑",2,False]],
+        e8a_arms,
+        [("knight_vid", "Misty Forest Knight (39f)", "exp8_pika_and_h3_image/exp8a_pika_knight_vid_seeds.jpg", 235, 42, 320, 186),
+         ("clockmaker_vid", "Clockmaker Swiss Workshop (39f)", "exp8_pika_and_h3_image/exp8a_pika_clockmaker_vid_seeds.jpg", 235, 42, 320, 186)],
+        default_a="pika_r4_B20_21MB", default_b="pika_full_1956MB",
+    ))
+
+    # ==================== 4. MINIMAX-H3-IMAGE (NATIVE 6-STEP PDD) ====================
+    e8b_arms = []
+    for ak, lbl, grp, desc in [
+        ("h3img_pdd6_base", "Native 6-Step PDD Base (1.07s)", "baseline", "Stock MiniMax-H3-Image native 6-step PDD model (1024x1024, 1.07 s/img)."),
+        ("h3img_pdd6_basin_s25", "★ + Video-Compiled H3 Basin Auto-Spread (s=2.5)", "winner", "Zero-shot video->image transfer (0 image rollouts!): lifts DINO 26.11 -> 28.94 at zero sharpness drop (lap 26.10 vs 26.08)!"),
+        ("h3img_pdd6_basin_s40", "+ Video-Compiled H3 Basin Auto-Spread (s=4.0)", "basin", "Stronger zero-shot cross-modality steering push."),
+    ]:
+        m = j8.get("part_b_h3_image", {}).get(ak, {})
+        e8b_arms.append(_arm(ak, lbl, grp, desc, speed=m.get("s_per_img"), dino=m.get("dino_div"),
+                             pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_rms")))
+    suites.append(build_sliced_suite(
+        out_root, "h3img_exp8b_vid2img", "MiniMax-H3-Image (Native 6s PDD)", "Basins & 2D Depth",
+        "Exp 8B · Zero-Shot Video → Image Basin Transfer on Native 6-Step PDD MiniMax-H3-Image",
+        "Our video-compiled Exp 6C H3 basin transfers zero-shot onto a completely separate native PDD image DiT (1.07 s/img, zero sharpness drop)!",
+        "1/1", "Seed", s5,
+        [["speed","s/img ↓",2,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False]],
+        e8b_arms,
+        [("beach", "Sunset Beach Woman", "exp8_pika_and_h3_image/exp8b_h3img_beach_seeds.jpg", 240, 56, 320, 320),
+         ("clockmaker", "65-Word Clockmaker", "exp8_pika_and_h3_image/exp8b_h3img_clockmaker_seeds.jpg", 240, 56, 320, 320)],
+        default_a="h3img_pdd6_basin_s25", default_b="h3img_pdd6_base",
+    ))
+
+    # 4B: MiniMax-H3-Image Exp 8B Fixed-Seed 2^3=8 Coastline-Mirror Corners (compare any two corners A vs B!)
+    m8bc = slice_sheet(out_root, "exp8_pika_and_h3_image/exp8b_h3img_8corners_video_to_image.jpg",
+                       "h3img_exp8b_8c", "all", ["beach", "clockmaker"], [f"c{i}" for i in range(8)], 240, 56, 300, 300)
+    if m8bc:
+        h3c_arms = [_arm(cid, f"Corner {clbl}", "winner" if cid in ("c0", "c7") else "basin",
+                         f"Fixed-seed s5001 video->image corner {clbl} (compare c7 vs c0 to see the entire Beach coastline mirror!).")
+                    for cid, clbl in c8]
+        h3c_imgs = {pid: {f"c{i}": {"s5001": m8bc[(pid, f"c{i}")]} for i in range(8)} for pid in ("beach", "clockmaker")}
+        suites.append({
+            "id": "h3img_exp8b_8c",
+            "model": "MiniMax-H3-Image (Native 6s PDD)",
+            "exp_class": "Basins & 2D Depth",
+            "title": "Exp 8B · H3-Image Fixed-Seed 2³=8 Coastline-Mirror Corners (Wipe c7 vs c0!)",
+            "subtitle": "Zero-shot video-compiled Exp 6C basin applied to native 6s PDD H3-Image on locked seed s5001 (Beach DINO 12.13, lap 35.50; Clockmaker DINO 13.85). Drag wipe between c7 and c0!",
+            "aspect": "1/1",
+            "col_label": "Seed",
+            "cols": [{"id": "s5001", "label": "s5001"}],
+            "prompts": [
+                {"id": "beach", "name": "Sunset Beach Woman (s5001)", "sheet": "exp8_pika_and_h3_image/exp8b_h3img_8corners_video_to_image.jpg"},
+                {"id": "clockmaker", "name": "65-Word Clockmaker (s5001)", "sheet": "exp8_pika_and_h3_image/exp8b_h3img_8corners_video_to_image.jpg"},
+            ],
+            "metric_cols": [],
+            "arms": h3c_arms,
+            "images": h3c_imgs,
+            "default_a": "c7",
+            "default_b": "c0",
+        })
+
+    # ==================== 5. 13B KREA 2 (FULL-WEIGHT DiT) ====================
+    # 5A: Exp 11 — Zero-Retraining 2,915x Extraction (26.28 GB -> 9.0 MB R1) & Step-1 M-Unclamp
+    e11_sizes = {"krea2_full_turbo": 26280.0, "krea2_raw_nolora": 0.0, "krea2_ext_r1": 9.0, "krea2_ext_r4": 30.9,
+                 "krea2_ext_r16": 118.6, "krea2_ext_r4_M025": 30.9, "krea2_ext_r4_M000": 30.9, "krea2_ext_r16_M000": 118.6}
+    e11_labels = {
+        "krea2_full_turbo": ("26,280 MB Full Krea 2 Turbo (1×)", "baseline", "Full-weight 13B Krea 2 Turbo: tight clone lock (DINO 10.52, LumD 10.87)."),
+        "krea2_raw_nolora": ("Base krea-2-raw alone (4s mush)", "control", "Proves base raw fails in 4 steps without distilled delta (blurry mush, lap 10.94)."),
+        "krea2_ext_r1": ("★ 9.0 MB Extracted R1 (2,915× smaller, 0 retrain!)", "winner", "Zero-retraining SVD diff turns blurry raw into sharper-than-full 4s photography (lap 14.69 vs 13.43) + 2x DINO (21.45)!"),
+        "krea2_ext_r4": ("30.9 MB Extracted R4 (850× smaller)", "micro", "Tighter match to full Turbo (DINO 15.07, lap 14.15)."),
+        "krea2_ext_r16": ("118.6 MB Extracted R16 (222× smaller)", "micro", "Near-exact clone of 26 GB full Turbo (vsFull 10.02, DINO 11.36)."),
+        "krea2_ext_r4_M025": ("★ 30.9 MB R4 + Step-1 M=0.25 (B14–27)", "winner", "Live causal M-unclamp on 13B Krea 2: DINO 15.07->19.69, PatD 36.58->42.35, LumD 17.30->27.41!"),
+        "krea2_ext_r4_M000": ("30.9 MB R4 + Step-1 M=0.00 (B14–27)", "unclamp", "Peak R4 layout & lighting spread (PatD 43.20, LumD 29.27)."),
+        "krea2_ext_r16_M000": ("★ 118.6 MB R16 + Step-1 M=0.00 (+65% DINO!)", "winner", "Breaks R16 clone lock cleanly (+65% DINO 11.36->18.71, +58% LumD) while staying sharper than 26 GB full (lap 14.04)!"),
+    }
+    e11_arms = []
+    for ak in e11_labels:
+        lbl, grp, desc = e11_labels[ak]
+        m = j11.get("arms", {}).get(ak, {})
+        e11_arms.append(_arm(ak, lbl, grp, desc, size_mb=e11_sizes[ak], dino=m.get("dino_div"),
+                             pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_rms"), vs_full=m.get("vs_full_turbo")))
+    suites.append(build_sliced_suite(
+        out_root, "krea2_exp11_extract_unclamp", "Krea 2 (13B Full-Weight)", "Speedup & Compression",
+        "Exp 11 · 13B Krea 2 Zero-Retraining 2,915× Extraction (26.3 GB → 9.0 MB R1) & Step-1 M-Unclamp",
+        "Streaming BF16 (Distill-s71 − Raw) through 37s GPU SVD extracts a 9.0 MB R1 LoRA that turns blurry base raw into sharper-than-full 4s photography with 2× DINO diversity!",
+        "1/1", "Seed", s5,
+        [["size_mb","MB ↓",1,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False],["vs_full","vsFull ↓",2,True]],
+        e11_arms,
+        [("beach", "Sunset Beach Woman", "exp11_krea2_live/exp11_krea2_beach_compare.jpg", 240, 56, 320, 320),
+         ("clockmaker", "65-Word Clockmaker", "exp11_krea2_live/exp11_krea2_clockmaker_compare.jpg", 240, 56, 320, 320)],
+        default_a="krea2_ext_r1", default_b="krea2_full_turbo",
+    ))
+
+    # 5B: Exp 13 — Chained MAIDialTurboUnclamp (M=0.25) -> MAIDialBasinRack Synergy (Seeds)
+    e13a_arms = []
+    for ak, lbl, grp, desc in [
+        ("r4_M100", "31 MB R4 (M=1.0 baseline)", "baseline", "Clamped 31 MB R4 baseline."),
+        ("r4_M100_basin", "31 MB R4 (M=1.0) + Basin Auto-Spread", "basin", "Steering while M=1.0 clamped (gentler LumD 20.05)."),
+        ("r4_M025", "31 MB R4 (M=0.25 unclamped)", "unclamp", "Unclamped R4 alone (PatD 42.39, LumD 28.12)."),
+        ("r4_M025_basin", "★ 31 MB R4 (M=0.25) -> Basin Auto-Spread", "winner", "Peak layout & lighting (PatD 43.55, LumD 30.87 = +184% vs 26 GB full; opens sunlit window on clockmaker s5004!)."),
+        ("r1_M100_basin", "★ 9.1 MB R1 (2,888×) -> Basin Auto-Spread", "winner", "Highest overall DINO (19.75; clockmaker 26.47), sharpest (lap 14.82), fastest (3.62s)!"),
+    ]:
+        m = j13.get("suite_a", {}).get(ak, {})
+        e13a_arms.append(_arm(ak, lbl, grp, desc, speed=m.get("s_per_img"), dino=m.get("dino_div"),
+                              pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_rms")))
+    suites.append(build_sliced_suite(
+        out_root, "krea2_exp13_synergy_seeds", "Krea 2 (13B Full-Weight)", "Unclamp & Truth Table",
+        "Exp 13A · 13B Krea 2 Chained MAIDialTurboUnclamp → MAIDialBasinRack Synergy (4 Seeds)",
+        "Live shipped V3 nodes chained on BF16 krea-2-raw: R4 M=0.25 -> Basin hits LumD +184% vs 26 GB full while restoring sharpness, and 9.1 MB R1 -> Basin hits top DINO 19.75!",
+        "1/1", "Seed", s5,
+        [["speed","s/img ↓",2,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False]],
+        e13a_arms,
+        [("clockmaker", "65-Word Clockmaker", "exp13_krea2_unclamp_basin_synergy/exp13_krea2_synergy_seeds_clockmaker.jpg", 240, 56, 320, 320),
+         ("beach", "Sunset Beach Woman", "exp13_krea2_unclamp_basin_synergy/exp13_krea2_synergy_seeds_beach.jpg", 240, 56, 320, 320)],
+        default_a="r4_M025_basin", default_b="r4_M100",
+    ))
+
+    # 5C: Exp 13B — Fixed-Seed 8-Corner Proof M=1.0 Suppresses External Steering
+    e13b_arms = []
+    for ak, lbl, grp, desc in [
+        ("r4_M100_8c", "31 MB R4 (M=1.0) + B17/20/23 8-Corners", "baseline", "Clamped M=1.0 suppresses fixed-seed Clockmaker 8-corner DINO to 13.10."),
+        ("r4_M025_8c", "★ 31 MB R4 (M=0.25) -> B17/20/23 8-Corners (+43%!)", "winner", "Same basin file & seed s5001: dropping M=1.0->0.25 jumps Clockmaker 8-corner DINO +43% (13.10->18.67)!"),
+        ("r1_M100_8c", "★ 9.1 MB R1 (2,888×) -> B17/20/23 8-Corners", "winner", "Matches/beats unclamped R4 (DINO 12.47, PatD 21.81, lap 15.00) because Rank-1 strips secondary mean bias!"),
+    ]:
+        m = j13.get("suite_b_8corners", {}).get(ak, {})
+        e13b_arms.append(_arm(ak, lbl, grp, desc, speed=m.get("s_per_img"), dino=m.get("dino_div"),
+                              pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_rms")))
+    suites.append(build_sliced_suite(
+        out_root, "krea2_exp13_synergy_8c", "Krea 2 (13B Full-Weight)", "Unclamp & Truth Table",
+        "Exp 13B · Proof M=1.0 Suppresses Fixed-Seed Basin Steering (s5001 2³=8 Corners)",
+        "Exact controlled ablation on locked seed s5001 & identical krea2_b17_20_23 basin: M=0.25 jumps Clockmaker DINO +43%, and 9.1 MB R1 matches it at lap 15.00!",
+        "1/1", "Corner", c8,
+        [["speed","s/img ↓",2,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False]],
+        e13b_arms,
+        [("clockmaker", "65-Word Clockmaker (s5001)", "exp13_krea2_unclamp_basin_synergy/exp13_krea2_synergy_8corners_clockmaker.jpg", 240, 56, 280, 280),
+         ("beach", "Sunset Beach Woman (s5001)", "exp13_krea2_unclamp_basin_synergy/exp13_krea2_synergy_8corners_beach.jpg", 240, 56, 280, 280)],
+        default_a="r4_M025_8c", default_b="r4_M100_8c",
+    ))
+
+    # 5D: Exp 14 — 529 KB DeTangle Zero-Hook Krea 2 Kohya Basin LoRAs (Vanilla Loader!)
+    e14_arms = []
+    for ak, lbl, grp, desc in [
+        ("unreg_all4", "Unreg Kohya LoRAs (vanilla loader, no suppress)", "baseline", "Unregularized LoRAs drift 69% further from Step-1 ceiling (Clockmaker MAE 6.87)."),
+        ("detangle_all4_0hooks", "★ DeTangle 529 KB (Vanilla Loader, 0 HOOKS! 17.2× quiet)", "winner", "Loaded via plain comfy.sd.load_lora_for_models (3/3 keys, 0 hooks!): -41% pixel drift vs unreg, 91% of BasinRack Clockmaker DINO!"),
+        ("detangle_step1_only", "DeTangle 529 KB (explicit Step-1 gate)", "reference", "Explicit runtime-gated Step-1 reference ceiling (visual twin of Row 2)."),
+        ("residual_ref", "MAIDialBasinRack Residual Ceiling (s=2.5)", "basin", "Explicit 4x4 spatial tensor ceiling (stronger on dense beach landscapes)."),
+    ]:
+        m = j14.get("live_metrics", {}).get(ak, {})
+        e14_arms.append(_arm(ak, lbl, grp, desc, dino=m.get("dino_div"), pat=m.get("patch_div"),
+                             lum=m.get("lum_div"), lap=m.get("lap_rms")))
+    suites.append(build_sliced_suite(
+        out_root, "krea2_exp14_detangle_529kb", "Krea 2 (13B Full-Weight)", "Zero-Hook DeTangle",
+        "Exp 14 · 529 KB DeTangle Zero-Hook Krea 2 Kohya Basin LoRAs (17.2× Quiet, Vanilla Loader!)",
+        "Completes the 3-family DeTangle zero-hook trifecta (265 KB MOSS / 463 KB H3 / 529 KB Krea 2): vanilla load_lora_for_models matches explicit Step-1 gating cleanly!",
+        "1/1", "Corner", c8,
+        [["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False]],
+        e14_arms,
+        [("clockmaker", "65-Word Clockmaker (s5001)", "exp14_krea2_compiled_basin_loras/exp14_krea2_detangle_8corners_clockmaker.jpg", 240, 56, 280, 280),
+         ("beach", "Sunset Beach Woman (s5001)", "exp14_krea2_compiled_basin_loras/exp14_krea2_detangle_8corners_beach.jpg", 240, 56, 280, 280)],
+        default_a="detangle_all4_0hooks", default_b="unreg_all4",
+    ))
+
+    # 5E: Exp 15 — Depth-Factorized 2x2 Double Dissociation (Early B06-14 vs Hybrid vs Late B17-23)
+    e15_arms = []
+    for ak, lbl, grp, desc in [
+        ("early_B6_10_14", "★ Early-Mid B06+10+14 (21–50% · Global Camera/Coastline)", "winner", "Sits on Krea 2's B07-09 spatial PR cliff (0.608): Beach PatD +41%, LumD 3.65x — c7 (+++) mirrors entire coastline left<->right!"),
+        ("hybrid_B8_14_20", "Hybrid B08+14+20 (29–71% depth bridge)", "basin", "Mid-span compromise across both bottlenecks."),
+        ("late_B17_20_23", "★ Late B17+20+23 (61–82% · Studio Lighting & Props)", "winner", "Sits on B23 AdaLN peak: Clockmaker PatD +25%, LumD 2.65x (sunlit ivory <-> dark chiaroscuro & lamp swaps)!"),
+    ]:
+        m = j15.get("depth_ablation_8corners", {}).get(ak, {})
+        bp = m.get("per_prompt", {})
+        e15_arms.append(_arm(ak, lbl, grp, desc, speed=m.get("s_per_img"),
+                             beach_pat=bp.get("beach", {}).get("patch_div"), beach_lum=bp.get("beach", {}).get("lum_div"),
+                             clk_pat=bp.get("clockmaker", {}).get("patch_div"), clk_lum=bp.get("clockmaker", {}).get("lum_div"),
+                             lap=m.get("lap_rms")))
+    suites.append(build_sliced_suite(
+        out_root, "krea2_exp15_depth_dissoc", "Krea 2 (13B Full-Weight)", "Basins & 2D Depth",
+        "Exp 15 · Krea 2 Depth-Factorized 2×2 Double Dissociation (Select c7 on Beach to see Coastline Mirror!)",
+        "Early-Mid B06+10+14 owns global landscape/coastline geometry (+41% PatD, 3.65× LumD), while Late B17+20+23 owns studio lighting & props (+25% PatD, 2.65× LumD)!",
+        "1/1", "Corner", c8,
+        [["beach_pat","Beach PatD ↑",2,False],["beach_lum","Beach LumD ↑",2,False],["clk_pat","Clock PatD ↑",2,False],["clk_lum","Clock LumD ↑",2,False],["lap","Sharp ↑",2,False]],
+        e15_arms,
+        [("beach", "Sunset Beach Woman (try c7!)", "exp15_krea2_full_pr_atlas/exp15_krea2_depth_8corners_beach.jpg", 240, 56, 280, 280),
+         ("clockmaker", "65-Word Clockmaker (s5001)", "exp15_krea2_full_pr_atlas/exp15_krea2_depth_8corners_clockmaker.jpg", 240, 56, 280, 280)],
+        default_a="early_B6_10_14", default_b="late_B17_20_23",
+    ))
+
+    # 5F: Exp 16B — Live 4x4 2D Orthogonal Depth-Factorized Control Grid
+    e16_cols = [("col_c0", "Late c0 (--- Sunlit)"), ("col_c1", "Late c1 (+-- Golden)"),
+                ("col_c3", "Late c3 (++- Moody)"), ("col_c7", "Late c7 (+++ Noir)")]
+    e16_arms = [
+        _arm("row_c0", "Early B06–14 c0 (---)", "basin", "Left-cliff coastline / wide desk framing."),
+        _arm("row_c2", "Early B06–14 c2 (-+-)", "basin", "Shifted wave angle / mid desk framing."),
+        _arm("row_c6", "Early B06–14 c6 (-++)", "basin", "High pier horizon / tighter framing."),
+        _arm("row_c7", "★ Early B06–14 c7 (+++ Mirrored Coastline!)", "winner", "Mirrors entire Pacific beach & pier left-to-right across ALL 4 Late columns while Columns independently turn pose & gaze!"),
+    ]
+    suites.append(build_sliced_suite(
+        out_root, "krea2_exp16b_2d_grid", "Krea 2 (13B Full-Weight)", "Basins & 2D Depth",
+        "Exp 16B · Live 4×4 2D Orthogonal Camera × Lighting Grid (Compare Row c7 vs c0 across Late Cols!)",
+        "Chains Early B06+10+14 (Arm A/B rows) -> Late B17+20+23 (Col pills) on locked seed s5001: Beach DINO 12.11 (+83%), Clockmaker DINO 20.93 (new Krea 2 record!).",
+        "1/1", "Late Lighting Col", e16_cols,
+        [],
+        e16_arms,
+        [("beach", "Sunset Beach Woman (2D Grid)", "exp16_five_family_and_2d_grid/exp16b_krea2_2d_grid_beach.jpg", 240, 56, 320, 320),
+         ("clockmaker", "65-Word Clockmaker (2D Grid)", "exp16_five_family_and_2d_grid/exp16b_krea2_2d_grid_clockmaker.jpg", 240, 56, 320, 320)],
+        default_a="row_c7", default_b="row_c0",
+    ))
+
+    # 5G: Exp 12 — Standalone MAIDialBasinRack on Merged 1.91s int8_convrot Krea 2 Turbo
+    e12_arms = []
+    for ak, lbl, grp, desc in [
+        ("krea2_turbo_base", "Merged int8 Krea 2 Turbo Base (1.91s)", "baseline", "Stock merged 1.91 s/img Krea 2 Turbo baseline."),
+        ("krea2_basin_as15", "+ BasinRack Auto-Spread (s=1.5)", "basin", "Gentle lighting/framing spread with zero sharpness loss."),
+        ("krea2_basin_as25", "★ + BasinRack Auto-Spread (s=2.5, 1.96s)", "winner", "Lifts LumD 10.87->16.21 (+49%) & DINO 10.52->11.99 at identical sharpness (lap 13.43)!"),
+        ("krea2_basin_as35", "+ BasinRack Auto-Spread (s=3.5, +59% LumD)", "basin", "Widest standalone merged spread (PatD 37.34, LumD 17.29)."),
+    ]:
+        m = j12.get("suite_a", {}).get(ak, {})
+        e12_arms.append(_arm(ak, lbl, grp, desc, speed=m.get("s_per_img"), dino=m.get("dino_div"),
+                             pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_rms")))
+    suites.append(build_sliced_suite(
+        out_root, "krea2_exp12_merged", "Krea 2 (13B Full-Weight)", "Basins & 2D Depth",
+        "Exp 12 · Standalone MAIDialBasinRack on Merged 1.91s int8_convrot Krea 2 Turbo",
+        "Proves B17+20+23 Auto-Spread works on a completely merged quantized Krea 2 checkpoint (1.96 s/img, zero sharpness drop) even without raw weights.",
+        "1/1", "Seed", s5,
+        [["speed","s/img ↓",2,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False]],
+        e12_arms,
+        [("beach", "Sunset Beach Woman", "exp12_krea2_basins/exp12_krea2_autospread_beach.jpg", 240, 56, 320, 320),
+         ("clockmaker", "65-Word Clockmaker", "exp12_krea2_basins/exp12_krea2_autospread_clockmaker.jpg", 240, 56, 320, 320)],
+        default_a="krea2_basin_as25", default_b="krea2_turbo_base",
+    ))
+
+    # 5H: Q9 — Live ComfyUI MAIDialTurboUnclamp Node Parity on 13B BF16 krea-2-raw
+    q9_arms = []
+    for ak, lbl, grp, mb, desc in [
+        ("node_krea2_r1_M100", "★ Node: 9.1 MB R1 (2,888×, 3.53s, DINO 21.53)", "winner", 9.1, "Live shipped MAIDialTurboUnclamp V3 node: sharpest (lap 14.71) & top DINO (21.53)!"),
+        ("node_krea2_r4_M100", "Node: 31.0 MB R4 (M=1.0 baseline, 3.64s)", "baseline", 31.0, "Clamped R4 live node control (DINO 15.97, LumD 17.20)."),
+        ("node_krea2_r4_M025", "★ Node: 31.0 MB R4 (M=0.25, LumD +63%!)", "winner", 31.0, "Live causal M-unclamp through ComfyUI V3 node: PatD 36.81->42.39, LumD 17.20->28.12!"),
+    ]:
+        m = jq9.get("arms", {}).get(ak, {})
+        q9_arms.append(_arm(ak, lbl, grp, desc, size_mb=mb, speed=m.get("s_per_img"), dino=m.get("dino_div"),
+                            pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_rms")))
+    suites.append(build_sliced_suite(
+        out_root, "krea2_q9_live_node", "Krea 2 (13B Full-Weight)", "Unseen OOD & Live Nodes",
+        "Q9 · Live ComfyUI MAIDialTurboUnclamp V3 Node Parity on 13B BF16 Krea 2",
+        "End-to-end live `comfy.sample.sample` parity proving the shipped 3-family V3 node auto-detects Krea 2 (28 blocks) and delivers 9.1 MB R1 + M=0.25 live.",
+        "1/1", "Seed", s5,
+        [["size_mb","MB ↓",1,True],["speed","s/img ↓",2,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False]],
+        q9_arms,
+        [("beach", "Sunset Beach Woman", "q9_krea2_node_parity/q9_krea2_node_beach.jpg", 240, 56, 320, 320),
+         ("clockmaker", "65-Word Clockmaker", "q9_krea2_node_parity/q9_krea2_node_clockmaker.jpg", 240, 56, 320, 320)],
+        default_a="node_krea2_r4_M025", default_b="node_krea2_r4_M100",
+    ))
+
+    # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
+    speedup_rows = [
+        {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
+         "orig_mb": 1134.0, "new_mb": 1.83, "comp_x": 620.0, "orig_s": 1.78, "new_s": 0.98, "speed_x": 1.82,
+         "metric_note": "20 OOD prompts: 82% Teacher DINO gap closed, ΔCLIP -0.02, sharper lap 14.23 vs 13.79"},
+        {"model": "MOSS-Image (5B)", "arm": "4.47 MB FP32 R1 B21–41 + M=0.00 (4s Max)", "suite": "moss_exp17_ood20",
+         "orig_mb": 1134.0, "new_mb": 4.47, "comp_x": 254.0, "orig_s": 1.78, "new_s": 1.04, "speed_x": 1.71,
+         "metric_note": "20 OOD prompts: 89% Teacher DINO gap closed, CLIP 30.10 (beats full 30.06!)"},
+        {"model": "MOSS-Image (5B)", "arm": "5-Step Quality Graft (R1 M=0.25 -> 8s R4)", "suite": "moss_exp17_ood20",
+         "orig_mb": 1134.0, "new_mb": 4.47, "comp_x": 254.0, "orig_s": 1.78, "new_s": 1.61, "speed_x": 1.11,
+         "metric_note": "STILL faster than 4-step 1.13 GB full while jumping sharpness +26% (lap 17.34)!"},
+        {"model": "MOSS-Image (5B)", "arm": "1.01 MB FFN-Only R1 B25–41 (Beach Extreme)", "suite": "moss_exp3b_4s_speedup",
+         "orig_mb": 1134.0, "new_mb": 1.01, "comp_x": 1122.0, "orig_s": 1.91, "new_s": 0.91, "speed_x": 2.10,
+         "metric_note": "1,122× compression & 2.10× live speedup (attention LoRA completely dropped!)"},
+        {"model": "MiniMax-H3 Video (50-blk)", "arm": "3.91 MB BF16 R1 B28–49 (LightX2V 4s, 39f)", "suite": "h3_exp6b_speedup",
+         "orig_mb": 1865.6, "new_mb": 3.91, "comp_x": 477.0, "orig_s": 5.88, "new_s": 3.55, "speed_x": 1.66,
+         "metric_note": "39-frame 832×480 video: 1.66× faster with smooth motion (mot 11.09, tCos 0.857)"},
+        {"model": "Pika H3 Flex (6-step Video)", "arm": "21.4 MB BF16 R4 B20–49 (6s, 39f)", "suite": "pika_exp8a_speedup",
+         "orig_mb": 1956.0, "new_mb": 21.4, "comp_x": 91.4, "orig_s": 9.04, "new_s": 6.28, "speed_x": 1.44,
+         "metric_note": "1.44× faster while BEATING 1.96 GB full on DINO, PatD (57.8 vs 55.9) & motion (5.55)!"},
+        {"model": "Pika H3 Flex (6-step Video)", "arm": "3.9 MB BF16 R1 B28–49 (6s, 39f)", "suite": "pika_exp8a_speedup",
+         "orig_mb": 1956.0, "new_mb": 3.9, "comp_x": 501.5, "orig_s": 9.04, "new_s": 5.78, "speed_x": 1.56,
+         "metric_note": "500× smaller, 1.56× faster with crisp 39-frame temporal motion (5.58)"},
+        {"model": "MiniMax-H3-Image (Native 6s PDD)", "arm": "Zero-Shot Video Basin (6.58 MB)", "suite": "h3img_exp8b_vid2img",
+         "orig_mb": 6.58, "new_mb": 6.58, "comp_x": 1.0, "orig_s": 1.07, "new_s": 1.07, "speed_x": 1.00,
+         "metric_note": "0% overhead, 0 image rollouts: lifts DINO 26.1 -> 28.9, mirrors Beach coastline at lap 35.5"},
+        {"model": "Krea 2 (13B Full-Weight)", "arm": "9.1 MB Extracted R1 (Zero Retraining!)", "suite": "krea2_exp11_extract_unclamp",
+         "orig_mb": 26280.0, "new_mb": 9.1, "comp_x": 2888.0, "orig_s": 3.64, "new_s": 3.62, "speed_x": 1.01,
+         "metric_note": "2,888× smaller than 26.28 GB diff! Sharper than full (lap 14.69 vs 13.43) + 2× DINO!"},
+        {"model": "Krea 2 (13B Full-Weight)", "arm": "31.0 MB Extracted R4 + M=0.25 -> Basin", "suite": "krea2_exp13_synergy_seeds",
+         "orig_mb": 26280.0, "new_mb": 31.0, "comp_x": 847.7, "orig_s": 3.90, "new_s": 3.90, "speed_x": 1.00,
+         "metric_note": "848× smaller + LumD +184% vs 26 GB full (opens sunlit side window on clockmaker s5004)"},
+        {"model": "DeTangle Zero-Hook LoRAs (3 Families)", "arm": "265 KB MOSS / 463 KB H3 / 529 KB Krea 2", "suite": "h3_exp10_detangle_463kb",
+         "orig_mb": 6.58, "new_mb": 0.46, "comp_x": 14.3, "orig_s": 3.55, "new_s": 3.55, "speed_x": 1.00,
+         "metric_note": "0 activation hooks! Self-gates 10.3× (MOSS), 53.6× (H3), 17.2× (Krea 2) in vanilla LoRA loaders"},
+        {"model": "Wan 14B & Qwen-Image (4th & 5th Families)", "arm": "Zero-Sample MI: Wan R256 (2.5 GB) & Qwen 60-blk (1.7 GB)", "suite": "", "atlas_id": "exp16a_5fam",
+         "orig_mb": 2498.0, "new_mb": 16.0, "comp_x": 156.0, "orig_s": 0.0, "new_s": 0.0, "speed_x": 1.00,
+         "metric_note": "Click to open 5-Family MI plot! Wan hits PR floor at ReDiverse b*=28; Qwen hits PR=1.27 (90.5% E@r1) & 7.5× peak at B51"},
+    ]
+
+    # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
+    atlas_raw = [
+        ("exp17_pareto", "MOSS-Image (5B)", "Unseen OOD & Live Nodes", "Exp 17 · 20 Unseen OOD Pareto (CLIP-ViT-L/14 + DINOv2)", "exp17_unseen20_clip_pareto/exp17_unseen20_pareto.png", "440 renders: 82–89% Teacher diversity gap closed on a flat CLIPScore line (Δ=-0.02); 5s Graft +26% sharper."),
+        ("exp17_show", "MOSS-Image (5B)", "Unseen OOD & Live Nodes", "Exp 17 · 6 Unseen OOD Prompts Eyeball Sheet", "exp17_unseen20_clip_pareto/exp17_unseen6_showcase_s9101.jpg", "BOULANGERIE 1924, NEW ORLEANS, greenhouse, glassblower, red fox, vinyl loft."),
+        ("q15_live", "All 5 Families", "Unseen OOD & Live Nodes", "Q15 · All 4 Shipped 3-Family Example Workflows (4/4 PASS)", "q15_workflow_smoke/q15_all4_workflows_verified.jpg", "Live end-to-end ComfyUI execution proof across MOSS 4s, MOSS 5s Graft, H3 Video & Krea 2 Dual Basins."),
+        ("q15_h3strip", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Q15 · Live H3 Shipped Workflow 39-Frame Strip", "q15_workflow_smoke/h3_vid_strip.jpg", "Smooth f0->f19->f38 sunlit Swiss clockmaker animation rendered directly by dials_h3_turbo_unclamp_video_basins_api.json."),
+        ("q9_krea2", "Krea 2 (13B Full-Weight)", "Unseen OOD & Live Nodes", "Q9 · Live ComfyUI MAIDialTurboUnclamp Parity on 13B Krea 2", "q9_krea2_node_parity/q9_krea2_node_clockmaker.jpg", "Live 3-family V3 node auto-detects Krea 2 (28-blk): 9.1 MB R1 hits DINO 29.43, R4 M=0.25 lifts LumD +63%."),
+        ("exp16a_5fam", "All 5 Families", "5-Family MI", "Exp 16A · Five Independent DiT Families Universal Law", "exp16_five_family_and_2d_grid/exp16a_five_family_mi.png", "Wan 14B R256 floor at ReDiverse b*=28; Qwen-Image 60-blk PR=1.27 (90.5% E@r1) & 7.5x img peak at B51."),
+        ("exp16b_beach", "Krea 2 (13B Full-Weight)", "Basins & 2D Depth", "Exp 16B · Krea 2 4×4 2D Camera × Pose Grid (Beach)", "exp16_five_family_and_2d_grid/exp16b_krea2_2d_grid_beach.jpg", "Row 4 mirrors Pacific coastline across all 4 Late pose/dress columns (+83% DINO)."),
+        ("exp16b_clock", "Krea 2 (13B Full-Weight)", "Basins & 2D Depth", "Exp 16B · Krea 2 4×4 2D Framing × Lighting Grid (Clockmaker)", "exp16_five_family_and_2d_grid/exp16b_krea2_2d_grid_clockmaker.jpg", "New Krea 2 locked-seed record (DINO 20.93, lap 11.66): Cols sweep sunlit -> golden -> chiaroscuro -> noir."),
+        ("exp15_atlas", "Krea 2 (13B Full-Weight)", "5-Family MI", "Exp 15 · Krea 2 Full 28-Block Bimodal PR Atlas", "exp15_krea2_full_pr_atlas/exp15_krea2_28block_pr_atlas.png", "Primary Early-Mid spatial cliff at B07–09 (sp_PR 0.608) + Secondary Late AdaLN dip at B22–24 (0.717)."),
+        ("exp15_beach", "Krea 2 (13B Full-Weight)", "Basins & 2D Depth", "Exp 15 · Krea 2 Depth Double Dissociation (Beach)", "exp15_krea2_full_pr_atlas/exp15_krea2_depth_8corners_beach.jpg", "Early B06–14 mirrors entire Pacific coastline & pier on c7 (+41% PatD, 3.65x LumD)."),
+        ("exp15_clock", "Krea 2 (13B Full-Weight)", "Basins & 2D Depth", "Exp 15 · Krea 2 Depth Double Dissociation (Clockmaker)", "exp15_krea2_full_pr_atlas/exp15_krea2_depth_8corners_clockmaker.jpg", "Late B17–23 dominates studio lighting & props (+25% PatD, 2.65x LumD)."),
+        ("exp14_clock", "Krea 2 (13B Full-Weight)", "Zero-Hook DeTangle", "Exp 14 · 529 KB Zero-Hook Krea 2 Kohya Basin LoRAs (Clockmaker)", "exp14_krea2_compiled_basin_loras/exp14_krea2_detangle_8corners_clockmaker.jpg", "Vanilla load_lora_for_models (0 hooks!) matches explicit Step-1 gating (-41% drift, up to 17.2x quiet)."),
+        ("exp13_seeds", "Krea 2 (13B Full-Weight)", "Unclamp & Truth Table", "Exp 13 · Krea 2 Chained Unclamp -> BasinRack Synergy (Seeds)", "exp13_krea2_unclamp_basin_synergy/exp13_krea2_synergy_seeds_clockmaker.jpg", "R4 M=0.25 -> Basin opens sunlit window on s5004 (LumD 44.36); 9.1 MB R1 hits DINO 26.47."),
+        ("exp13_8c", "Krea 2 (13B Full-Weight)", "Unclamp & Truth Table", "Exp 13 · Proof M=1.0 Suppresses Fixed-Seed Basin Steering", "exp13_krea2_unclamp_basin_synergy/exp13_krea2_synergy_8corners_clockmaker.jpg", "Dropping M=1.0->0.25 jumps Clockmaker 8-corner DINO +43% on the exact same basin file."),
+        ("exp12_8c", "Krea 2 (13B Full-Weight)", "Basins & 2D Depth", "Exp 12 · Standalone BasinRack on Merged 1.91s Krea 2 Turbo", "exp12_krea2_basins/exp12_krea2_8corners_full_turbo.jpg", "Zero sharpness drop on merged int8_convrot (+59% LumD), confirming dynamic M-unclamp wins."),
+        ("exp11_beach", "Krea 2 (13B Full-Weight)", "Speedup & Compression", "Exp 11 · Zero-Retraining 9.0 MB Krea 2 R1 Extraction (Beach)", "exp11_krea2_live/exp11_krea2_beach_compare.jpg", "2,915x smaller than 26.28 GB: turns blurry base raw into crisp 4s photography (lap 14.69 vs 13.43 full)."),
+        ("exp11_clock", "Krea 2 (13B Full-Weight)", "Speedup & Compression", "Exp 11 · Zero-Retraining 9.0 MB Krea 2 R1 & M-Unclamp (Clockmaker)", "exp11_krea2_live/exp11_krea2_clockmaker_compare.jpg", "Breaks 26 GB full Turbo green-lamp clone lock (+65% DINO on R16 M=0, 2x DINO on 9 MB R1)."),
+        ("exp9_prof", "Krea 2 (13B Full-Weight)", "5-Family MI", "Exp 9 · Full-Weight 13B Krea 2 Weight-Diff MI (No LoRA!)", "exp9_krea2_mi/exp9_krea2_block_profiles.png", "Spontaneous full-weight collapse to PR=6.8–13.0 (E@r1->0.68) & Step-1 kick peaking at B23 (82%)."),
+        ("exp9_adaln", "Krea 2 (13B Full-Weight)", "5-Family MI", "Exp 9 · Krea 2 Step-1 AdaLN Lock-On Curves", "exp9_krea2_mi/exp9_krea2_adaln_curves.png", "Monotonic v1 alignment toward sigma=1.0 (7.6–28.8 sigma), identical between BF16 s71 & FP8 Turbo."),
+        ("exp10_h3", "MiniMax-H3 Video (50-blk)", "Zero-Hook DeTangle", "Exp 10 · 463 KB Zero-Hook H3 Video LoRAs (53.6× Quiet!)", "exp10_h3_compiled_basin_loras/exp10_h3_8corners_clockmaker_vid.jpg", "0 hooks active all 4 steps matches explicit gating pixel-for-pixel & eliminates -14% motion freeze."),
+        ("exp10_tmp", "MiniMax-H3 Video (50-blk)", "Zero-Hook DeTangle", "Exp 10 · H3 0-Hook Video Temporal Filmstrip (f0->f19->f38)", "exp10_h3_compiled_basin_loras/exp10_h3_temporal_c0_vs_c7_clockmaker_vid.jpg", "Crisp 39-frame motion across two distinct studio basins with plain Kohya LoRAs."),
+        ("exp8b_8c", "MiniMax-H3-Image (Native 6s PDD)", "Basins & 2D Depth", "Exp 8B · Zero-Shot Video -> Image Basin Transfer (8-Corners)", "exp8_pika_and_h3_image/exp8b_h3img_8corners_video_to_image.jpg", "Video-compiled Exp 6C basin mirrors the Sunset Beach coastline left<->right on native PDD H3-Image (lap 35.5)!"),
+        ("exp8a_pika", "Pika H3 Flex (6-step Video)", "Speedup & Compression", "Exp 8A · Pika H3 Flex (1,956 MB -> 21 MB, 1.44× Faster)", "exp8_pika_and_h3_image/exp8a_pika_knight_vid_seeds.jpg", "21 MB R4 beats 1.96 GB full on layout & motion; zero-shot H3 basin flips s6001 to sunlit clearing."),
+        ("exp8a_tmp", "Pika H3 Flex (6-step Video)", "Speedup & Compression", "Exp 8A · Pika H3 Flex 39-Frame Temporal Filmstrip", "exp8_pika_and_h3_image/exp8a_pika_clockmaker_vid_temporal_s6001.jpg", "Smooth 39f workshop motion on 21 MB R4 (6.28s vs 9.04s full)."),
+        ("exp6c_8c", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 6C · Zero-Base-Rollout H3 Cross-Turbo PCA Video Basins", "exp6c_h3_cross_turbo_basins/exp6c_h3_8corners_clockmaker_vid.jpg", "Compiled from 8 H3 Turbo LoRAs in 127s (0 teacher rollouts): DINO 20.10, PatD 37.00, lap 16.51."),
+        ("exp6c_tmp", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 6C · H3 PCA Video Temporal Filmstrip (c0 vs c7)", "exp6c_h3_cross_turbo_basins/exp6c_h3_temporal_c0_vs_c7_clockmaker_vid.jpg", "Distinct dome vs hood lamps & outfits on same seed with smooth gear-lifting animation."),
+        ("exp6b_tmp", "MiniMax-H3 Video (50-blk)", "Speedup & Compression", "Exp 6B · Live 39f H3 Video (1.87 GB -> 3.91 MB, 1.66× Faster)", "exp6b_h3_truth_table/exp6b_h3_clockmaker_vid_temporal_s6001.jpg", "477x compression runs 1.66x faster (3.55s vs 5.88s) with full smooth 39f motion."),
+        ("exp6b2_s12", "MiniMax-H3 Video (50-blk)", "Unclamp & Truth Table", "Exp 6B-2 · H3 shift_video=12.0 Horizon Ablation", "exp6b_h3_truth_table/exp6b2_h3_shift12_knight_seeds.jpg", "gate_steps=2-3 M=0 lifts DINO +37% without naive scale=0 motion loss."),
+        ("exp6_mi", "MiniMax-H3 Video (50-blk)", "5-Family MI", "Exp 6 · MiniMax-H3 50-Block MI (Literal PR=1.00 & B43–44 Peak)", "exp6_h3_mi/exp6_h3_block_profiles.png", "Literal Rank-1 collapse past B26; zero-sampling kick peaks right at ReDiverse B45!"),
+        ("exp6_adaln", "MiniMax-H3 Video (50-blk)", "5-Family MI", "Exp 6 · H3 Modality-Selective AdaLN Alignment (video>text>audio)", "exp6_h3_mi/exp6_h3_adaln_curves.png", "Rank-1 detectors lock 39–48 sigma onto video modulation vectors."),
+        ("exp7_moss", "MOSS-Image (5B)", "Zero-Hook DeTangle", "Exp 7 · 265 KB DeTangle Zero-Hook MOSS LoRAs (Clockmaker)", "exp7_compiled_basin_loras/exp7_8corners_clockmaker.jpg", "All-4-step 0-hook Row 2 matches explicit Step-1 gating & beats residual on sharpness."),
+        ("exp7_cafe", "MOSS-Image (5B)", "Zero-Hook DeTangle", "Exp 7 · 265 KB Zero-Hook Text Hygiene (OPEN 24H Cafe Sign)", "exp7_compiled_basin_loras/exp7_8corners_cafe_sign.jpg", "Eliminates double-chalkboard late-step leakage seen in unregularized Row 1."),
+        ("exp5_models", "MOSS-Image (5B)", "Basins & 2D Depth", "Exp 5 · Community MOSS Turbo Checkpoints Basin Diversity", "exp5_cross_turbo/sheets/exp5_models_clockmaker.jpg", "Shows independent MOSS Turbo distillations converge to distinct local minima (basis for Cross-Turbo PCA)."),
+        ("exp5_8c", "MOSS-Image (5B)", "Basins & 2D Depth", "Exp 5 · MOSS Cross-Turbo PCA 8-Corners (0 Base Rollouts)", "exp5_cross_turbo/sheets/exp5_cross_turbo_permute_8corners.jpg", "First zero-base-rollout Cross-Turbo PCA 8-corner basin traversal."),
+        ("exp4a_mi", "MOSS-Image (5B)", "5-Family MI", "Exp 4A · MOSS-Image 42-Block MI & B34 Step-1 AdaLN Peak", "exp4a_weight_mi/mi_block_profiles.png", "Zero-sampling analytical kick peaks at B34 (81% depth) — exact empirical collapsed block!"),
+        ("exp4b_pr", "MOSS-Image (5B)", "5-Family MI", "Exp 4B · 4-Step MOSS PR Cliff Atlas (b*=34 Confirmed)", "exp4b_adaln_and_4step/pr_atlas_4step_plot.png", "Empirical participation-ratio cliff lands at B34 matching Exp 4A's zero-sampling prediction."),
+        ("exp4b_graft", "MOSS-Image (5B)", "Speedup & Compression", "Exp 4B · 5-Step Quality Graft Discovery (4s R1 -> 8s R4)", "exp4b_adaln_and_4step/sheets/exp4b_stepalign_clockmaker.jpg", "Grafting 4s Step-1 kick onto 8s R4 late refinement delivers sharper output faster than 4s full."),
+        ("exp4c_tt", "MOSS-Image (5B)", "Unclamp & Truth Table", "Exp 4C · MOSS 2³ AdaLN Boolean Truth Table (Clockmaker)", "exp4c_truth_table/sheets/exp4c_truth_clockmaker.jpg", "Causal proof that S=1 is sharpness and M=1 is clone collapse."),
+        ("exp3b_4s", "MOSS-Image (5B)", "Speedup & Compression", "Exp 3B · MOSS 4-Step Min-Rank Speedup Sheet (Clockmaker)", "exp3b_minrank/sheets/exp3b_4step_sft_akhaliq_clockmaker.jpg", "Full 13-arm block & projection pruning matrix down to 1.01 MB (2.1x speedup)."),
+        ("exp3a_par", "MOSS-Image (5B)", "Basins & 2D Depth", "Exp 3A · MOSS Pareto Multi-Block Steering vs Step-1 Scaling", "exp3a_pareto/sheets/exp3a_clockmaker.jpg", "Systematic Pareto comparison of early Step-1 relaxations vs B26/30/34 counterfactual basins."),
+        ("exp2_8c", "MOSS-Image (5B)", "Basins & 2D Depth", "Exp 2 · First Counterfactual PR Basin 8-Corner Traversal", "exp2/sheets/exp2_permute_8corners.jpg", "Original proof that orthogonalized Step-1 counterfactual bases traverse 8 crisp local minima."),
+        ("exp1_pr", "MOSS-Image (5B)", "5-Family MI", "Exp 1 · 8-Step MOSS Counterfactual PR & Suppression Atlas", "exp1/pr_atlas_plot.png", "First empirical discovery of the late-mid PR cliff and Step-1 suppression score γ_k."),
+        ("exp0_r4", "MOSS-Image (5B)", "Speedup & Compression", "Exp 0 · Rank-4 SVD Split Sanity Check (Baseline Entanglement)", "exp0/sheets/exp0_wizard.jpg", "Where it all started: SVD-splitting R1..R4 proves raw weight space entangles velocity & attractor tilt."),
+        ("q1_port", "MOSS-Image (5B)", "Unseen OOD & Live Nodes", "Q1 · Resolution-Agnostic 832×1216 Portrait Auto-Spread", "q1_comfy_node_parity/q1_portrait_832x1216_autospread.jpg", "4x4 spatial basin calibrated at 1024x1024 scales cleanly to non-square portraits (PatD 33.4->45.4)."),
+        ("beach_all", "MOSS-Image (5B)", "Speedup & Compression", "Beach Showcase · Full 8-Arm × 4-Seed Sunset Beach Sheet", "pages_beach_showcase/beach_seeds_compare.jpg", "Side-by-side overview of all 8 Sunset Beach arms (1.13 GB Full vs 1.83 MB Winner vs 5s Graft vs Teacher)."),
+    ]
+    atlas_rows = []
+    for aid, mdl, cls, title, rel, desc in atlas_raw:
+        if (out_root / rel).is_file():
+            atlas_rows.append({"id": aid, "model": mdl, "exp_class": cls, "title": title, "src": rel, "desc": desc})
+
+    return {
+        "models": ["All Models", "MOSS-Image (5B)", "MiniMax-H3 Video (50-blk)", "Pika H3 Flex (6-step Video)", "MiniMax-H3-Image (Native 6s PDD)", "Krea 2 (13B Full-Weight)"],
+        "exp_classes": ["All Classes", "Speedup & Compression", "Unclamp & Truth Table", "Basins & 2D Depth", "Zero-Hook DeTangle", "Unseen OOD & Live Nodes"],
+        "suites": suites,
+        "speedup_rows": speedup_rows,
         "atlas_rows": atlas_rows,
     }
 
@@ -208,59 +850,69 @@ HTML_TEMPLATE = r'''<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Turbo Unclamp &amp; Micro-LoRA Basins — Interactive A/B Review Deck</title>
+<title>Turbo Unclamp &amp; Micro-LoRA Basins — All-Models A/B Review Deck</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{
   --bg:#0f1115; --bg2:#171a1f; --bg3:#1f232a; --grid:#2b2f36;
   --ink:#e8eaed; --dim:#9aa3ad; --mute:#6f7b8a;
-  --ref:#3fa66a; --sat:#3f93d6; --pick:#f2c94c; --warn:#e06c75; --bar:#3f93d6;
+  --ref:#3fa66a; --sat:#3f93d6; --pick:#f2c94c; --warn:#e06c75;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
 a{color:#8ab4f8;text-decoration:none}a:hover{text-decoration:underline}
-h1{font-size:20px;margin:0 0 4px}
-h2{font-size:14px;margin:20px 0 8px;color:var(--dim);font-weight:600;letter-spacing:.03em;text-transform:uppercase}
-header{padding:14px 20px 10px;border-bottom:1px solid var(--grid);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
-.lede{color:var(--dim);max-width:980px;margin:3px 0 0;font-size:13px}.lede b{color:var(--ink)}
-.navtabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 20px;background:var(--bg2);border-bottom:1px solid var(--grid);position:sticky;top:0;z-index:20}
-.navtabs button{background:var(--bg3);color:var(--ink);border:1px solid var(--grid);border-radius:8px;padding:7px 13px;font:inherit;font-weight:600;cursor:pointer}
+h1{font-size:19px;margin:0 0 3px}
+h2{font-size:13px;margin:20px 0 8px;color:var(--dim);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+header{padding:12px 20px 10px;border-bottom:1px solid var(--grid);display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.lede{color:var(--dim);max-width:980px;margin:2px 0 0;font-size:13px}.lede b{color:var(--ink)}
+.navtabs{display:flex;flex-wrap:wrap;gap:6px;padding:9px 20px;background:var(--bg2);border-bottom:1px solid var(--grid);position:sticky;top:0;z-index:25}
+.navtabs button{background:var(--bg3);color:var(--ink);border:1px solid var(--grid);border-radius:8px;padding:6px 13px;font:inherit;font-weight:600;cursor:pointer}
 .navtabs button:hover{border-color:var(--dim)}
 .navtabs button.on{background:var(--pick);color:#14161a;border-color:var(--pick)}
-main{padding:0 20px 70px;max-width:1680px;margin:0 auto}
+main{padding:0 20px 70px;max-width:1700px;margin:0 auto}
 .tabpane{display:none}.tabpane.on{display:block}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--grid)}
-select,button,input[type=range]{background:var(--bg3);color:var(--ink);border:1px solid var(--grid);border-radius:6px;padding:5px 9px;font:inherit}
+select,button,input[type=range],input[type=search]{background:var(--bg3);color:var(--ink);border:1px solid var(--grid);border-radius:6px;padding:5px 9px;font:inherit}
 button{cursor:pointer}button:hover{border-color:var(--dim)}button.on{border-color:var(--pick);color:var(--pick)}
-.seg{display:inline-flex;border:1px solid var(--grid);border-radius:7px;overflow:hidden}
-.seg button{border:none;border-radius:0;background:var(--bg3);padding:5px 10px;font-size:13px}
+.seg{display:inline-flex;border:1px solid var(--grid);border-radius:7px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:none;border-radius:0;background:var(--bg3);padding:5px 9px;font-size:12.5px}
 .seg button.on{background:var(--pick);color:#14161a;font-weight:600}
 .chip{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11px;border:1px solid var(--grid);color:var(--dim)}
-.chip.winner{border-color:var(--pick);color:var(--pick);background:rgba(242,201,76,.1)}
-.chip.reference{border-color:var(--ref);color:var(--ref);background:rgba(63,166,106,.1)}
+.chip.winner{border-color:var(--pick);color:var(--pick);background:rgba(242,201,76,.11)}
+.chip.reference{border-color:var(--ref);color:var(--ref);background:rgba(63,166,106,.11)}
 .chip.baseline{border-color:var(--mute);color:var(--dim)}
 .kbd{font:11px ui-monospace,monospace;background:var(--bg3);border:1px solid var(--grid);border-radius:4px;padding:1px 5px;color:var(--dim)}
 .small{font-size:12px;color:var(--dim)}
-.abname{border:1px solid var(--grid);border-radius:7px;padding:4px 10px;background:var(--bg3);display:inline-flex;align-items:center;gap:6px;font-size:13px}
-.abname.a{box-shadow:inset 3px 0 var(--pick)}.abname.b{box-shadow:inset 3px 0 var(--sat)}
-.abname select{border:none;background:transparent;padding:0;font-weight:600;color:var(--ink);max-width:260px}
 
-/* Head-to-head stage (modeled on a6-review / compare_deck) */
-.h2h{background:var(--bg2);border:1px solid var(--grid);border-radius:10px;padding:12px;margin:12px 0}
-.h2hbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+/* Top Model + Experiment Class Picker Bar */
+.picker-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;background:var(--bg2);border:1px solid var(--grid);border-radius:10px;margin:12px 0 10px}
+.picker-bar label{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim);font-weight:600}
+.picker-bar select{font-weight:600;color:var(--ink)}
+#suite-sel{min-width:340px;max-width:560px;border-color:var(--pick)}
+.pillbar{display:flex;flex-wrap:wrap;gap:5px;width:100%;padding-top:4px;border-top:1px solid rgba(43,47,54,.6)}
+.pillbar button{padding:3px 10px;border-radius:14px;font-size:12px}
+.pillbar button.on{background:rgba(242,201,76,.16);border-color:var(--pick);color:var(--pick);font-weight:600}
+
+/* Head-to-head stage */
+.h2h{background:var(--bg2);border:1px solid var(--grid);border-radius:10px;padding:12px;margin:0 0 14px}
+.h2hbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
 .h2hbar .gap{flex:0 0 1px;background:var(--grid);height:22px;margin:0 2px}
+.abname{border:1px solid var(--grid);border-radius:7px;padding:4px 9px;background:var(--bg3);display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.abname.a{box-shadow:inset 3px 0 var(--pick)}.abname.b{box-shadow:inset 3px 0 var(--sat)}
+.abname select{border:none;background:transparent;padding:0;font-weight:600;color:var(--ink);max-width:290px}
+.suite-hdr{margin:0 0 8px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px}
+.suite-hdr h3{margin:0;font-size:15px;color:var(--ink)}
 .stage-wrap{position:relative;overflow:hidden;border-radius:8px;background:#07080a;border:1px solid var(--grid);user-select:none}
 .pane{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#07080a}
 .pane .cell{position:relative;overflow:hidden;background:#000;cursor:grab}
 .pane .cell:active{cursor:grabbing}
-.pane .cell img{width:100%;height:auto;max-height:70vh;object-fit:contain;display:block;transform-origin:center center;transition:transform .04s linear;pointer-events:none}
-.pane .tag{position:absolute;top:8px;left:8px;z-index:4;padding:3px 9px;border-radius:6px;font-size:12px;font-weight:600;background:rgba(15,17,21,.82);border:1px solid var(--grid);backdrop-filter:blur(4px);pointer-events:none}
+.pane .cell img{width:100%;height:auto;max-height:66vh;object-fit:contain;display:block;transform-origin:center center;transition:transform .04s linear;pointer-events:none}
+.pane .tag{position:absolute;top:8px;left:8px;z-index:4;padding:3px 9px;border-radius:6px;font-size:12px;font-weight:600;background:rgba(15,17,21,.84);border:1px solid var(--grid);backdrop-filter:blur(4px);pointer-events:none}
 .pane .tag.a{border-left:3px solid var(--pick);color:var(--pick)}
 .pane .tag.b{border-left:3px solid var(--sat);color:#7cc0ff}
 
 /* Wipe mode */
-.pane.wipe{display:block;position:relative;min-height:420px;max-height:74vh;aspect-ratio:1/1;margin:0 auto;max-width:74vh;cursor:ew-resize}
-.pane.wipe.wide{aspect-ratio:16/10;max-width:100%}
+.pane.wipe{display:block;position:relative;min-height:360px;max-height:70vh;aspect-ratio:1/1;margin:0 auto;max-width:70vh;cursor:ew-resize}
+.pane.wipe.wide{aspect-ratio:16/9;max-width:1080px}
 .pane.wipe .cell{position:absolute;inset:0;width:100%;height:100%}
 .pane.wipe .cell img{width:100%;height:100%;max-height:none;object-fit:contain}
 .pane.wipe .cell.cb{clip-path:inset(0 0 0 var(--w,50%))}
@@ -270,8 +922,8 @@ button{cursor:pointer}button:hover{border-color:var(--dim)}button.on{border-colo
 .pane:not(.wipe) .divider{display:none}
 
 /* Blink mode */
-.pane.blink{display:block;position:relative;max-width:74vh;margin:0 auto}
-.pane.blink.wide{max-width:100%}
+.pane.blink{display:block;position:relative;max-width:70vh;margin:0 auto}
+.pane.blink.wide{max-width:1080px}
 .pane.blink .cell.cb{display:none}
 .pane.blink.showb .cell.ca{display:none}
 .pane.blink.showb .cell.cb{display:block}
@@ -279,19 +931,19 @@ button{cursor:pointer}button:hover{border-color:var(--dim)}button.on{border-colo
 .pane:fullscreen img{max-height:92vh!important}
 
 /* Delta strip */
-.deltas{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding:8px 10px;background:var(--bg3);border:1px solid var(--grid);border-radius:7px;font-size:12px;font-variant-numeric:tabular-nums}
+.deltas{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;padding:8px 10px;background:var(--bg3);border:1px solid var(--grid);border-radius:7px;font-size:12px;font-variant-numeric:tabular-nums}
 .deltas .ditem{display:inline-flex;gap:5px;align-items:baseline;padding-right:10px;border-right:1px solid var(--grid)}
 .deltas .ditem:last-child{border-right:none}
 .deltas .k{color:var(--mute)}.deltas .good{color:var(--ref);font-weight:600}.deltas .bad{color:var(--warn);font-weight:600}
 
-/* Seed filmstrip row inside H2H */
-.strip4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
-.strip4 .st{background:var(--bg3);border:1px solid var(--grid);border-radius:7px;overflow:hidden;cursor:pointer;position:relative}
-.strip4 .st.on{border-color:var(--pick);box-shadow:0 0 0 1px var(--pick)}
-.strip4 .st img{width:100%;aspect-ratio:1/1;object-fit:cover;display:block}
-.strip4 .st .cap{display:flex;justify-content:space-between;padding:4px 7px;font-size:11px;color:var(--dim)}
+/* Filmstrip */
+.strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:7px;margin-top:8px}
+.strip .st{background:var(--bg3);border:1px solid var(--grid);border-radius:7px;overflow:hidden;cursor:pointer}
+.strip .st.on{border-color:var(--pick);box-shadow:0 0 0 1px var(--pick)}
+.strip .st img{width:100%;aspect-ratio:var(--ar,1/1);object-fit:cover;display:block}
+.strip .st .cap{display:flex;justify-content:space-between;padding:3px 6px;font-size:11px;color:var(--dim)}
 
-/* Sortable Metric Table */
+/* Tables */
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
 th,td{padding:5px 8px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap}
 th{color:var(--dim);font-weight:600;cursor:pointer;background:var(--bg2);user-select:none}
@@ -301,24 +953,20 @@ tr:hover td{background:var(--bg2);cursor:pointer}
 tr.sel td:first-child{box-shadow:inset 3px 0 var(--pick)}
 
 /* Card grid */
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin-top:8px}
-.grid.atlas{grid-template-columns:repeat(auto-fill,minmax(420px,1fr))}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-top:8px}
+.grid.atlas{grid-template-columns:repeat(auto-fill,minmax(410px,1fr))}
 .card{background:var(--bg2);border:1px solid var(--grid);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
 .card.sel{border-color:var(--pick)}
-.card.hid{display:none}
-.card img{width:100%;aspect-ratio:1/1;object-fit:cover;background:#07080a;display:block;cursor:pointer}
+.card img{width:100%;aspect-ratio:var(--ar,1/1);object-fit:cover;background:#07080a;display:block;cursor:pointer}
 .grid.atlas .card img{aspect-ratio:16/10;object-fit:contain;background:#0a0c10}
-.ch{display:flex;align-items:center;gap:8px;padding:8px 10px 4px}
-.ch .nm{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch{display:flex;align-items:center;gap:7px;padding:8px 10px 4px}
+.ch .nm{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 .desc{color:var(--dim);font-size:12px;padding:0 10px 6px}
-.mets{display:grid;grid-template-columns:repeat(3,1fr);gap:3px 10px;padding:4px 10px 8px;font-size:12px;font-variant-numeric:tabular-nums}
-.mets div{display:flex;justify-content:space-between;gap:6px}.mets span{color:var(--mute)}
+.mets{display:grid;grid-template-columns:repeat(3,1fr);gap:3px 8px;padding:4px 10px 8px;font-size:11.5px;font-variant-numeric:tabular-nums}
+.mets div{display:flex;justify-content:space-between;gap:4px}.mets span{color:var(--mute)}
 .acts{display:flex;gap:6px;padding:0 10px 10px;flex-wrap:wrap;margin-top:auto}
 
-/* Picks box */
-#picks{width:100%;min-height:90px;background:var(--bg3);color:var(--ink);border:1px solid var(--grid);border-radius:6px;font:12px ui-monospace,monospace;padding:8px}
-
-/* Fullscreen Lightbox */
+#picks{width:100%;min-height:120px;background:var(--bg3);color:var(--ink);border:1px solid var(--grid);border-radius:6px;font:12px ui-monospace,monospace;padding:8px}
 .lb{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:100;flex-direction:column;align-items:center;justify-content:center;padding:18px}
 .lb.on{display:flex}
 .lb img{max-width:95vw;max-height:86vh;object-fit:contain;border-radius:6px}
@@ -328,618 +976,509 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--pick)}
 <body>
 <header>
   <div>
-    <h1>Turbo Unclamp &amp; Micro-LoRA Basins — Interactive A/B Review Deck</h1>
-    <p class="lede">Local full-resolution comparison deck (house <code>a6-review / compare_deck</code> UX) covering <b>20 unseen OOD prompts (440 1024×1024 renders)</b>, the <b>Sunset Beach Woman 8-arm &amp; 2³ corner showdown</b>, and <b>all 18 experiments across 5 DiT families</b> (MOSS-Image, MiniMax-H3, 13B Krea 2, Wan 14B, Qwen-Image).</p>
+    <h1>Turbo Unclamp &amp; Micro-LoRA Basins — All-Models Interactive A/B Deck</h1>
+    <p class="lede">Browse <b>every model</b> (MOSS-Image, MiniMax-H3 Video, Pika H3 Flex, MiniMax-H3-Image, 13B Krea 2, Wan 14B, Qwen-Image) &amp; <b>every experiment class</b> (Speedups, Truth Tables, Basins, 2D Depth, Zero-Hook DeTangle, Unseen OOD).</p>
   </div>
   <div class="small">
-    Keys: <span class="kbd">f</span> swap A/B · <span class="kbd">w</span> wipe/sbs/blink · <span class="kbd">space</span> blink · <span class="kbd">1-4</span> seeds · <span class="kbd">←/→</span> prev/next · <span class="kbd">+/-/0</span> zoom
+    <span class="kbd">f</span> swap · <span class="kbd">w</span> wipe/sbs/blink · <span class="kbd">space</span> blink · <span class="kbd">1-8</span> seed/corner · <span class="kbd">←/→</span> prompt · <span class="kbd">+/-/0</span> zoom
   </div>
 </header>
 
 <nav class="navtabs" id="navtabs">
-  <button class="on" data-tab="t-ood">1. 20 Unseen OOD Prompts (440× 1024px A/B)</button>
-  <button data-tab="t-beach">2. Sunset Beach 8-Arm &amp; 2³ Corners</button>
-  <button data-tab="t-atlas">3. All 18 Experiments &amp; 5-Family Atlas</button>
-  <button data-tab="t-picks">4. Starred Picks &amp; Master Table</button>
+  <button class="on" data-tab="t-ab">1. Multi-Model A/B Explorer (<span id="n-suites"></span> Suites)</button>
+  <button data-tab="t-speed">2. ⚡ Speedup &amp; Compression Benchmarks</button>
+  <button data-tab="t-atlas">3. 📊 All Full Sheets, Temporal Strips &amp; 5-Family MI (<span id="n-atlas"></span>)</button>
+  <button data-tab="t-picks">4. ★ Starred Picks (<span id="n-stars">0</span>)</button>
 </nav>
 
 <main>
-<!-- ==================== TAB 1: 20 UNSEEN OOD PROMPTS ==================== -->
-<section class="tabpane on" id="t-ood">
+<!-- ==================== TAB 1: UNIFIED MULTI-MODEL A/B EXPLORER ==================== -->
+<section class="tabpane on" id="t-ab">
+  <div class="picker-bar">
+    <label>Model <select id="model-sel"></select></label>
+    <label>Experiment Suite <select id="suite-sel"></select></label>
+    <span class="small" id="suite-count"></span>
+    <div class="pillbar" id="class-pills"></div>
+  </div>
+
   <div class="h2h">
+    <div class="suite-hdr">
+      <h3 id="s-title"></h3>
+      <span class="small"><a id="s-sheet-link" href="#" target="_blank">↗ Open full contact sheet / plot</a></span>
+    </div>
+    <p class="small" id="s-sub" style="margin:0 0 10px"></p>
+
     <div class="h2hbar">
-      <span class="abname a">A <select id="ood-sel-a"></select></span>
-      <button id="ood-swap" title="Swap A and B (f)">&#8644;</button>
-      <span class="abname b">B <select id="ood-sel-b"></select></span>
+      <span class="abname a">A <select id="ab-sel-a"></select></span>
+      <button id="ab-swap" title="Swap A and B (f)">&#8644;</button>
+      <span class="abname b">B <select id="ab-sel-b"></select></span>
       <span class="gap"></span>
-      <label class="small">Prompt <select id="ood-prompt" style="max-width:260px"></select></label>
-      <button id="ood-prev" title="Previous prompt (←)">&#9664;</button>
-      <button id="ood-next" title="Next prompt (→)">&#9654;</button>
-      <span class="seg" id="ood-seeds">
-        <button class="on" data-s="9101">s9101</button>
-        <button data-s="9102">s9102</button>
-        <button data-s="9103">s9103</button>
-        <button data-s="9104">s9104</button>
-      </span>
+      <label class="small" id="ab-prompt-wrap">Prompt <select id="ab-prompt" style="max-width:240px"></select></label>
+      <button id="ab-prev" title="Previous prompt (←)">&#9664;</button>
+      <button id="ab-next" title="Next prompt (→)">&#9654;</button>
+      <span class="seg" id="ab-cols"></span>
       <span class="gap"></span>
-      <span class="seg" id="ood-mode">
+      <span class="seg" id="ab-mode">
         <button class="on" data-m="wipe">&#9707; Wipe</button>
         <button data-m="sbs">&#9707; Side-by-Side</button>
         <button data-m="blink">&#9889; Blink</button>
       </span>
-      <label id="ood-wipelab" class="small">Wipe <input type="range" id="ood-wipe" min="0" max="100" value="50" style="width:110px"></label>
-      <button id="ood-blinkbtn" style="display:none">Show B (Space)</button>
-      <span class="small">Zoom <b id="ood-zlbl">1.0×</b></span>
-      <button id="ood-zout">-</button><button id="ood-zin">+</button><button id="ood-zrst">1×</button>
-      <button id="ood-fs" title="Fullscreen A/B">&#9974;</button>
+      <label id="ab-wipelab" class="small">Wipe <input type="range" id="ab-wipe" min="0" max="100" value="50" style="width:105px"></label>
+      <button id="ab-blinkbtn" style="display:none">Showing A (Space)</button>
+      <span class="small">Zoom <b id="ab-zlbl">1.0×</b></span>
+      <button id="ab-zout">-</button><button id="ab-zin">+</button><button id="ab-zrst">1×</button>
+      <button id="ab-fs" title="Fullscreen A/B">&#9974;</button>
     </div>
-    <p class="small" id="ood-pdesc" style="margin:0 0 8px"></p>
+
     <div class="stage-wrap">
-      <div class="pane wipe" id="ood-pane">
-        <div class="cell ca"><div class="tag a" id="ood-tag-a">A</div><img id="ood-img-a" alt="Arm A"></div>
-        <div class="cell cb"><div class="tag b" id="ood-tag-b">B</div><img id="ood-img-b" alt="Arm B"></div>
+      <div class="pane wipe" id="ab-pane">
+        <div class="cell ca"><div class="tag a" id="ab-tag-a">A</div><img id="ab-img-a" alt="Arm A"></div>
+        <div class="cell cb"><div class="tag b" id="ab-tag-b">B</div><img id="ab-img-b" alt="Arm B"></div>
         <div class="divider"></div>
       </div>
     </div>
-    <div class="deltas" id="ood-deltas"></div>
-    <div class="small" style="margin-top:8px">All 4 seeds for Arm <b>A</b> (click any tile to jump to that seed; notice how little 1.13 GB Full moves vs 1.83 MB R1 M=0.25):</div>
-    <div class="strip4" id="ood-strip"></div>
+
+    <div class="deltas" id="ab-deltas"></div>
+    <div class="small" style="margin-top:8px" id="ab-strip-lbl"></div>
+    <div class="strip" id="ab-strip"></div>
   </div>
 
-  <h2>20-Prompt Unseen OOD Scoreboard (Click header to sort · Click row to load into A)</h2>
-  <div style="overflow-x:auto"><table id="ood-tbl"><thead></thead><tbody></tbody></table></div>
-
-  <h2>All 6 Arms for Current Prompt &amp; Seed (Click → A / → B or ★ Star)</h2>
-  <div class="grid" id="ood-grid"></div>
-</section>
-
-<!-- ==================== TAB 2: SUNSET BEACH SHOWDOWN ==================== -->
-<section class="tabpane" id="t-beach">
-  <div class="h2h">
-    <div class="h2hbar">
-      <span class="seg" id="b-submode">
-        <button class="on" data-sm="arms">8-Arm Seeds (s5001–s5004)</button>
-        <button data-sm="corners">Fixed-Seed s5001 2³ = 8 Corners</button>
-      </span>
-      <span class="gap"></span>
-      <span class="abname a">A <select id="b-sel-a"></select></span>
-      <button id="b-swap" title="Swap A and B (f)">&#8644;</button>
-      <span class="abname b">B <select id="b-sel-b"></select></span>
-      <span class="gap"></span>
-      <span class="seg" id="b-seeds">
-        <button class="on" data-s="5001">s5001</button>
-        <button data-s="5002">s5002</button>
-        <button data-s="5003">s5003</button>
-        <button data-s="5004">s5004</button>
-      </span>
-      <span class="seg" id="b-corners-ctrl" style="display:none">
-        <button class="on" data-c="0">c0 ---</button><button data-c="1">c1 +--</button>
-        <button data-c="2">c2 -+-</button><button data-c="3">c3 ++-</button>
-        <button data-c="4">c4 --+</button><button data-c="5">c5 +-+</button>
-        <button data-c="6">c6 -++</button><button data-c="7">c7 +++</button>
-      </span>
-      <span class="gap"></span>
-      <span class="seg" id="b-mode">
-        <button class="on" data-m="wipe">&#9707; Wipe</button>
-        <button data-m="sbs">&#9707; Side-by-Side</button>
-        <button data-m="blink">&#9889; Blink</button>
-      </span>
-      <label id="b-wipelab" class="small">Wipe <input type="range" id="b-wipe" min="0" max="100" value="50" style="width:110px"></label>
-      <button id="b-blinkbtn" style="display:none">Show B (Space)</button>
-      <button id="b-fs" title="Fullscreen A/B">&#9974;</button>
-    </div>
-    <div class="stage-wrap">
-      <div class="pane wipe" id="b-pane">
-        <div class="cell ca"><div class="tag a" id="b-tag-a">A</div><img id="b-img-a" alt="Beach A"></div>
-        <div class="cell cb"><div class="tag b" id="b-tag-b">B</div><img id="b-img-b" alt="Beach B"></div>
-        <div class="divider"></div>
-      </div>
-    </div>
-    <div class="deltas" id="b-deltas"></div>
-    <div class="strip4" id="b-strip"></div>
+  <div id="ab-tbl-wrap">
+    <h2>Suite Metrics (Click header to sort · Click row to load into A)</h2>
+    <div style="overflow-x:auto"><table id="ab-tbl"><thead></thead><tbody></tbody></table></div>
   </div>
 
-  <h2>Sunset Beach Woman 8-Arm Metrics (Click header to sort)</h2>
-  <div style="overflow-x:auto"><table id="b-tbl"><thead></thead><tbody></tbody></table></div>
-
-  <h2>All 8 Sunset Beach Arms (Click → A / → B or ★ Star)</h2>
-  <div class="grid" id="b-grid"></div>
+  <h2>All Arms in Current Suite (Click → A / → B · Click image for fullscreen · ★ Star)</h2>
+  <div class="grid" id="ab-grid"></div>
 </section>
 
-<!-- ==================== TAB 3: ALL 18 EXPERIMENTS & 5-FAMILY ATLAS ==================== -->
+<!-- ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ==================== -->
+<section class="tabpane" id="t-speed">
+  <h2>Cross-Architecture Compression &amp; Live Speedup Table (Click header to sort · Click any row to open its A/B Wipe Suite!)</h2>
+  <div style="overflow-x:auto"><table id="sp-tbl"><thead></thead><tbody></tbody></table></div>
+</section>
+
+<!-- ==================== TAB 3: COMPLETE FULL SHEETS, TEMPORAL STRIPS & 5-FAMILY MI ==================== -->
 <section class="tabpane" id="t-atlas">
-  <div class="bar">
-    <label>Family / Group <select id="a-grp"></select></label>
-    <input id="a-search" type="search" placeholder="Filter experiments (e.g. krea2, h3, 2d, detangle, wan)..." style="min-width:300px;background:var(--bg3);color:var(--ink);border:1px solid var(--grid);border-radius:6px;padding:5px 9px">
-    <span class="small" id="a-count"></span>
+  <div class="picker-bar">
+    <label>Model <select id="at-model"></select></label>
+    <label>Class <select id="at-class"></select></label>
+    <input id="at-search" type="search" placeholder="Search (e.g. temporal, krea2, wan, qwen, 2d, detangle, graft)..." style="min-width:290px">
+    <span class="small" id="at-count"></span>
   </div>
   <div class="h2h">
     <div class="h2hbar">
-      <span class="abname a">A <select id="a-sel-a"></select></span>
-      <button id="a-swap" title="Swap A and B (f)">&#8644;</button>
-      <span class="abname b">B <select id="a-sel-b"></select></span>
+      <span class="abname a">A <select id="at-sel-a"></select></span>
+      <button id="at-swap" title="Swap A and B (f)">&#8644;</button>
+      <span class="abname b">B <select id="at-sel-b"></select></span>
       <span class="gap"></span>
-      <span class="seg" id="a-mode">
+      <span class="seg" id="at-mode">
         <button class="on" data-m="sbs">&#9707; Side-by-Side</button>
         <button data-m="wipe">&#9707; Wipe</button>
         <button data-m="blink">&#9889; Blink</button>
       </span>
-      <label id="a-wipelab" style="display:none" class="small">Wipe <input type="range" id="a-wipe" min="0" max="100" value="50" style="width:110px"></label>
-      <button id="a-blinkbtn" style="display:none">Show B (Space)</button>
-      <button id="a-fs" title="Fullscreen A/B">&#9974;</button>
+      <label id="at-wipelab" style="display:none" class="small">Wipe <input type="range" id="at-wipe" min="0" max="100" value="50" style="width:105px"></label>
+      <button id="at-blinkbtn" style="display:none">Showing A (Space)</button>
+      <button id="at-fs" title="Fullscreen A/B">&#9974;</button>
     </div>
     <div class="stage-wrap">
-      <div class="pane wide" id="a-pane">
-        <div class="cell ca"><div class="tag a" id="a-tag-a">A</div><img id="a-img-a" alt="Atlas A"></div>
-        <div class="cell cb"><div class="tag b" id="a-tag-b">B</div><img id="a-img-b" alt="Atlas B"></div>
+      <div class="pane wide" id="at-pane">
+        <div class="cell ca"><div class="tag a" id="at-tag-a">A</div><img id="at-img-a" alt="Atlas A"></div>
+        <div class="cell cb"><div class="tag b" id="at-tag-b">B</div><img id="at-img-b" alt="Atlas B"></div>
         <div class="divider"></div>
       </div>
     </div>
-    <div class="deltas" id="a-descbar"></div>
+    <div class="deltas" id="at-desc"></div>
   </div>
-  <div class="grid atlas" id="a-grid"></div>
+  <div class="grid atlas" id="at-grid"></div>
 </section>
 
-<!-- ==================== TAB 4: STARRED PICKS & MASTER TABLE ==================== -->
+<!-- ==================== TAB 4: STARRED PICKS ==================== -->
 <section class="tabpane" id="t-picks">
   <h2>Starred Picks (Markdown — copy straight back into chat or paper notes)</h2>
-  <p class="small">Star any arm or experiment across Tabs 1–3 (`★`); selections persist in <code>localStorage</code>.</p>
+  <p class="small">Star (`★`) any arm in any model/experiment suite or any figure in Tab 3; selections persist in <code>localStorage</code>.</p>
   <textarea id="picks" readonly></textarea>
-  <div style="margin-top:8px;display:flex;gap:8px">
+  <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
     <button id="copy-picks" class="on">Copy Markdown</button>
     <button id="clear-picks">Clear All Stars</button>
     <span class="small" id="copy-msg"></span>
   </div>
-
-  <h2>Master 5-Architecture Research Summary (Q1–Q16 / Exp 0–Exp 17)</h2>
-  <div style="overflow-x:auto">
-    <table>
-      <thead>
-        <tr>
-          <th>Architecture</th><th>Distillation Regime</th><th>Original Size</th><th>Pruned Circuit</th>
-          <th>Live Speedup</th><th>Late PR / Peak Depth</th><th>Zero-Hook DeTangle LoRA</th><th>Verified Headline</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr><td><b>MOSS-Image (5B)</b></td><td>4s Euler DMD</td><td>1,134 MB</td><td><b>1.83 MB R1 (621×)</b></td><td><b>1.82×–1.87×</b></td><td>PR 1.67 · <b>B34 (81%)</b></td><td>265 KB (10.3× quiet)</td><td>20-prompt OOD: 82% DINO gap closed, ΔCLIP -0.02; 5s Graft +26% sharper</td></tr>
-        <tr><td><b>MiniMax-H3 FL2VA</b></td><td>4s LightX2V Video</td><td>1,866 MB</td><td><b>3.91 MB R1 (477×)</b></td><td><b>1.66×</b></td><td>PR 1.00 · <b>B44 (88%)</b></td><td><b>463 KB (53.6× quiet)</b></td><td>Smooth 39f video; shift=12 gate=2 lifts DINO +37%; 0-hook eliminates motion freeze</td></tr>
-        <tr><td><b>MiniMax-H3 FL2VA</b></td><td>6s Pika H3 Flex</td><td>1,956 MB</td><td><b>21.4 MB R4 (87×)</b></td><td><b>1.44×</b></td><td>PR 3.35 · Late</td><td>Zero-shot H3 basins</td><td>Beats 1.96 GB full on PatD (57.8 vs 55.9) &amp; motion (5.55 vs 5.10)</td></tr>
-        <tr><td><b>MiniMax-H3-Image</b></td><td>Native 6s PDD</td><td>Built-in</td><td>6.58 MB video basin</td><td>1.07 s (0% ovh)</td><td>Zero-shot transfer</td><td>Cross-modality</td><td>Video-compiled basin mirrors Pacific beach coastline left↔right at lap 35.5</td></tr>
-        <tr><td><b>Krea 2 (13B)</b></td><td>Full-Weight Diff</td><td>26,280 MB</td><td><b>9.1 MB R1 (2,888×)</b></td><td>4 NFEs live</td><td>PR 6.8 · <b>B23 (82%)</b></td><td><b>529 KB (17.2× quiet)</b></td><td>Bimodal collapse (B07-09 + B22-24) -> 2D Camera × Lighting grid (DINO 20.93)</td></tr>
-        <tr><td><b>Wan 14B</b></td><td>LightX2V Rank-256</td><td>2,498 MB</td><td>MI Verified</td><td>Zero-sample MI</td><td>3× drop · <b>B28 (72%)</b></td><td>—</td><td>Cross-attn plunges 4.4×; hits low-rank floor right at ReDiverse Wan b*=28</td></tr>
-        <tr><td><b>Qwen-Image</b></td><td>60-blk MMDiT 4s/8s</td><td>1,699 MB</td><td>MI Verified</td><td>Zero-sample MI</td><td><b>PR 1.27 · B51 (86%)</b></td><td>—</td><td>90.5% Rank-1 energy (4s) vs 81.2% (8s); 7.5× image-stream dominance at B51</td></tr>
-      </tbody>
-    </table>
-  </div>
 </section>
 </main>
 
-<div class="lb" id="lb"><img id="lb-img" alt=""><div class="lb-cap lbc" id="lb-cap"></div></div>
+<div class="lb" id="lb"><img id="lb-img" alt=""><div class="lbc" id="lb-cap"></div></div>
 
 <script>
 const M = __MANIFEST__;
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
-const LS = "turbo.review.stars.v1";
+const LS = "turbo.allmodels.stars.v2";
 let STARS = new Set(JSON.parse(localStorage.getItem(LS) || "[]"));
-function saveStars(){ localStorage.setItem(LS, JSON.stringify([...STARS])); renderPicks(); }
-function toggleStar(key){ STARS.has(key) ? STARS.delete(key) : STARS.add(key); saveStars(); renderOodCards(); renderBeachCards(); renderAtlasGrid(); }
 const colorOf = g => g==="winner"?"var(--pick)":g==="reference"?"var(--ref)":g==="baseline"?"var(--mute)":"var(--sat)";
 
-// Generic interactive stage controller (Wipe drag + Side-by-Side + Blink + Synced Pan/Zoom + Fullscreen)
-function bindStage(prefix){
-  const pane = $(`#${prefix}-pane`);
-  const wipeIn = $(`#${prefix}-wipe`);
-  const wipeLab = $(`#${prefix}-wipelab`);
-  const blinkBtn = $(`#${prefix}-blinkbtn`);
-  const modeSeg = $(`#${prefix}-mode`);
-  const zLbl = $(`#${prefix}-zlbl`);
-  const state = { mode: pane.classList.contains("wipe") ? "wipe" : "sbs", wipe: 50, zoom: 1, tx: 0, ty: 0, dragging: false, sx: 0, sy: 0, showB: false };
+function saveStars(){ localStorage.setItem(LS, JSON.stringify([...STARS])); $("#n-stars").textContent = STARS.size; renderPicks(); }
+function toggleStar(k){ STARS.has(k) ? STARS.delete(k) : STARS.add(k); saveStars(); renderSuiteTable(); renderSuiteCards(); renderAtlasGrid(); }
 
-  function applyTransform(){
-    pane.querySelectorAll("img").forEach(im => {
-      im.style.transform = `translate(${state.tx}px,${state.ty}px) scale(${state.zoom})`;
-    });
-    if(zLbl) zLbl.textContent = state.zoom.toFixed(1) + "×";
-  }
-  function setWipe(pct){
-    state.wipe = Math.max(0, Math.min(100, pct));
-    pane.style.setProperty("--w", state.wipe + "%");
-    if(wipeIn) wipeIn.value = Math.round(state.wipe);
-  }
-  function setMode(m){
-    state.mode = m;
-    pane.classList.toggle("wipe", m === "wipe");
-    pane.classList.toggle("blink", m === "blink");
-    pane.classList.toggle("showb", m === "blink" && state.showB);
-    if(wipeLab) wipeLab.style.display = m === "wipe" ? "" : "none";
-    if(blinkBtn) blinkBtn.style.display = m === "blink" ? "" : "none";
-    modeSeg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
-    if(m === "wipe") setWipe(state.wipe);
-  }
-  modeSeg.querySelectorAll("button").forEach(b => b.onclick = () => setMode(b.dataset.m));
-  if(wipeIn) wipeIn.oninput = e => setWipe(+e.target.value);
-  if(blinkBtn) blinkBtn.onclick = () => {
-    state.showB = !state.showB;
-    pane.classList.toggle("showb", state.showB);
-    blinkBtn.textContent = state.showB ? "Showing B (Space)" : "Showing A (Space)";
-  };
-
-  // Drag wipe directly on pane in wipe mode, or synced pan when zoomed!
-  let wipeDrag = false;
-  pane.addEventListener("pointerdown", e => {
-    if(state.mode === "wipe" && !e.shiftKey && state.zoom === 1){
-      wipeDrag = true;
-      const r = pane.getBoundingClientRect();
-      setWipe((e.clientX - r.left) / r.width * 100);
-      pane.setPointerCapture(e.pointerId);
-    } else if(state.zoom > 1){
-      state.dragging = true; state.sx = e.clientX - state.tx; state.sy = e.clientY - state.ty;
-      pane.setPointerCapture(e.pointerId);
-    }
-  });
-  pane.addEventListener("pointermove", e => {
-    if(wipeDrag){
-      const r = pane.getBoundingClientRect();
-      setWipe((e.clientX - r.left) / r.width * 100);
-    } else if(state.dragging){
-      state.tx = e.clientX - state.sx; state.ty = e.clientY - state.sy; applyTransform();
-    }
-  });
-  pane.addEventListener("pointerup", () => { wipeDrag = false; state.dragging = false; });
-  pane.addEventListener("wheel", e => {
-    if(!e.ctrlKey && !e.altKey) return;
-    e.preventDefault();
-    state.zoom = Math.max(1, Math.min(5, state.zoom * (e.deltaY < 0 ? 1.2 : 0.83)));
-    if(state.zoom === 1){ state.tx = 0; state.ty = 0; }
-    applyTransform();
-  }, {passive:false});
-
-  const zin = $(`#${prefix}-zin`), zout = $(`#${prefix}-zout`), zrst = $(`#${prefix}-zrst`);
-  if(zin) zin.onclick = () => { state.zoom = Math.min(5, +(state.zoom + 0.5).toFixed(1)); applyTransform(); };
-  if(zout) zout.onclick = () => { state.zoom = Math.max(1, +(state.zoom - 0.5).toFixed(1)); if(state.zoom===1){state.tx=0;state.ty=0;} applyTransform(); };
-  if(zrst) zrst.onclick = () => { state.zoom = 1; state.tx = 0; state.ty = 0; applyTransform(); };
-  const fs = $(`#${prefix}-fs`);
-  if(fs) fs.onclick = () => { if(document.fullscreenElement) document.exitFullscreen(); else pane.requestFullscreen().catch(()=>{}); };
-
-  setWipe(50);
-  return { state, setMode, setWipe, toggleBlink: () => { if(state.mode!=="blink") setMode("blink"); blinkBtn && blinkBtn.click(); }, zoomBy: d => { state.zoom = Math.max(1, Math.min(5, +(state.zoom + d).toFixed(1))); if(state.zoom===1){state.tx=0;state.ty=0;} applyTransform(); }, resetZoom: () => { state.zoom=1; state.tx=0; state.ty=0; applyTransform(); } };
-}
-
-function barStyle(val, lo, hi, invert=false){
-  if(val == null || hi === lo) return "";
+function barStyle(val, lo, hi, lowerBetter=false){
+  if(val == null || typeof val !== "number" || hi === lo) return "";
   let frac = (val - lo) / (hi - lo);
-  if(invert) frac = 1 - frac;
+  if(lowerBetter) frac = 1 - frac;
   const w = 8 + 64 * Math.max(0, Math.min(1, frac));
   return ` style="background:linear-gradient(90deg,rgba(63,147,214,.28) ${w.toFixed(0)}%,transparent ${w.toFixed(0)}%)"`;
 }
 
-// ==================== TAB 1: 20 UNSEEN OOD PROMPTS ====================
-const oodStage = bindStage("ood");
-let oodA = "micro_1.8MB_M025", oodB = "full_1134MB", oodPromptIdx = 0, oodSeed = 9101;
-let oodSort = "dino", oodSortDir = -1;
-const OOD_COLS = [
-  ["size_mb","Size MB",2,true], ["s_per_img","Speed s",2,true], ["clip","CLIP ↑",2,false],
-  ["dino","DINO Div ↑",2,false], ["pat","PatchDiv ↑",2,false], ["lum","LumDiv ↑",2,false],
-  ["lap","Sharp ↑",2,false], ["band","DeBand ↓",3,true], ["vs_tea","vsTea ↓",2,true]
-];
-const oodRow = k => M.exp17_rows.find(r => r.arm === k);
-
-function oodUrl(armKey, pid, seed){
-  const r = oodRow(armKey);
-  const useSeed = r.seeds.includes(seed) ? seed : r.seeds[0];
-  return { url: r.img_tpl.replace("{prompt}", pid).replace("{seed}", useSeed), usedSeed: useSeed };
-}
-
-function renderOod(){
-  const pr = M.unseen_prompts[oodPromptIdx];
-  const ra = oodRow(oodA), rb = oodRow(oodB);
-  $("#ood-sel-a").value = oodA; $("#ood-sel-b").value = oodB;
-  $("#ood-prompt").value = String(oodPromptIdx);
-  $("#ood-pdesc").innerHTML = `<b>${pr.name}</b> — ${pr.desc}`;
-  $$("#ood-seeds button").forEach(b => b.classList.toggle("on", +b.dataset.s === oodSeed));
-
-  const ua = oodUrl(oodA, pr.id, oodSeed), ub = oodUrl(oodB, pr.id, oodSeed);
-  $("#ood-img-a").src = ua.url; $("#ood-img-b").src = ub.url;
-  $("#ood-tag-a").textContent = `A: ${ra.label} (s${ua.usedSeed}${ua.usedSeed!==oodSeed?" · teacher cap":""})`;
-  $("#ood-tag-b").textContent = `B: ${rb.label} (s${ub.usedSeed}${ub.usedSeed!==oodSeed?" · teacher cap":""})`;
-
-  const dHtml = (lbl, va, vb, dec, lowerBetter=false, unit="") => {
-    if(va == null || vb == null) return "";
-    const diff = va - vb;
-    const good = lowerBetter ? diff < -1e-4 : diff > 1e-4;
-    const cls = Math.abs(diff) < 1e-4 ? "" : (good ? "good" : "bad");
-    const sgn = diff > 0 ? "+" : "";
-    return `<span class="ditem"><span class="k">${lbl}</span><b>${va.toFixed(dec)}${unit}</b> vs ${vb.toFixed(dec)}${unit} <span class="${cls}">(${sgn}${diff.toFixed(dec)})</span></span>`;
+function bindStage(prefix){
+  const pane = $(`#${prefix}-pane`), wipeIn = $(`#${prefix}-wipe`), wipeLab = $(`#${prefix}-wipelab`),
+        blinkBtn = $(`#${prefix}-blinkbtn`), modeSeg = $(`#${prefix}-mode`), zLbl = $(`#${prefix}-zlbl`);
+  const st = { mode: pane.classList.contains("wipe")?"wipe":"sbs", wipe: 50, zoom: 1, tx: 0, ty: 0, dragging: false, sx: 0, sy: 0, showB: false };
+  function applyTx(){
+    pane.querySelectorAll("img").forEach(im => im.style.transform = `translate(${st.tx}px,${st.ty}px) scale(${st.zoom})`);
+    if(zLbl) zLbl.textContent = st.zoom.toFixed(1) + "×";
+  }
+  function setWipe(p){ st.wipe = Math.max(0, Math.min(100, p)); pane.style.setProperty("--w", st.wipe + "%"); if(wipeIn) wipeIn.value = Math.round(st.wipe); }
+  function setMode(m){
+    st.mode = m;
+    pane.classList.toggle("wipe", m==="wipe");
+    pane.classList.toggle("blink", m==="blink");
+    pane.classList.toggle("showb", m==="blink" && st.showB);
+    if(wipeLab) wipeLab.style.display = m==="wipe" ? "" : "none";
+    if(blinkBtn) blinkBtn.style.display = m==="blink" ? "" : "none";
+    modeSeg.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.m===m));
+    if(m==="wipe") setWipe(st.wipe);
+  }
+  modeSeg.querySelectorAll("button").forEach(b => b.onclick = () => setMode(b.dataset.m));
+  if(wipeIn) wipeIn.oninput = e => setWipe(+e.target.value);
+  if(blinkBtn) blinkBtn.onclick = () => {
+    st.showB = !st.showB; pane.classList.toggle("showb", st.showB);
+    blinkBtn.textContent = st.showB ? "Showing B (Space)" : "Showing A (Space)";
   };
-  $("#ood-deltas").innerHTML =
-    dHtml("Speed", ra.s_per_img, rb.s_per_img, 2, true, "s") +
-    dHtml("CLIP", ra.clip, rb.clip, 2, false) +
-    dHtml("DINO Div", ra.dino, rb.dino, 2, false) +
-    dHtml("PatchDiv", ra.pat, rb.pat, 2, false) +
-    dHtml("LumDiv", ra.lum, rb.lum, 2, false) +
-    dHtml("Sharp", ra.lap, rb.lap, 2, false) +
-    dHtml("DeBand", ra.band, rb.band, 3, true);
-
-  // 4-seed filmstrip for Arm A
-  $("#ood-strip").innerHTML = ra.seeds.map(sd => {
-    const u = oodUrl(oodA, pr.id, sd).url;
-    return `<div class="st ${sd===oodSeed?'on':''}" data-s="${sd}"><img src="${u}" loading="lazy"><div class="cap"><span>${ra.arm}</span><span>s${sd}</span></div></div>`;
-  }).join("");
-  $$("#ood-strip .st").forEach(el => el.onclick = () => { oodSeed = +el.dataset.s; renderOod(); });
-
-  renderOodTable();
-  renderOodCards();
-}
-
-function renderOodTable(){
-  const rng = {}; OOD_COLS.forEach(c => { const vs = M.exp17_rows.map(r=>r[c[0]]).filter(x=>typeof x==="number"); rng[c[0]] = [Math.min(...vs), Math.max(...vs)]; });
-  const rows = M.exp17_rows.slice().sort((x,y) => ((x[oodSort]??0) - (y[oodSort]??0)) * oodSortDir);
-  $("#ood-tbl thead").innerHTML = "<tr><th>★</th><th>Arm</th>" + OOD_COLS.map(c =>
-    `<th data-k="${c[0]}" class="${c[0]===oodSort?'s':''}">${c[1]}${c[0]===oodSort?(oodSortDir>0?" ▲":" ▼"):""}</th>`).join("") + "</tr>";
-  $$("#ood-tbl th[data-k]").forEach(h => h.onclick = () => {
-    if(oodSort===h.dataset.k) oodSortDir *= -1; else { oodSort = h.dataset.k; oodSortDir = OOD_COLS.find(c=>c[0]===oodSort)[3] ? 1 : -1; }
-    renderOodTable();
+  let wDrag = false;
+  pane.addEventListener("pointerdown", e => {
+    if(st.mode==="wipe" && !e.shiftKey && st.zoom===1){
+      wDrag = true; const r = pane.getBoundingClientRect(); setWipe((e.clientX - r.left)/r.width*100); pane.setPointerCapture(e.pointerId);
+    } else if(st.zoom > 1){
+      st.dragging = true; st.sx = e.clientX - st.tx; st.sy = e.clientY - st.ty; pane.setPointerCapture(e.pointerId);
+    }
   });
-  $("#ood-tbl tbody").innerHTML = rows.map(r => {
-    const sk = "ood:" + r.arm;
-    return `<tr data-a="${r.arm}" class="${STARS.has(sk)?'sel':''}"><td>${STARS.has(sk)?"★":""}</td><td><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${colorOf(r.group)};margin-right:6px"></i>${r.label}</td>` +
-      OOD_COLS.map(c => `<td${barStyle(r[c[0]], rng[c[0]][0], rng[c[0]][1], c[3])}>${r[c[0]]==null?"":r[c[0]].toFixed(c[2])}</td>`).join("") + "</tr>";
-  }).join("");
-  $$("#ood-tbl tbody tr").forEach(tr => tr.onclick = () => { oodA = tr.dataset.a; renderOod(); });
+  pane.addEventListener("pointermove", e => {
+    if(wDrag){ const r = pane.getBoundingClientRect(); setWipe((e.clientX - r.left)/r.width*100); }
+    else if(st.dragging){ st.tx = e.clientX - st.sx; st.ty = e.clientY - st.sy; applyTx(); }
+  });
+  pane.addEventListener("pointerup", () => { wDrag = false; st.dragging = false; });
+  const zin = $(`#${prefix}-zin`), zout = $(`#${prefix}-zout`), zrst = $(`#${prefix}-zrst`), fs = $(`#${prefix}-fs`);
+  if(zin) zin.onclick = () => { st.zoom = Math.min(5, +(st.zoom+0.5).toFixed(1)); applyTx(); };
+  if(zout) zout.onclick = () => { st.zoom = Math.max(1, +(st.zoom-0.5).toFixed(1)); if(st.zoom===1){st.tx=0;st.ty=0;} applyTx(); };
+  if(zrst) zrst.onclick = () => { st.zoom=1; st.tx=0; st.ty=0; applyTx(); };
+  if(fs) fs.onclick = () => { if(document.fullscreenElement) document.exitFullscreen(); else pane.requestFullscreen().catch(()=>{}); };
+  setWipe(50);
+  return { st, setMode, toggleBlink: () => { if(st.mode!=="blink") setMode("blink"); blinkBtn && blinkBtn.click(); }, zoomBy: d => { st.zoom=Math.max(1,Math.min(5,+(st.zoom+d).toFixed(1))); if(st.zoom===1){st.tx=0;st.ty=0;} applyTx(); }, resetZoom: () => { st.zoom=1; st.tx=0; st.ty=0; applyTx(); } };
 }
 
-function renderOodCards(){
-  const pr = M.unseen_prompts[oodPromptIdx];
-  $("#ood-grid").innerHTML = M.exp17_rows.map(r => {
-    const sk = "ood:" + r.arm, u = oodUrl(r.arm, pr.id, oodSeed);
+// ==================== TAB 1: MULTI-MODEL A/B EXPLORER ====================
+const abStage = bindStage("ab");
+let selModel = "All Models", selClass = "All Classes", curSuite = M.suites[0];
+let armA = "", armB = "", promptIdx = 0, colIdx = 0, sortKey = "", sortDir = -1;
+
+function filteredSuites(mdl=selModel, cls=selClass){
+  return M.suites.filter(s => (mdl==="All Models" || s.model===mdl) && (cls==="All Classes" || s.exp_class===cls));
+}
+
+function updateClassPills(){
+  $$("#class-pills button").forEach(b => {
+    const cls = b.dataset.cls;
+    const cnt = filteredSuites(selModel, cls).length;
+    b.textContent = `${cls} (${cnt})`;
+    b.classList.toggle("on", cls===selClass);
+    b.style.opacity = cnt ? "1" : "0.38";
+    b.disabled = !cnt;
+  });
+}
+
+function populateSuiteDropdown(keepId=null){
+  let list = filteredSuites();
+  if(!list.length && selClass !== "All Classes"){
+    selClass = "All Classes";
+    list = filteredSuites();
+  }
+  updateClassPills();
+  const sel = $("#suite-sel"); sel.innerHTML = "";
+  list.forEach(s => sel.add(new Option(`[${s.model}] ${s.title}`, s.id)));
+  $("#suite-count").textContent = `${list.length} matching suite${list.length===1?"":"s"}`;
+  if(!list.length) return;
+  const pick = (keepId && list.find(s => s.id===keepId)) || list[0];
+  sel.value = pick.id;
+  loadSuite(pick.id);
+}
+
+function loadSuite(suiteId){
+  const s = M.suites.find(x => x.id===suiteId);
+  if(!s) return;
+  curSuite = s;
+  armA = s.default_a; armB = s.default_b; promptIdx = 0; colIdx = 0;
+  sortKey = s.metric_cols.length ? s.metric_cols[0][0] : "";
+  sortDir = s.metric_cols.length && s.metric_cols[0][3] ? 1 : -1;
+
+  $("#s-title").textContent = `[${s.model} · ${s.exp_class}] ${s.title}`;
+  $("#s-sub").textContent = s.subtitle;
+  const sa = $("#ab-sel-a"), sb = $("#ab-sel-b"); sa.innerHTML = ""; sb.innerHTML = "";
+  s.arms.forEach(a => { sa.add(new Option(a.label, a.arm)); sb.add(new Option(a.label, a.arm)); });
+  const ps = $("#ab-prompt"); ps.innerHTML = "";
+  s.prompts.forEach((p, i) => ps.add(new Option(`${i+1}. ${p.name}`, String(i))));
+  $("#ab-prompt-wrap").style.display = s.prompts.length > 1 ? "" : "none";
+  $("#ab-prev").style.display = s.prompts.length > 1 ? "" : "none";
+  $("#ab-next").style.display = s.prompts.length > 1 ? "" : "none";
+
+  const cwrap = $("#ab-cols"); cwrap.innerHTML = s.cols.map((c, i) => `<button data-ci="${i}">${c.label}</button>`).join("");
+  $$("#ab-cols button").forEach(b => b.onclick = () => { colIdx = +b.dataset.ci; renderSuiteStage(); });
+
+  const isWide = s.aspect === "16/9";
+  $("#ab-pane").classList.toggle("wide", isWide);
+  document.documentElement.style.setProperty("--ar", s.aspect);
+  abStage.resetZoom();
+  renderSuiteStage();
+  renderSuiteTable();
+  renderSuiteCards();
+}
+
+function renderSuiteStage(){
+  const s = curSuite;
+  const pr = s.prompts[promptIdx] || s.prompts[0];
+  const col = s.cols[colIdx] || s.cols[0];
+  const ra = s.arms.find(x => x.arm===armA) || s.arms[0];
+  const rb = s.arms.find(x => x.arm===armB) || s.arms[0];
+  $("#ab-sel-a").value = ra.arm; $("#ab-sel-b").value = rb.arm;
+  $("#ab-prompt").value = String(promptIdx);
+  $("#s-sheet-link").href = pr.sheet || "#";
+  $$("#ab-cols button").forEach(b => b.classList.toggle("on", +b.dataset.ci===colIdx));
+
+  const ua = s.images[pr.id]?.[ra.arm]?.[col.id] || "";
+  const ub = s.images[pr.id]?.[rb.arm]?.[col.id] || "";
+  $("#ab-img-a").src = ua; $("#ab-img-b").src = ub;
+  $("#ab-tag-a").textContent = `A: ${ra.label} (${col.label})`;
+  $("#ab-tag-b").textContent = `B: ${rb.label} (${col.label})`;
+
+  // Metric delta ribbon
+  if(s.metric_cols.length){
+    const parts = s.metric_cols.map(([k, lbl, dec, lowerBetter]) => {
+      const va = ra[k], vb = rb[k];
+      if(va == null || vb == null) return "";
+      const diff = va - vb, good = lowerBetter ? diff < -1e-4 : diff > 1e-4;
+      const cls = Math.abs(diff) < 1e-4 ? "" : (good ? "good" : "bad");
+      return `<span class="ditem"><span class="k">${lbl.split(" ")[0]}</span><b>${va.toFixed(dec)}</b> vs ${vb.toFixed(dec)} <span class="${cls}">(${diff>0?"+":""}${diff.toFixed(dec)})</span></span>`;
+    }).join("");
+    $("#ab-deltas").innerHTML = parts || `<span><b>A:</b> ${ra.desc} &nbsp;|&nbsp; <b>B:</b> ${rb.desc}</span>`;
+  } else {
+    $("#ab-deltas").innerHTML = `<span><b>A:</b> ${ra.desc} &nbsp;|&nbsp; <b>B:</b> ${rb.desc}</span>`;
+  }
+
+  // Filmstrip across all columns (seeds or corners) for Arm A
+  $("#ab-strip-lbl").innerHTML = `All ${s.cols.length} ${s.col_label}s for Arm <b>A</b> (${ra.label}) on <b>${pr.name}</b> — click any tile to inspect:`;
+  $("#ab-strip").innerHTML = s.cols.map((c, i) => {
+    const u = s.images[pr.id]?.[ra.arm]?.[c.id] || "";
+    return `<div class="st ${i===colIdx?'on':''}" data-ci="${i}"><img src="${u}" loading="lazy"><div class="cap"><span>${c.label}</span><span>${ra.arm}</span></div></div>`;
+  }).join("");
+  $$("#ab-strip .st").forEach(el => el.onclick = () => { colIdx = +el.dataset.ci; renderSuiteStage(); });
+  renderSuiteCards();
+}
+
+function renderSuiteTable(){
+  const s = curSuite;
+  if(!s.metric_cols.length){ $("#ab-tbl-wrap").style.display = "none"; return; }
+  $("#ab-tbl-wrap").style.display = "";
+  const rng = {};
+  s.metric_cols.forEach(([k]) => { const vs = s.arms.map(r=>r[k]).filter(x=>typeof x==="number"); rng[k] = vs.length ? [Math.min(...vs), Math.max(...vs)] : [0,0]; });
+  const rows = s.arms.slice().sort((x,y) => ((x[sortKey]??0) - (y[sortKey]??0)) * sortDir);
+  $("#ab-tbl thead").innerHTML = "<tr><th>★</th><th>Arm</th>" + s.metric_cols.map(([k,lbl]) =>
+    `<th data-k="${k}" class="${k===sortKey?'s':''}">${lbl}${k===sortKey?(sortDir>0?" ▲":" ▼"):""}</th>`).join("") + "</tr>";
+  $$("#ab-tbl th[data-k]").forEach(h => h.onclick = () => {
+    if(sortKey===h.dataset.k) sortDir *= -1; else { sortKey = h.dataset.k; sortDir = s.metric_cols.find(c=>c[0]===sortKey)[3] ? 1 : -1; }
+    renderSuiteTable();
+  });
+  $("#ab-tbl tbody").innerHTML = rows.map(r => {
+    const sk = `${s.id}:${r.arm}`;
+    return `<tr data-a="${r.arm}" class="${STARS.has(sk)?'sel':''}"><td>${STARS.has(sk)?"★":""}</td><td><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${colorOf(r.group)};margin-right:6px"></i>${r.label}</td>` +
+      s.metric_cols.map(([k,_,dec,lb]) => `<td${barStyle(r[k], rng[k][0], rng[k][1], lb)}>${r[k]==null?"—":r[k].toFixed(dec)}</td>`).join("") + "</tr>";
+  }).join("");
+  $$("#ab-tbl tbody tr").forEach(tr => tr.onclick = () => { armA = tr.dataset.a; renderSuiteStage(); });
+}
+
+function renderSuiteCards(){
+  const s = curSuite, pr = s.prompts[promptIdx] || s.prompts[0], col = s.cols[colIdx] || s.cols[0];
+  $("#ab-grid").innerHTML = s.arms.map(r => {
+    const sk = `${s.id}:${r.arm}`, u = s.images[pr.id]?.[r.arm]?.[col.id] || "";
+    const mets = s.metric_cols.slice(0, 6).map(([k,lbl,dec]) => `<div><span>${lbl.split(" ")[0]}</span>${r[k]==null?"—":r[k].toFixed(dec)}</div>`).join("");
     return `<div class="card ${STARS.has(sk)?'sel':''}">
-      <img src="${u.url}" loading="lazy" data-lb="${r.label} · ${pr.name} (s${u.usedSeed})">
+      <img src="${u}" loading="lazy" data-lb="[${s.model}] ${r.label} · ${pr.name} (${col.label})">
       <div class="ch"><span class="nm"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${colorOf(r.group)};margin-right:6px"></i>${r.label}</span><span class="chip ${r.group}">${r.group}</span><button class="star ${STARS.has(sk)?'on':''}" data-sk="${sk}">★</button></div>
       <div class="desc">${r.desc}</div>
-      <div class="mets">
-        <div><span>CLIP</span>${r.clip?.toFixed(2)??"—"}</div><div><span>DINO</span>${r.dino?.toFixed(2)??"—"}</div><div><span>PatD</span>${r.pat?.toFixed(2)??"—"}</div>
-        <div><span>Speed</span>${r.s_per_img?.toFixed(2)??"—"}s</div><div><span>Sharp</span>${r.lap?.toFixed(2)??"—"}</div><div><span>Band</span>${r.band?.toFixed(3)??"—"}</div>
-      </div>
+      ${mets ? `<div class="mets">${mets}</div>` : ""}
       <div class="acts"><button data-toa="${r.arm}">→ A</button><button data-tob="${r.arm}">→ B</button></div>
     </div>`;
   }).join("");
-  $$("#ood-grid [data-toa]").forEach(b => b.onclick = () => { oodA = b.dataset.toa; renderOod(); window.scrollTo({top:0,behavior:"smooth"}); });
-  $$("#ood-grid [data-tob]").forEach(b => b.onclick = () => { oodB = b.dataset.tob; renderOod(); window.scrollTo({top:0,behavior:"smooth"}); });
-  $$("#ood-grid [data-sk]").forEach(b => b.onclick = () => toggleStar(b.dataset.sk));
+  $$("#ab-grid [data-toa]").forEach(b => b.onclick = () => { armA = b.dataset.toa; renderSuiteStage(); window.scrollTo({top:0,behavior:"smooth"}); });
+  $$("#ab-grid [data-tob]").forEach(b => b.onclick = () => { armB = b.dataset.tob; renderSuiteStage(); window.scrollTo({top:0,behavior:"smooth"}); });
+  $$("#ab-grid [data-sk]").forEach(b => b.onclick = () => toggleStar(b.dataset.sk));
 }
 
-// ==================== TAB 2: SUNSET BEACH SHOWDOWN ====================
-const bStage = bindStage("b");
-let bSub = "arms", bA = "micro_1.8MB_M025", bB = "full_1134MB_M100", bSeed = 5001;
-let bCornerA = "cross_turbo_b34", bCornerB = "detangle_265kb_0hooks", bCornerIdx = 0;
-let bSort = "pat", bSortDir = -1;
-const B_COLS = [
-  ["size_mb","Size MB",2,true], ["s_per_img","Speed s",2,true], ["dino","DINO ↑",2,false],
-  ["pat","PatchDiv ↑",2,false], ["lum","LumDiv ↑",2,false], ["lap","Sharp ↑",2,false],
-  ["band","DeBand ↓",3,true], ["vs_tea","vsTea ↓",2,true]
+// ==================== TAB 2: SPEEDUP & COMPRESSION DASHBOARD ====================
+let spSort = "comp_x", spDir = -1;
+const SP_COLS = [
+  ["orig_mb","Orig MB",1,true], ["new_mb","Pruned MB",2,true], ["comp_x","Compression ×",1,false],
+  ["orig_s","Orig s",2,true], ["new_s","Pruned s",2,true], ["speed_x","Speedup ×",2,false]
 ];
-const bRow = k => M.beach_rows.find(r => r.arm === k);
-
-function populateBeachSelects(){
-  const sa = $("#b-sel-a"), sb = $("#b-sel-b");
-  sa.innerHTML = ""; sb.innerHTML = "";
-  if(bSub === "arms"){
-    M.beach_rows.forEach(r => { sa.add(new Option(r.label, r.arm)); sb.add(new Option(r.label, r.arm)); });
-    sa.value = bA; sb.value = bB;
-    $("#b-seeds").style.display = ""; $("#b-corners-ctrl").style.display = "none";
-  } else {
-    M.beach_corners.forEach(c => { sa.add(new Option(c.label, c.key)); sb.add(new Option(c.label, c.key)); });
-    sa.value = bCornerA; sb.value = bCornerB;
-    $("#b-seeds").style.display = "none"; $("#b-corners-ctrl").style.display = "";
-  }
-}
-
-function renderBeach(){
-  if(bSub === "arms"){
-    const ra = bRow(bA), rb = bRow(bB);
-    $("#b-sel-a").value = bA; $("#b-sel-b").value = bB;
-    $$("#b-seeds button").forEach(b => b.classList.toggle("on", +b.dataset.s === bSeed));
-    $("#b-img-a").src = ra.img_tpl.replace("{seed}", bSeed);
-    $("#b-img-b").src = rb.img_tpl.replace("{seed}", bSeed);
-    $("#b-tag-a").textContent = `A: ${ra.label} (s${bSeed})`;
-    $("#b-tag-b").textContent = `B: ${rb.label} (s${bSeed})`;
-    $("#b-deltas").innerHTML = `<span><b>A:</b> ${ra.desc}</span> &nbsp;|&nbsp; <span><b>B:</b> ${rb.desc}</span>`;
-    $("#b-strip").innerHTML = [5001,5002,5003,5004].map(sd =>
-      `<div class="st ${sd===bSeed?'on':''}" data-s="${sd}"><img src="${ra.img_tpl.replace('{seed}',sd)}" loading="lazy"><div class="cap"><span>${ra.arm}</span><span>s${sd}</span></div></div>`
-    ).join("");
-    $$("#b-strip .st").forEach(el => el.onclick = () => { bSeed = +el.dataset.s; renderBeach(); });
-  } else {
-    const ca = M.beach_corners.find(x => x.key === bCornerA);
-    const cb = M.beach_corners.find(x => x.key === bCornerB);
-    $("#b-sel-a").value = bCornerA; $("#b-sel-b").value = bCornerB;
-    $$("#b-corners-ctrl button").forEach(b => b.classList.toggle("on", +b.dataset.c === bCornerIdx));
-    $("#b-img-a").src = ca.tpl.replace("{c}", bCornerIdx);
-    $("#b-img-b").src = cb.tpl.replace("{c}", bCornerIdx);
-    $("#b-tag-a").textContent = `A: ${ca.label} · corner c${bCornerIdx}`;
-    $("#b-tag-b").textContent = `B: ${cb.label} · corner c${bCornerIdx}`;
-    $("#b-deltas").innerHTML = `<span><b>A:</b> ${ca.desc}</span> &nbsp;|&nbsp; <span><b>B:</b> ${cb.desc}</span>`;
-    $("#b-strip").innerHTML = [0,1,2,3,4,5,6,7].map(c =>
-      `<div class="st ${c===bCornerIdx?'on':''}" data-c="${c}"><img src="${ca.tpl.replace('{c}',c)}" loading="lazy"><div class="cap"><span>c${c}</span><span>s5001</span></div></div>`
-    ).join("");
-    $$("#b-strip .st").forEach(el => el.onclick = () => { bCornerIdx = +el.dataset.c; renderBeach(); });
-  }
-  renderBeachTable();
-  renderBeachCards();
-}
-
-function renderBeachTable(){
-  const rng = {}; B_COLS.forEach(c => { const vs = M.beach_rows.map(r=>r[c[0]]).filter(x=>typeof x==="number"); rng[c[0]] = [Math.min(...vs), Math.max(...vs)]; });
-  const rows = M.beach_rows.slice().sort((x,y) => ((x[bSort]??0) - (y[bSort]??0)) * bSortDir);
-  $("#b-tbl thead").innerHTML = "<tr><th>★</th><th>Arm</th>" + B_COLS.map(c =>
-    `<th data-k="${c[0]}" class="${c[0]===bSort?'s':''}">${c[1]}${c[0]===bSort?(bSortDir>0?" ▲":" ▼"):""}</th>`).join("") + "</tr>";
-  $$("#b-tbl th[data-k]").forEach(h => h.onclick = () => {
-    if(bSort===h.dataset.k) bSortDir *= -1; else { bSort = h.dataset.k; bSortDir = B_COLS.find(c=>c[0]===bSort)[3] ? 1 : -1; }
-    renderBeachTable();
+function renderSpeedTable(){
+  const rng = {};
+  SP_COLS.forEach(([k]) => { const vs = M.speedup_rows.map(r=>r[k]).filter(x=>typeof x==="number" && x>0); rng[k] = [Math.min(...vs), Math.max(...vs)]; });
+  const rows = M.speedup_rows.slice().sort((x,y) => ((x[spSort]??0) - (y[spSort]??0)) * spDir);
+  $("#sp-tbl thead").innerHTML = "<tr><th>Model</th><th>Pruned / Unclamped Winner</th>" + SP_COLS.map(([k,lbl]) =>
+    `<th data-k="${k}" class="${k===spSort?'s':''}">${lbl}${k===spSort?(spDir>0?" ▲":" ▼"):""}</th>`).join("") + "<th style='text-align:left'>Verified Quality &amp; Diversity Proof</th></tr>";
+  $$("#sp-tbl th[data-k]").forEach(h => h.onclick = () => {
+    if(spSort===h.dataset.k) spDir *= -1; else { spSort = h.dataset.k; spDir = SP_COLS.find(c=>c[0]===spSort)[3] ? 1 : -1; }
+    renderSpeedTable();
   });
-  $("#b-tbl tbody").innerHTML = rows.map(r => {
-    const sk = "beach:" + r.arm;
-    return `<tr data-a="${r.arm}" class="${STARS.has(sk)?'sel':''}"><td>${STARS.has(sk)?"★":""}</td><td><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${colorOf(r.group)};margin-right:6px"></i>${r.label}</td>` +
-      B_COLS.map(c => `<td${barStyle(r[c[0]], rng[c[0]][0], rng[c[0]][1], c[3])}>${r[c[0]]==null?"":r[c[0]].toFixed(c[2])}</td>`).join("") + "</tr>";
-  }).join("");
-  $$("#b-tbl tbody tr").forEach(tr => tr.onclick = () => { bSub = "arms"; populateBeachSelects(); bA = tr.dataset.a; renderBeach(); });
+  $("#sp-tbl tbody").innerHTML = rows.map(r => `<tr data-sid="${r.suite||''}" data-aid="${r.atlas_id||''}">
+    <td><b>${r.model}</b></td><td style="text-align:left">${r.arm}</td>` +
+    SP_COLS.map(([k,_,dec,lb]) => `<td${r[k]>0?barStyle(r[k],rng[k][0],rng[k][1],lb):""}>${r[k]>0?(k.endsWith("_x")?r[k].toFixed(dec)+"×":r[k].toFixed(dec)):"MI"}</td>`).join("") +
+    `<td style="text-align:left;white-space:normal;max-width:420px;color:var(--dim)">${r.metric_note}</td></tr>`).join("");
+  $$("#sp-tbl tbody tr").forEach(tr => tr.onclick = () => {
+    if(tr.dataset.aid){
+      atA = tr.dataset.aid;
+      $("#at-model").value = ""; $("#at-class").value = "5-Family MI"; $("#at-search").value = "";
+      renderAtlasStage(); renderAtlasGrid();
+      switchTab("t-atlas");
+      return;
+    }
+    selModel = "All Models"; selClass = "All Classes";
+    $("#model-sel").value = selModel;
+    populateSuiteDropdown(tr.dataset.sid);
+    switchTab("t-ab");
+  });
 }
 
-function renderBeachCards(){
-  $("#b-grid").innerHTML = M.beach_rows.map(r => {
-    const sk = "beach:" + r.arm, u = r.img_tpl.replace("{seed}", bSeed);
-    return `<div class="card ${STARS.has(sk)?'sel':''}">
-      <img src="${u}" loading="lazy" data-lb="${r.label} · Sunset Beach (s${bSeed})">
-      <div class="ch"><span class="nm"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${colorOf(r.group)};margin-right:6px"></i>${r.label}</span><span class="chip ${r.group}">${r.group}</span><button class="star ${STARS.has(sk)?'on':''}" data-sk="${sk}">★</button></div>
-      <div class="desc">${r.desc}</div>
-      <div class="mets">
-        <div><span>DINO</span>${r.dino?.toFixed(2)??"—"}</div><div><span>PatD</span>${r.pat?.toFixed(2)??"—"}</div><div><span>LumD</span>${r.lum?.toFixed(2)??"—"}</div>
-        <div><span>Speed</span>${r.s_per_img?.toFixed(2)??"—"}s</div><div><span>Sharp</span>${r.lap?.toFixed(2)??"—"}</div><div><span>Band</span>${r.band?.toFixed(3)??"—"}</div>
-      </div>
-      <div class="acts"><button data-toa="${r.arm}">→ A</button><button data-tob="${r.arm}">→ B</button></div>
-    </div>`;
-  }).join("");
-  $$("#b-grid [data-toa]").forEach(b => b.onclick = () => { bSub="arms"; populateBeachSelects(); bA = b.dataset.toa; renderBeach(); window.scrollTo({top:0,behavior:"smooth"}); });
-  $$("#b-grid [data-tob]").forEach(b => b.onclick = () => { bSub="arms"; populateBeachSelects(); bB = b.dataset.tob; renderBeach(); window.scrollTo({top:0,behavior:"smooth"}); });
-  $$("#b-grid [data-sk]").forEach(b => b.onclick = () => toggleStar(b.dataset.sk));
-}
-
-// ==================== TAB 3: ALL 18 EXPERIMENTS ATLAS ====================
-const aStage = bindStage("a");
-let aA = M.atlas_rows[0]?.id || "", aB = M.atlas_rows[3]?.id || M.atlas_rows[1]?.id || "";
-const aRow = id => M.atlas_rows.find(x => x.id === id) || M.atlas_rows[0];
-
+// ==================== TAB 3: FULL SHEETS, TEMPORAL STRIPS & 5-FAMILY MI ====================
+const atStage = bindStage("at");
+let atA = M.atlas_rows[0]?.id || "", atB = M.atlas_rows[4]?.id || M.atlas_rows[1]?.id || "";
+const atRow = id => M.atlas_rows.find(x => x.id===id) || M.atlas_rows[0];
 function renderAtlasStage(){
-  const ra = aRow(aA), rb = aRow(aB);
-  if(!ra || !rb) return;
-  $("#a-sel-a").value = ra.id; $("#a-sel-b").value = rb.id;
-  $("#a-img-a").src = ra.src; $("#a-img-b").src = rb.src;
-  $("#a-tag-a").textContent = `A: ${ra.title}`;
-  $("#a-tag-b").textContent = `B: ${rb.title}`;
-  $("#a-descbar").innerHTML = `<span><b>A (${ra.group}):</b> ${ra.desc}</span> &nbsp;|&nbsp; <span><b>B (${rb.group}):</b> ${rb.desc}</span>`;
+  const ra = atRow(atA), rb = atRow(atB); if(!ra || !rb) return;
+  $("#at-sel-a").value = ra.id; $("#at-sel-b").value = rb.id;
+  $("#at-img-a").src = ra.src; $("#at-img-b").src = rb.src;
+  $("#at-tag-a").textContent = `A: ${ra.title}`; $("#at-tag-b").textContent = `B: ${rb.title}`;
+  $("#at-desc").innerHTML = `<span><b>A (${ra.model}):</b> ${ra.desc}</span> &nbsp;|&nbsp; <span><b>B (${rb.model}):</b> ${rb.desc}</span>`;
 }
-
 function renderAtlasGrid(){
-  const grp = $("#a-grp").value, q = $("#a-search").value.trim().toLowerCase();
-  const vis = M.atlas_rows.filter(r => (!grp || r.group === grp) && (!q || (r.title + " " + r.desc + " " + r.group).toLowerCase().includes(q)));
-  $("#a-count").textContent = `${vis.length} of ${M.atlas_rows.length} experiment figures shown`;
-  $("#a-grid").innerHTML = vis.map(r => {
-    const sk = "atlas:" + r.id;
+  const fm = $("#at-model").value, fc = $("#at-class").value, q = $("#at-search").value.trim().toLowerCase();
+  const vis = M.atlas_rows.filter(r => (!fm || r.model===fm) && (!fc || r.exp_class===fc) && (!q || (r.title+" "+r.desc+" "+r.model+" "+r.exp_class).toLowerCase().includes(q)));
+  $("#at-count").textContent = `${vis.length} of ${M.atlas_rows.length} full sheets & plots shown`;
+  $("#at-grid").innerHTML = vis.map(r => {
+    const sk = `atlas:${r.id}`;
     return `<div class="card ${STARS.has(sk)?'sel':''}">
-      <img src="${r.src}" loading="lazy" data-lb="${r.title} — ${r.desc}">
-      <div class="ch"><span class="nm">${r.title}</span><span class="chip">${r.group}</span><button class="star ${STARS.has(sk)?'on':''}" data-sk="${sk}">★</button></div>
+      <img src="${r.src}" loading="lazy" data-lb="[${r.model}] ${r.title} — ${r.desc}">
+      <div class="ch"><span class="nm">${r.title}</span><span class="chip">${r.model.split(" ")[0]}</span><button class="star ${STARS.has(sk)?'on':''}" data-sk="${sk}">★</button></div>
       <div class="desc">${r.desc}</div>
       <div class="acts"><button data-toa="${r.id}">→ A</button><button data-tob="${r.id}">→ B</button><button data-open="${r.src}">↗ Full</button></div>
     </div>`;
   }).join("");
-  $$("#a-grid [data-toa]").forEach(b => b.onclick = () => { aA = b.dataset.toa; renderAtlasStage(); window.scrollTo({top:0,behavior:"smooth"}); });
-  $$("#a-grid [data-tob]").forEach(b => b.onclick = () => { aB = b.dataset.tob; renderAtlasStage(); window.scrollTo({top:0,behavior:"smooth"}); });
-  $$("#a-grid [data-open]").forEach(b => b.onclick = () => window.open(b.dataset.open, "_blank"));
-  $$("#a-grid [data-sk]").forEach(b => b.onclick = () => toggleStar(b.dataset.sk));
+  $$("#at-grid [data-toa]").forEach(b => b.onclick = () => { atA = b.dataset.toa; renderAtlasStage(); window.scrollTo({top:0,behavior:"smooth"}); });
+  $$("#at-grid [data-tob]").forEach(b => b.onclick = () => { atB = b.dataset.tob; renderAtlasStage(); window.scrollTo({top:0,behavior:"smooth"}); });
+  $$("#at-grid [data-open]").forEach(b => b.onclick = () => window.open(b.dataset.open, "_blank"));
+  $$("#at-grid [data-sk]").forEach(b => b.onclick = () => toggleStar(b.dataset.sk));
 }
 
 // ==================== TAB 4: PICKS ====================
 function renderPicks(){
   const lines = [];
-  const oodP = M.exp17_rows.filter(r => STARS.has("ood:" + r.arm));
-  if(oodP.length){
-    lines.push("### 20-Prompt Unseen OOD Picks", "| Arm | Size MB | Speed | CLIP | DINO Div | PatD | Sharp | DeBand |", "|---|---:|---:|---:|---:|---:|---:|---:|");
-    oodP.forEach(r => lines.push(`| ${r.label} | ${r.size_mb} | ${r.s_per_img}s | ${r.clip} | ${r.dino} | ${r.pat} | ${r.lap} | ${r.band} |`));
-    lines.push("");
+  M.suites.forEach(s => {
+    const hits = s.arms.filter(a => STARS.has(`${s.id}:${a.arm}`));
+    if(hits.length){
+      lines.push(`### [${s.model}] ${s.title}`);
+      hits.forEach(a => {
+        const ms = s.metric_cols.map(([k,lbl,dec]) => a[k]==null?"":`${lbl.split(" ")[0]}=${a[k].toFixed(dec)}`).filter(Boolean).join(", ");
+        lines.push(`- **${a.label}** (${ms || a.desc})`);
+      });
+      lines.push("");
+    }
+  });
+  const ah = M.atlas_rows.filter(r => STARS.has(`atlas:${r.id}`));
+  if(ah.length){
+    lines.push("### Starred Full Sheets & MI Plots");
+    ah.forEach(r => lines.push(`- **${r.title}** (${r.model}): ${r.desc} (\`${r.src}\`)`));
   }
-  const bP = M.beach_rows.filter(r => STARS.has("beach:" + r.arm));
-  if(bP.length){
-    lines.push("### Sunset Beach Picks", "| Arm | Size MB | Speed | DINO | PatD | LumD | Sharp | DeBand |", "|---|---:|---:|---:|---:|---:|---:|---:|");
-    bP.forEach(r => lines.push(`| ${r.label} | ${r.size_mb} | ${r.s_per_img}s | ${r.dino} | ${r.pat} | ${r.lum} | ${r.lap} | ${r.band} |`));
-    lines.push("");
-  }
-  const aP = M.atlas_rows.filter(r => STARS.has("atlas:" + r.id));
-  if(aP.length){
-    lines.push("### Starred Experiments & Figures");
-    aP.forEach(r => lines.push(`- **${r.title}** (${r.group}): ${r.desc} (\`${r.src}\`)`));
-  }
-  $("#picks").value = lines.length ? lines.join("\n") : "(no stars yet — click ★ on any arm or experiment across Tabs 1–3)";
+  $("#picks").value = lines.length ? lines.join("\n") : "(no stars yet — click ★ on any model/arm/experiment across Tabs 1 & 3)";
 }
 
-// ==================== WIRE EVENTS & INIT ====================
-let activeTab = "t-ood";
-$$("#navtabs button").forEach(btn => btn.onclick = () => {
-  activeTab = btn.dataset.tab;
-  $$("#navtabs button").forEach(b => b.classList.toggle("on", b === btn));
-  $$(".tabpane").forEach(p => p.classList.toggle("on", p.id === activeTab));
+// ==================== NAVIGATION & INIT ====================
+let activeTab = "t-ab";
+function switchTab(tid){
+  activeTab = tid;
+  $$("#navtabs button").forEach(b => b.classList.toggle("on", b.dataset.tab===tid));
+  $$(".tabpane").forEach(p => p.classList.toggle("on", p.id===tid));
+}
+$$("#navtabs button").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+
+$("#n-suites").textContent = M.suites.length;
+$("#n-atlas").textContent = M.atlas_rows.length;
+$("#n-stars").textContent = STARS.size;
+
+M.models.forEach(m => {
+  const cnt = filteredSuites(m, "All Classes").length;
+  $("#model-sel").add(new Option(`${m} (${cnt})`, m));
 });
-
-M.exp17_rows.forEach(r => { $("#ood-sel-a").add(new Option(r.label, r.arm)); $("#ood-sel-b").add(new Option(r.label, r.arm)); });
-M.unseen_prompts.forEach((p, i) => $("#ood-prompt").add(new Option(`${i+1}. ${p.name}`, String(i))));
-$("#ood-sel-a").onchange = e => { oodA = e.target.value; renderOod(); };
-$("#ood-sel-b").onchange = e => { oodB = e.target.value; renderOod(); };
-$("#ood-swap").onclick = () => { [oodA, oodB] = [oodB, oodA]; renderOod(); };
-$("#ood-prompt").onchange = e => { oodPromptIdx = +e.target.value; renderOod(); };
-$("#ood-prev").onclick = () => { oodPromptIdx = (oodPromptIdx - 1 + M.unseen_prompts.length) % M.unseen_prompts.length; renderOod(); };
-$("#ood-next").onclick = () => { oodPromptIdx = (oodPromptIdx + 1) % M.unseen_prompts.length; renderOod(); };
-$$("#ood-seeds button").forEach(b => b.onclick = () => { oodSeed = +b.dataset.s; renderOod(); });
-
-$$("#b-submode button").forEach(b => b.onclick = () => {
-  bSub = b.dataset.sm;
-  $$("#b-submode button").forEach(x => x.classList.toggle("on", x === b));
-  populateBeachSelects(); renderBeach();
+$("#class-pills").innerHTML = M.exp_classes.map(c => `<button class="${c==='All Classes'?'on':''}" data-cls="${c}">${c}</button>`).join("");
+$("#model-sel").onchange = e => { selModel = e.target.value; populateSuiteDropdown(); };
+$$("#class-pills button").forEach(b => b.onclick = () => {
+  selClass = b.dataset.cls;
+  populateSuiteDropdown();
 });
-$("#b-sel-a").onchange = e => { if(bSub==="arms") bA=e.target.value; else bCornerA=e.target.value; renderBeach(); };
-$("#b-sel-b").onchange = e => { if(bSub==="arms") bB=e.target.value; else bCornerB=e.target.value; renderBeach(); };
-$("#b-swap").onclick = () => { if(bSub==="arms") [bA,bB]=[bB,bA]; else [bCornerA,bCornerB]=[bCornerB,bCornerA]; renderBeach(); };
-$$("#b-seeds button").forEach(b => b.onclick = () => { bSeed = +b.dataset.s; renderBeach(); });
-$$("#b-corners-ctrl button").forEach(b => b.onclick = () => { bCornerIdx = +b.dataset.c; renderBeach(); });
+$("#suite-sel").onchange = e => loadSuite(e.target.value);
+$("#ab-sel-a").onchange = e => { armA = e.target.value; renderSuiteStage(); };
+$("#ab-sel-b").onchange = e => { armB = e.target.value; renderSuiteStage(); };
+$("#ab-swap").onclick = () => { [armA, armB] = [armB, armA]; renderSuiteStage(); };
+$("#ab-prompt").onchange = e => { promptIdx = +e.target.value; renderSuiteStage(); };
+$("#ab-prev").onclick = () => { promptIdx = (promptIdx - 1 + curSuite.prompts.length) % curSuite.prompts.length; renderSuiteStage(); };
+$("#ab-next").onclick = () => { promptIdx = (promptIdx + 1) % curSuite.prompts.length; renderSuiteStage(); };
 
-const grps = ["", ...new Set(M.atlas_rows.map(r => r.group))];
-grps.forEach(g => $("#a-grp").add(new Option(g || "All families & groups", g)));
-M.atlas_rows.forEach(r => { $("#a-sel-a").add(new Option(r.title, r.id)); $("#a-sel-b").add(new Option(r.title, r.id)); });
-$("#a-sel-a").onchange = e => { aA = e.target.value; renderAtlasStage(); };
-$("#a-sel-b").onchange = e => { aB = e.target.value; renderAtlasStage(); };
-$("#a-swap").onclick = () => { [aA, aB] = [aB, aA]; renderAtlasStage(); };
-$("#a-grp").onchange = renderAtlasGrid;
-$("#a-search").oninput = renderAtlasGrid;
+["", ...new Set(M.atlas_rows.map(r => r.model))].forEach(m => $("#at-model").add(new Option(m || "All Models", m)));
+["", ...new Set(M.atlas_rows.map(r => r.exp_class))].forEach(c => $("#at-class").add(new Option(c || "All Classes", c)));
+M.atlas_rows.forEach(r => { $("#at-sel-a").add(new Option(r.title, r.id)); $("#at-sel-b").add(new Option(r.title, r.id)); });
+$("#at-model").onchange = renderAtlasGrid;
+$("#at-class").onchange = renderAtlasGrid;
+$("#at-search").oninput = renderAtlasGrid;
+$("#at-sel-a").onchange = e => { atA = e.target.value; renderAtlasStage(); };
+$("#at-sel-b").onchange = e => { atB = e.target.value; renderAtlasStage(); };
+$("#at-swap").onclick = () => { [atA, atB] = [atB, atA]; renderAtlasStage(); };
 
-$("#copy-picks").onclick = () => { navigator.clipboard.writeText($("#picks").value); $("#copy-msg").textContent = "Copied!"; setTimeout(()=>$("#copy-msg").textContent="", 1600); };
-$("#clear-picks").onclick = () => { STARS.clear(); saveStars(); renderOodTable(); renderOodCards(); renderBeachTable(); renderBeachCards(); renderAtlasGrid(); };
+$("#copy-picks").onclick = () => { navigator.clipboard.writeText($("#picks").value); $("#copy-msg").textContent = "Copied!"; setTimeout(()=>$("#copy-msg").textContent="", 1500); };
+$("#clear-picks").onclick = () => { STARS.clear(); saveStars(); renderSuiteTable(); renderSuiteCards(); renderAtlasGrid(); };
 
-// Lightbox
 document.addEventListener("click", e => {
   const im = e.target.closest("img[data-lb]");
   if(im){ $("#lb-img").src = im.src; $("#lb-cap").textContent = im.dataset.lb; $("#lb").classList.add("on"); }
-  else if(e.target.id === "lb" || e.target.id === "lb-img") $("#lb").classList.remove("on");
+  else if(e.target.id==="lb" || e.target.id==="lb-img") $("#lb").classList.remove("on");
 });
 
-// Keyboard shortcuts
 document.addEventListener("keydown", e => {
   if(["INPUT","SELECT","TEXTAREA"].includes(document.activeElement.tagName)) return;
-  if(e.key === "Escape"){ $("#lb").classList.remove("on"); return; }
-  if(activeTab === "t-ood"){
-    if(e.key === "f") $("#ood-swap").click();
-    else if(e.key === "w"){ const o=["wipe","sbs","blink"]; oodStage.setMode(o[(o.indexOf(oodStage.state.mode)+1)%3]); }
-    else if(e.key === " "){ e.preventDefault(); oodStage.toggleBlink(); }
-    else if(e.key === "ArrowLeft") $("#ood-prev").click();
-    else if(e.key === "ArrowRight") $("#ood-next").click();
-    else if("1234".includes(e.key)){ oodSeed = 9100 + (+e.key); renderOod(); }
-    else if(e.key === "+" || e.key === "=") oodStage.zoomBy(0.5);
-    else if(e.key === "-") oodStage.zoomBy(-0.5);
-    else if(e.key === "0") oodStage.resetZoom();
-  } else if(activeTab === "t-beach"){
-    if(e.key === "f") $("#b-swap").click();
-    else if(e.key === "w"){ const o=["wipe","sbs","blink"]; bStage.setMode(o[(o.indexOf(bStage.state.mode)+1)%3]); }
-    else if(e.key === " "){ e.preventDefault(); bStage.toggleBlink(); }
-    else if(bSub==="arms" && "1234".includes(e.key)){ bSeed = 5000 + (+e.key); renderBeach(); }
-    else if(bSub==="corners" && e.key === "ArrowLeft"){ bCornerIdx = (bCornerIdx + 7) % 8; renderBeach(); }
-    else if(bSub==="corners" && e.key === "ArrowRight"){ bCornerIdx = (bCornerIdx + 1) % 8; renderBeach(); }
-  } else if(activeTab === "t-atlas"){
-    if(e.key === "f") $("#a-swap").click();
-    else if(e.key === "w"){ const o=["sbs","wipe","blink"]; aStage.setMode(o[(o.indexOf(aStage.state.mode)+1)%3]); }
-    else if(e.key === " "){ e.preventDefault(); aStage.toggleBlink(); }
+  if(e.key==="Escape"){ $("#lb").classList.remove("on"); return; }
+  if(activeTab==="t-ab"){
+    if(e.key==="f") $("#ab-swap").click();
+    else if(e.key==="w"){ const o=["wipe","sbs","blink"]; abStage.setMode(o[(o.indexOf(abStage.st.mode)+1)%3]); }
+    else if(e.key===" "){ e.preventDefault(); abStage.toggleBlink(); }
+    else if(e.key==="ArrowLeft" && curSuite.prompts.length>1) $("#ab-prev").click();
+    else if(e.key==="ArrowRight" && curSuite.prompts.length>1) $("#ab-next").click();
+    else if("12345678".includes(e.key)){ const i = (+e.key)-1; if(i < curSuite.cols.length){ colIdx = i; renderSuiteStage(); } }
+    else if(e.key==="+" || e.key==="=") abStage.zoomBy(0.5);
+    else if(e.key==="-") abStage.zoomBy(-0.5);
+    else if(e.key==="0") abStage.resetZoom();
+  } else if(activeTab==="t-atlas"){
+    if(e.key==="f") $("#at-swap").click();
+    else if(e.key==="w"){ const o=["sbs","wipe","blink"]; atStage.setMode(o[(o.indexOf(atStage.st.mode)+1)%3]); }
+    else if(e.key===" "){ e.preventDefault(); atStage.toggleBlink(); }
   }
 });
 
-populateBeachSelects();
-renderOod();
-renderBeach();
+populateSuiteDropdown();
+renderSpeedTable();
 renderAtlasStage();
 renderAtlasGrid();
 renderPicks();
@@ -956,33 +1495,25 @@ def main():
     dst = out_root / "review_deck.html"
     dst.write_text(html_out, encoding="utf-8")
 
-    # Verify 100% of referenced static assets exist
-    missing = []
-    for r in manifest["exp17_rows"]:
-        for p in manifest["unseen_prompts"]:
-            for sd in r["seeds"]:
-                rel = r["img_tpl"].replace("{prompt}", p["id"]).replace("{seed}", str(sd))
-                if not (out_root / rel).is_file():
-                    missing.append(rel)
-    for r in manifest["beach_rows"]:
-        for sd in (5001, 5002, 5003, 5004):
-            rel = r["img_tpl"].replace("{seed}", str(sd))
-            if not (out_root / rel).is_file():
-                missing.append(rel)
-    for bc in manifest["beach_corners"]:
-        for c in range(8):
-            rel = bc["tpl"].replace("{c}", str(c))
-            if not (out_root / rel).is_file():
-                missing.append(rel)
+    # Verify 100% of referenced files exist across ALL suites & atlas!
+    total_imgs, missing = 0, []
+    for s in manifest["suites"]:
+        for pid, amap in s["images"].items():
+            for ak, cmap in amap.items():
+                for ck, rel in cmap.items():
+                    total_imgs += 1
+                    if not (out_root / rel).is_file():
+                        missing.append(rel)
     for a in manifest["atlas_rows"]:
+        total_imgs += 1
         if not (out_root / a["src"]).is_file():
             missing.append(a["src"])
 
     print(
         f"Built {dst} ({dst.stat().st_size/1024:.1f} KB): "
-        f"{len(manifest['unseen_prompts'])} OOD prompts x {len(manifest['exp17_rows'])} arms, "
-        f"{len(manifest['beach_rows'])} Beach arms + {len(manifest['beach_corners'])} corner banks, "
-        f"{len(manifest['atlas_rows'])} experiment figures | missing={len(missing)}"
+        f"{len(manifest['suites'])} interactive A/B suites across {len(manifest['models'])-1} models, "
+        f"{len(manifest['speedup_rows'])} speedup rows, {len(manifest['atlas_rows'])} full sheets/MI plots, "
+        f"{total_imgs} verified image tiles | missing={len(missing)}"
     )
     assert not missing, f"Missing referenced files: {missing[:10]}"
 
