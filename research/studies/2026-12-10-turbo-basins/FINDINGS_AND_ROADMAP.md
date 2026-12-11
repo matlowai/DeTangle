@@ -254,6 +254,14 @@ Capturing Step-1 (`last_step = 1`) video activations at `B36, B40, B44` across *
 | **MiniMax-H3 FL2VA** (4s LightX2V) | `1,866 MB` | **`3.91 MB` BF16 `r1 B28–49` (`477×`)** | **`1.66×`** (`3.55s` vs `5.88s`) | **`1.00–1.02`** | **`B43–44`** (`88%` depth; ReDiverse `B45`) | `shift_video = 12` needs `gate_steps = 2–3` (`+37%` DINO beating full); `Exp 6C` video PCA (`B44` ch PC1+2 `73.6%`) hits `clockmaker` `DINO 20.1, lap 16.5` on 1 seed |
 | **MiniMax-H3 FL2VA** (6s Pika H3 Flex) | `1,956 MB` | **`21 MB` BF16 `r4 B20–49` (`93×`)** / `3.9 MB` `r1` (`497×`) | **`1.44×`** (`6.28s` vs `9.04s`) | `3.35` | Late `B28–49` | `r4_B20–49` beats `1.96 GB` full on `PatD` (`57.8 vs 55.9`) & motion (`5.55 vs 5.10`); `M=0 (g=2)` lifts motion `+20%`; zero-shot `Exp 6C` basin hits `PatD 58.7` |
 | **MiniMax-H3-Image** (Native 6s PDD) | Built-in PDD | `6.58 MB` **video-compiled** `Exp 6C` basin (0 image rollouts) | `1.07–1.09 s/img` (`0%` overhead) | Built-in | `B36+40+44` (zero-shot) | Cross-modality video → image transfer works zero-shot (`lap 26.10 vs 26.08`): `Auto-Spread` `DINO 26.1 → 28.9`; `s5001` 8-corners mirror beach coastline (`PatD 28.9, lap 35.5`) |
+| **Krea 2** (28-block 13B Full-Weight Distill) | `26.28 GB` (full-rank `6144`) | Spontaneous late-block collapse (**0 LoRA bottleneck!**) | Zero-sample MI (`69s` GPU eigh) | **`6.8–13.0`** (`E@r1→0.68, E@r16→0.98` at `B25–27`) | **`B23` (`82%`) & `B27`** | Proves late-block low-rank collapse + Step-1 AdaLN lock-on (`7.6σ–28.8σ`) is intrinsic to few-step distillation itself, not an artifact of LoRA training! |
+
+### 3.15 `Exp 9` — Krea 2 (28-Block 13B Full-Weight Distilled DiT): Proof Beyond LoRA
+
+Exact `[6144, 6144]` GPU Gram eigendecomposition of `ΔW = W(krea-2-raw-plus-distill-s71) − W(krea-2-raw)` (exact BF16 − BF16, zero quantization floor) and `dequant(krea2_turbo_fp8_scaled) − W(krea-2-raw)` across all `28` blocks × `6` projections confirms the third leg of the cross-architecture trifecta:
+
+* **Spontaneous Full-Weight Low-Rank Collapse (Out of Rank `6,144`):** Even without any LoRA bottleneck, unconstrained 13B full-weight distillation collapses late blocks (`B14–27`) to **`PR = 6.8` (`attn.wq`, `E@r1 = 0.434, E@r16 = 0.842`)**, **`PR = 9.6` (`mlp.down`, `E@r16 = 0.822`)**, and **`PR = 12.4–13.0` (`mlp.gate/up`)** — plunging in `B25–27` to **`E@r1 = 0.68` and `E@r16 = 0.98`** (and `B0` `mlp.gate` `E@r16 = 0.80`).
+* **Universal Step-1 AdaLN Lock-On at `~82%` Depth:** Late-block `|cos(v1, shift(σ))|` climbs monotonically toward `σ → 1.0` (`5×–8×` above the `1/√6144 = 0.0128` floor; peaking at `0.139` [`10.9σ`] on `attn.wq B23` and `0.368` [`28.8σ`] on `mlp.gate B0`). Analytical Step-1 kick sits flat across `B02–20` before spiking at **`B23` (`82%` depth — matching MOSS `81%` `B34` and MiniMax-H3 `88%` `B44`!)** and `B27` (`9.51`). Beneath an isotropic ~3% FP8 noise floor, `krea2_turbo_fp8_scaled` shares pixel-identical top singular AdaLN alignment with `s71`.
 
 ---
 
