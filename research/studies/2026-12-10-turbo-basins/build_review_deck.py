@@ -169,6 +169,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
     j22 = load_json_safe(out_root / "exp22_ig46_34blk_2d_detangle/exp22_metrics.json")
     j23 = load_json_safe(out_root / "exp23_h3_ig46_ood/exp23_metrics.json")
     j24 = load_json_safe(out_root / "exp24_ig46_style_coexistence/exp24_metrics.json")
+    j25 = load_json_safe(out_root / "exp25_h3_alt_distills/exp25_metrics.json")
     jq1 = load_json_safe(out_root / "q1_comfy_node_parity/q1_metrics.json")
     jq9 = load_json_safe(out_root / "q9_krea2_node_parity/q9_krea2_metrics.json")
 
@@ -1082,6 +1083,38 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "full_847MB_4s_style",
         })
 
+    # 6K: Exp 25C — Cross-Distillation Zero-Shot 463 KB DeTangle LoRA & Residual Transfer onto FastVideo VSA Data-Free 4-Step!
+    if (out_root / "exp25_h3_alt_distills/tiles/c8_vsa_detangle_463kb_clockmaker_vid_c0.jpg").is_file():
+        e25_arms, e25_imgs = [], {"clockmaker_vid": {}, "knight_vid": {}}
+        for ak, lbl, grp, kb, desc in [
+            ("vsa_residual_8c", "Zero-Shot LightX2V Residual Basin (Step-1 Hook)", "basin", 6580.0, "Compiled on LightX2V DMD, transferred zero-shot onto merged data-free FastVideo VSA 4s (lap 13.21 > base 12.52!)."),
+            ("vsa_detangle_463kb", "★ Zero-Shot 463 KB DeTangle LoRAs (ALL 4s, 0 HOOKS!)", "winner", 463.0, "32/32 flawless 39f clips on data-free FastVideo VSA! Beats Residual on DINO (19.29 vs 18.67), PatD (52.17 vs 49.32) & tCos (0.950)!"),
+        ]:
+            m = j25.get("part_b_fastvideo", {}).get("corners_8c", {}).get(ak, {})
+            e25_arms.append(_arm(ak, lbl, grp, desc, size_kb=kb, dino=m.get("dino_div"), pat=m.get("patch_div"),
+                                 lum=m.get("lum_div"), lap=m.get("lap_rms"), mot=m.get("motion_l1"), tcos=m.get("tcos")))
+            for p in ("clockmaker_vid", "knight_vid"):
+                e25_imgs[p][ak] = {f"c{ci}": f"exp25_h3_alt_distills/tiles/c8_{ak}_{p}_c{ci}.jpg" for ci in range(8)}
+        suites.append({
+            "id": "h3_exp25c_fastvideo_0hook",
+            "model": "MiniMax-H3 Video (50-blk)",
+            "exp_class": "Zero-Hook DeTangle",
+            "title": "Exp 25C · Cross-Distillation Zero-Shot 463 KB DeTangle Transfer onto FastVideo VSA Data-Free 4-Step!",
+            "subtitle": "LightX2V-compiled 463 KB Kohya LoRAs loaded hook-free into merged DATA-FREE FastVideo VSA 4s (0 DMD LoRA!): 32/32 flawless 39f clips beating Residual on DINO (19.29 vs 18.67), PatD (52.17) & tCos (0.950)!",
+            "aspect": "16/9",
+            "col_label": "Corner (s6001)",
+            "cols": [{"id": cid, "label": clbl} for cid, clbl in c8],
+            "prompts": [
+                {"id": "knight_vid", "name": "Weathered Knight Forest (FastVideo VSA 4s)", "sheet": "exp25_h3_alt_distills/exp25c_vsa_8corners_knight_vid.jpg"},
+                {"id": "clockmaker_vid", "name": "Swiss Clockmaker (FastVideo VSA 4s)", "sheet": "exp25_h3_alt_distills/exp25c_vsa_8corners_clockmaker_vid.jpg"},
+            ],
+            "metric_cols": [["size_kb","KB ↓",1,True],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lap","Sharp ↑",2,False],["mot","Motion ↑",2,False],["tcos","tCos ↑",3,False]],
+            "arms": e25_arms,
+            "images": e25_imgs,
+            "default_a": "vsa_detangle_463kb",
+            "default_b": "vsa_residual_8c",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -1130,6 +1163,9 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp25a_alt_mi", "MiniMax-H3 Video (50-blk)", "6-Family MI", "Exp 25A · Three Independent H3 Distillations Converge on B28–B45 (FastVideo VSA + HyperFlow 14B)", "exp25_h3_alt_distills/exp25a_h3_alt_distills_mi.png", "FastVideo VSA Data-Free executes 300%–349% AdaLN surgery jumping at B27–32; HyperFlow drops [6,21,22] & factors B01–23 while keeping B24–48 full-rank!"),
+        ("exp25c_tmp_clk", "MiniMax-H3 Video (50-blk)", "Zero-Hook DeTangle", "Exp 25C · FastVideo VSA Data-Free 4s Temporal Proof (Zero-Shot 463 KB LoRAs, Clockmaker)", "exp25_h3_alt_distills/exp25c_vsa_temporal_c0_c7_clockmaker_vid.jpg", "LightX2V-compiled 463 KB LoRAs transfer zero-shot with 0 hooks onto merged data-free FastVideo VSA (tCos 0.950)!"),
+        ("exp25c_tmp_knt", "MiniMax-H3 Video (50-blk)", "Zero-Hook DeTangle", "Exp 25C · FastVideo VSA Data-Free 4s Temporal Proof (Zero-Shot 463 KB LoRAs, Knight)", "exp25_h3_alt_distills/exp25c_vsa_temporal_c0_c7_knight_vid.jpg", "Smooth 39f forest tracking across flipped knight facing/sword poses with zero hooks on data-free FastVideo VSA!"),
         ("exp24a_style_mi", "Ideogram 4.6 (9.3B Zero-Shift)", "6-Family MI", "Exp 24A · Spectral Inversion: Style LoRAs (PR -> 896) vs Turbo LoRAs (PR -> 1.7)", "exp24_ig46_style_coexistence/exp24a_turbo_vs_style_lora_mi.png", "Same 9.3B backbone: Realism V5 LoKr expands 399->896 & Vintage Beauties rises 4.6->7.1 in late blocks while TurboTime collapses 4.0->1.7 (518x gap!)!"),
         ("exp24b_clk", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 24B · Style-LoRA Coexistence (Clockmaker + Realism Engine V5 @ 0.85)", "exp24_ig46_style_coexistence/exp24b_style_coexistence_clockmaker.jpg", "5s Native Graft (2.63s) cuts vsStyleTeacher -28% (14.76->10.61), restoring 12s Style Oracle film shadows that 4s Full crushed!"),
         ("exp24b_barista", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 24B · Style-LoRA Coexistence (Milanese Barista ESPRESSO €1.50)", "exp24_ig46_style_coexistence/exp24b_style_coexistence_cafe_portrait.jpg", "Restores airy morning sunbeams, clean chrome reflections & crisp ESPRESSO €1.50 chalkboard at 2.57x speed!"),

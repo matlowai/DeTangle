@@ -420,6 +420,17 @@ Directly comparing **two Turbo LoRAs** (`TurboTime v1` & `TurboTime-Transfer 4.6
   - **`847 MB` Full 4s (`3.04s`) & `26.5 MB` R4 4s (`2.66s`):** Sit **closer to the No-Style base (`14.12`) than to the `12s Native + Realism V5` Oracle (`vsStyleTea = 14.76`, Style Margin `-0.64`)**, visibly crushing shadows into harsh HDR teal-black and cluttering highlights!
   - **★ `5s Native Graft (R4 Step 1 → Pure Native + Realism V5 Steps 2–5)` (`2.63–2.64 s/img` — FASTER than 4s Full `3.04s` & `2.57×` faster than `12s` Oracle `6.75s`!):** Slashes distance to the Style Oracle by **`-28%` (`14.76 → 10.61`)**, **flips Style Margin positive (`10.61 < vsNoStyle 11.69`, `+1.08` toward Style Oracle!)**, preserves `CLIP = 27.73` (vs Oracle `27.66`), and visually restores creamy natural lighting, wood grain, and crisp `ESPRESSO €1.50` Milanese atmosphere! *(Honest eyeball note: heavy `Realism_V5 @ 0.85` active on Step 1 still seeded a `beach s5002` double-woman split across fast arms.)*
 
+### 3.30 `Exp 25` — Cross-Paradigm Convergence (`FastVideo VSA Data-Free 4-Step` & `HyperFlow Flash 14B`) & Zero-Shot `463 KB` LoRA Transfer
+
+Testing two non-DMD full-weight MiniMax-H3 distillations sharing the exact `int8_convrot` Walsh-Hadamard basis (`||ΔW||/||W|| = 0.26%–0.99%`) proves that our `B28–B45` phase transition and `463 KB` zero-hook Basin LoRAs are **intrinsic to the base DiT**, not specific to LightX2V DMD:
+
+* **Part A — Three Independent H3 Distillation Teams Converge on `B28–B45` (`117s` Exact Full-Weight MI):**
+  - **`FastVideo VSA Data-Free 4-Step`** (0 real videos, 0 DMD LoRA): attn/MLP stay inside `~0.9%` INT8 quantization noise while FP16 `adaln_proj` performs a massive **`300%–349%` weight-norm shift** jumping off a cliff at **`B27–B32`** and plateauing across **`B30–B45`** (`peak B32`)!
+  - **`HyperFlow Flash 14B`** (Video Rebirth, 6-step): independently **dropped `[6, 21, 22]`** and **low-rank-factored 16 early/mid blocks (`B01–B23`)** while keeping an unbroken 25-block full-rank wall across **`B24–B48`**, with its delta ramping up and effective rank dropping **`2917 → 1753` (`-40%`) starting right at `B28`**!
+* **Part B — Live 39-Frame Cross-Distillation Zero-Shot Transfer (`FastVideo VSA Data-Free 4s`, `3.09–3.13 s/clip`):**
+  - **★ Zero-Shot `463 KB × 3` DeTangle LoRAs (`32/32` Flawless Clips, `0` Hooks!):** LightX2V-compiled `463 KB` Kohya LoRAs loaded hook-free into merged data-free `FastVideo VSA` across all 4 steps hit **`DINO = 19.29, PatD = 52.17, tCos = 0.950`** — **beating BOTH explicit Step-1 Residual Steering (`DINO 18.67, PatD 49.32`) AND vanilla base temporal coherence (`tCos 0.947`)**!
+  - **Honest Eyeball Catch (`Auto-Spread`):** Zero-shot Late `B36–44` Auto-Spread (`s=3.0`) lifts `DINO 20.23 → 30.61` (`+51%`, `tCos 0.964`, `s=2.0–2.5` recommended to avoid painterly tilt on `clockmaker s6001`), while stacking uncalibrated Early `s=2.0 + Late s=2.5` blew out `s6001` into woven blue noise — confirming Early `B23–28` needs `s_early ≤ 1.0` cross-distillation while Late `B36–44` & `463 KB` zero-hook LoRAs transfer `32/32` cleanly out of the box.
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
