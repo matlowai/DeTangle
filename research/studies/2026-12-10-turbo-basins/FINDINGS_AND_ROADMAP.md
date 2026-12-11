@@ -189,6 +189,18 @@ Running exact thin-QR SVD (`exp6_h3_weight_mi.py`, zero sampling) across **8 ind
 * **Zero-Sampling Collapse Predictor Matches ReDiverse's `b* = B45` to Within 1 Block:** The analytical Step-1 kick `|σ1(b) · ⟨v1(b), shift_mlp(b, σ=1, video)⟩|` sits flat near zero on `B00–25`, ramps past `B26`, and peaks directly at **`B43–B44`** across `ref2v_4s`, `ref2v_8s`, `fl2v_4s_v1`, and `fl2v_lx2v_4s` — predicting ReDiverse's published MiniMax-H3 collapsed block (`B45/50`) purely from weights.
 * **4-Step vs. 8-Step Kick Amplification + Universal Detector / Rotated Output Basin:** 4-step amplifies the late-block Step-1 AdaLN kick **`1.48×`** (`Ref2V`: `12.00` vs. `8.11`) to **`2.29×`** (`FL2V`: `18.30` vs. `7.99`). Across independent tasks and trainers (`Ref2V`, `FL2V`, `v4_s600_ema`, `ckpt850_ema`), late-block input detectors align strongly (`|cos(v1)| = 0.60–0.94`, `44σ–69σ`) while output steering directions rotate (`|cos(u1)| = 0.18–0.64`).
 
+### 3.9 `Exp 6B` & `Exp 6B-2` — Live MiniMax-H3 4-Step Video Pruning & `shift_video = 12.0` Horizon Proof
+
+Tested live through shipped `MAIDialTurboUnclamp` on `minimax_h3_fl2va_pruned_int8_convrot` + `minimax_h3_fl2v_lightx2v_turbo_4step_v0.1_comfy` (`832×480`, `39` frames, `4` steps `euler`/`simple`, `shift_video = 12.0`, `CFG = 1.0`):
+
+* **`477×` Pruning + `1.66×` Faster Live Video:** On-the-fly pruned `r1_B28–49` (`3.91 MB` BF16 eq vs. `1,865.6 MB` full, `88/200` layers) runs **`3.55 s/clip` vs. `5.88 s/clip`** (`1.66×` faster) while retaining full 39-frame motion (`motion_L1 = 11.09` vs. `10.64`, `tCos = 0.857` vs. `0.847`) and coherent object manipulation (`clockmaker` lifting brass gear across `f0 → f19 → f38`). Honest trade-off: dropping `B00–27` trims some cross-seed camera variety on complex scenes (`clockmaker` `DINO 46.9 → 30.8`).
+* **`shift_video = 12.0` Horizon & `M` vs. `S` Ablation (`knight_vid`, 4 NFEs):** Because `shift_video = 12.0` yields `sigmas = [1.0, 0.973, 0.923, 0.800, 0.0]`, Step 1 alone traverses only `Δσ = 0.027`. Extending `gate_steps` to `2–3` confirms:
+  - `base_M100`: `DINO = 7.99`, `PatD = 41.50`, `LumD = 34.54`, `lap = 12.24`, `tCos = 0.954`
+  - `S0_M1_g2` (killing `S` alone while keeping `M = 1`): stays collapsed (`DINO = 7.77`)
+  - `M0_g2` / `M0_g3` (`mean_clamp = 0`, `gate_steps = 2 / 3`): lifts diversity cleanly (`DINO = 8.96 / 9.80`, `PatD = 45.66`, `LumD = 43.29`) with *higher* temporal coherence (`tCos = 0.975`) and intact sharpness (`lap = 11.86–11.94`)
+  - `S0_M0_g2` (`S = 0, M = 0`, `gate_steps = 2`): **`DINO = 10.95` (+37% over `base_M100`, surpassing full `1.87 GB`'s `9.0`)**
+  - Naive `step1_scale = 0.0` (`scale00_g1 / g2`): degrades diversity (`7.17 / 7.61`), sharpness (`10.57 / 9.84`), and motion (`9.85 / 8.82`).
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
