@@ -26,8 +26,10 @@ Standing guardrails for every scheduled check-in:
   - Live `2³ = 8` corner grids (`s4001`, 4 NFEs): **`detangle_all4_0hooks`** (ALL 4 steps active, ZERO activation hooks / timestep gating!) visually matched explicit `detangle_step1_only` and beat `MAIDialBasinRack` residual ref on `DINO` (`10.57` vs `9.75`), sharpness (`lap 14.03` vs `12.20`), and DeBand (`band 1.160` vs `1.194`) while eliminating double-chalkboard artifacts seen in `unreg_all4`.
   - Exported ready-to-use `moss_detangle_basin_{1,2,3}_r2_fp32.safetensors` (`265.2 KB` each) under `$DETANGLE_MODELS_ROOT/loras/moss_image/basin_loras/`.
 
-- [ ] **Q4 (`Exp 6C`) — Zero-Base-Rollout Cross-Turbo PCA Basins for MiniMax-H3:**
-  - Capture Step-1 `B44` (and `B36+B40+B44`) `4×4` spatial activations across our 8 MiniMax-H3 Turbo LoRAs on disk (zero slow base rollouts), compile `h3_b44_cross_turbo_pca.basin.safetensors` into `$DETANGLE_MODELS_ROOT/loras/dials/basins/` via `turbo_basin_cli.py`, and run a fixed-seed `2³` corner verification grid through `MAIDialBasinRack` + eyeball inspection.
+- [x] **Q4 (`Exp 6C`) — Zero-Base-Rollout Cross-Turbo PCA Basins for MiniMax-H3:** *(COMPLETED & EYEBALL-VERIFIED)*
+  - Captured Step-1 `B36, B40, B44` `4×4` spatial + channel activations across **8 ComfyUI-format MiniMax-H3 Turbo LoRAs** (`127.1s`, **0 slow 25-step base rollouts!**). Variance concentrates sharply at `B44` (**Channel PC1+2 = `73.6%`**, **Spatial PC1+2 = `59.7%`**, PC1–3 = `64.3%`).
+  - Compiled canonical `dials_basin_v1` (`model_family="MiniMax H3"`) files directly into `$DETANGLE_MODELS_ROOT/loras/dials/basins/`: `h3_b44_cross_turbo_pca.basin.safetensors` (`2.19 MB`) and `h3_b36_40_44_cross_turbo_pca.basin.safetensors` (`6.58 MB`).
+  - Live 39-frame `832×480` fixed-seed `2³ = 8` corner video grids (`s6001`, 4 NFEs, stacked on `3.91 MB` Rank-1 `B28–49`, `gate_steps = 2` via `MAIDialBasinRack`): **`B36+40+44`** hit `clockmaker_vid` **`DINO = 20.10, PatD = 37.00, LumD = 18.81, lap = 16.51, tCos = 0.819`** (distinct desk lamps, outfits, props, and lighting across corners while smoothly lifting the brass gear `f0 → f38`!), and **`B44`** hit `knight_vid` **`PatD = 39.04, LumD = 24.68, mot = 11.37, tCos = 0.947`**.
 
 - [ ] **Q5 (`Exp 8`) — MiniMax-H3-Image & Krea 2 Cross-Check / Paper Table Polish:**
   - If MiniMax-H3-Image weights are present locally, verify `MAIDialTurboUnclamp` + `MAIDialBasinRack` transfer cleanly; assemble final cross-architecture publication tables and figures in `FINDINGS_AND_ROADMAP.md` and the visual dossier.

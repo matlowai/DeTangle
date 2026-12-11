@@ -232,6 +232,15 @@ Evaluated an ultra-detailed 89-word Pacific sunset beach portrait (`1024×1024`,
 
 * **Eyeball Verdict:** Vanilla `1,134 MB` full Turbo bolts the subject dead-center in a stiff pose across every seed (`PatD = 32.77`, softest `lap = 6.53`). **`1.83 MB` BF16 / `4.47 MB` FP32 Rank-1 + `mean_clamp = 0.25`** is the clear **4-step daily-driver winner** (`1.02–1.10 s/img`, `1.87×` faster than full, +24% sharper, natural candid motion with crisp hands, feet, pier, lighthouse, and surf spray); **`M = 0.00`** unlocks even wider profile strides (`PatD = 43.64`, closest to teacher `9.20`) on pure scenery with zero anatomy defects; and **5-Step Quality Graft** (`1.68 s/img`, still faster than `1.91 s` vanilla 4-step full) is the **overall quality + diversity winner**, cleaning up pier pilings, background gulls, and hitting the cleanest DeBand score (`1.113`). Fixed-seed `s5001` `2³ = 8` permutations produce clean micro-basin tweaks (`Cross-Turbo PCA B34`: `PatD = 18.90, band = 1.036`; `DeTangle 265 KB × 3`: `PatD = 13.87, lap = 7.90`). Interactive GitHub Pages showcase staged at `ComfyUI-Dials/docs/turbo.html`.
 
+### 3.12 `Exp 6C` — Zero-Base-Rollout Cross-Turbo PCA Basins for MiniMax-H3 (`2.19–6.58 MB`, Live 39-Frame Video)
+
+Capturing Step-1 (`last_step = 1`) video activations at `B36, B40, B44` across **8 independent ComfyUI-format MiniMax-H3 Turbo LoRAs** (`127.1s` total, **zero slow 25-step base rollouts**) and running μ-orthogonalized PCA compiles ready-to-drop `dials_basin_v1` (`model_family = "MiniMax H3"`) files directly into `models/loras/dials/basins/`:
+
+* **Spectral Concentration:** At H3's predicted collapsed block `B44`, Cross-Turbo variance concentrates into **`73.6%` Channel PC1+2** and **`59.7%` Spatial PC1+2** (`64.3%` PC1–3), exporting `h3_b44_cross_turbo_pca.basin.safetensors` (`2.19 MB`) and `h3_b36_40_44_cross_turbo_pca.basin.safetensors` (`6.58 MB`).
+* **Live 39-Frame `832×480` Fixed-Seed `2³ = 8` Video Corners (`s6001`, 4 NFEs, `MAIDialBasinRack` `strength = 2.5, gate_steps = 2` on `3.91 MB` Rank-1 `B28–49`):**
+  - **`B36+40+44` (`clockmaker_vid`):** **`DINO = 20.10`, `PatD = 37.00`, `LumD = 18.81`, `lap = 16.51`, `mot = 7.77`, `tCos = 0.819`** — flips cleanly across distinct vintage lamps (round dome vs. rectangular hood), clothing/aprons, brass workshop props, and window lighting while every corner smoothly animates lifting the brass escapement wheel (`f0 → f19 → f38`).
+  - **`B44` (`knight_vid`):** **`DINO = 6.99`, `PatD = 39.04`, `LumD = 24.68`, `lap = 11.47`, `mot = 11.37`, `tCos = 0.947`** — cleanly shifts camera framing, armor highlight/crest, pine forest shafts, and weapon stance across corners with smooth 39-frame tracking motion.
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
@@ -248,5 +257,4 @@ Evaluated an ultra-detailed 89-word Pacific sunset beach portrait (`1024×1024`,
    - `inspect-mi`: Zero-sampling weight-space MI block profiler for any MOSS-Image or MiniMax-H3 LoRA.
 
 ### Next Research Follow-Ups
-1. **Zero-Base-Rollout Cross-Turbo PCA Basins for MiniMax-H3 (`Exp 6C`):** Capture Step-1 `B44` (`4×4` spatial + channel) activations across the 8 MiniMax-H3 Turbo LoRAs on disk (zero slow base rollouts), compile `h3_b44_cross_turbo_pca.basin.safetensors`, and verify fixed-seed `2³ = 8` video basin navigation through `MAIDialBasinRack`.
-2. **MiniMax-H3-Image Cross-Check & Publication Table Polish (`Exp 8`):** Verify `MAIDialTurboUnclamp` and `MAIDialBasinRack` transfer cleanly on MiniMax-H3-Image if weights are present locally and finalize cross-architecture publication tables.
+1. **MiniMax-H3-Image Cross-Check & Publication Table Polish (`Exp 8`):** Verify `MAIDialTurboUnclamp` and `MAIDialBasinRack` transfer cleanly on MiniMax-H3-Image if weights are present locally and finalize cross-architecture publication tables.
