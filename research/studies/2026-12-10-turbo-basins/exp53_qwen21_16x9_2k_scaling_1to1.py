@@ -109,8 +109,8 @@ def main():
         torch.cuda.synchronize()
         dt = time.time() - ts
         dec = vae.decode(out)
-        arr = (dec[0].detach().float().cpu().numpy() * 255.0).round().clip(0, 255).astype(np.uint8)
-        return Image.fromarray(arr), dt
+        arr = (dec[0, ..., :3].detach().float().cpu().numpy() * 255.0).round().clip(0, 255).astype(np.uint8)
+        return Image.fromarray(arr).convert("RGB"), dt
 
     # Build shipped 1024px-compiled 2D Spatial Basin arms (c0 --- vs c7 +++)
     def _build_2d_corner(ci: int):
