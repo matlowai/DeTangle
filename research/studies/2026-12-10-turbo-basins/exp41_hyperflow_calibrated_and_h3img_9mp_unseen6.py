@@ -311,7 +311,7 @@ def main():
     ]
 
     def sample_9mp(mp, pos, seed: int) -> tuple[Image.Image, float]:
-        lat = torch.zeros((1, 16, 1, 384, 384), dtype=torch.float32)  # 384*8 = 3072x3072 (9.44 MP!)
+        lat = torch.zeros((1, 24, 1, 3072 // 16, 3072 // 16), dtype=torch.float32)  # 9.44 MP (24-ch H3-Image VAE!)
         noise = comfy.sample.prepare_noise(lat, seed, None)
         torch.cuda.synchronize()
         t0 = time.time()
