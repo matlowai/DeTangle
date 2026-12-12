@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import gc
 import json
+import math
 import sys
 import time
 from pathlib import Path
@@ -42,7 +43,6 @@ from exp40_zimage_8th_family_factorial import (
     solve_initial_a,
     spatial_pool_4x4,
 )
-from exp47_qwen21_live_atlas_and_basins import compute_pca_pr
 from metrics import (
     DinoScorer,
     make_contact_sheet,
@@ -61,6 +61,16 @@ DOUBLE_BLKS = [2, 4, 6]
 SINGLE_UNIFIED_BLKS = [22, 25, 28]  # single_blocks[14, 17, 20] (since n_double = 8)
 N_DOUBLE = 8
 N_TOTAL = 32
+
+
+def compute_pca_pr(X: torch.Tensor, k_out: int = 6):
+    Xd = X.double()
+    _, S, Vh = torch.linalg.svd(Xd, full_matrices=False)
+    e = S.pow(2)
+    pr = float((e.sum().pow(2) / e.pow(2).sum().clamp_min(1e-18)).item())
+    std_norm = float(Xd.pow(2).sum(dim=1).mean().sqrt().item())
+    denom = math.sqrt(max(1, Xd.shape[0] - 2))
+    return pr, std_norm, Vh[:k_out].float().contiguous(), (S[:k_out] / denom).float().contiguous()
 
 
 def calibrate_vec_through_gate(target_vec: torch.Tensor, g_med: torch.Tensor, lam: float = 0.05):
@@ -272,7 +282,10 @@ def main():
             "model_family": "Flux",
             "method": f"flux2_klein_step1_pca_{tag}",
             "blocks": json.dumps(blks),
-            "grid_side": "4",
+            "grid": "4",
+            "dim": "4096",
+            "k_ch": "6",
+            "k_sp": "6",
         }
         st.save_file(tensors, str(basins_dir / fname), metadata=meta)
 
