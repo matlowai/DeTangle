@@ -1555,6 +1555,22 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
                     "arms": {ck: dict(cv) for ck, cv in kn46["arms"].items()},
                     "basin_survival": kn46.get("basin_survival"),
                 }
+        # Merge Exp 50 LTX-2.5 22B AV Oracle Temporal DeRoPE x Pre-Cliff Spatial Basins (12 Synced AV MP4s!)
+        e50_sum = load_json_safe(out_root / "exp50_ltx25_derope_x_basins/exp50_summary.json")
+        if e50_sum:
+            sc50 = e50_sum.get("scenes", {})
+            for spk, dpk in (("swordswoman_cartwheel", "swordswoman_ltx25"), ("knight_sword_arc", "knight_ltx25")):
+                sdata = sc50.get(spk, {})
+                if sdata.get("arms"):
+                    arms50 = {}
+                    for ak50, av50 in sdata["arms"].items():
+                        entry = dict(av50)
+                        entry.setdefault("size_mb", 0.0 if ak50 == "ltx25_base" else 1.6)
+                        arms50[ak50] = entry
+                    derope_video_data["prompts"][dpk] = {
+                        "arms": arms50,
+                        "basin_survival": sdata.get("basin_survival"),
+                    }
         e33_arms_meta = [
             ("pika_full_6s",     "Normal Pika Full 6s (1,956 MB)",   "baseline"),
             ("lx4s_full_4s",     "Normal LightX2V 4s (1,866 MB)",    "baseline"),
@@ -2352,6 +2368,8 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp50_ltx_sw", "LTX-2.5 22B AV (48-blk)", "Basins & 2D Depth", "Exp 50 · ★ LTX-2.5 22B AV Oracle Temporal DeRoPE × Pre-Cliff Basins — Swordswoman (12.8s, 0.94× DINO / 1.16× PatD!)", "exp50_ltx25_derope_x_basins/exp50_ltx25_derope_basins_swordswoman_cartwheel.jpg", "49f -> 241f @ 48fps (4.92x dilation) in 12.8-18.4s! Same-seed c0 (wide torii, upright ribbon leap) vs c7 (tight torii, inverted somersault) keep 94.1% DINO & 115.5% PatD (Keep 0.87-0.89; same-res stage2 gently softens lap -14% to -17% -> motivates 2x upscaled DeRoPE)."),
+        ("exp50_ltx_kn", "LTX-2.5 22B AV (48-blk)", "Basins & 2D Depth", "Exp 50 · ★ LTX-2.5 22B AV Oracle Temporal DeRoPE × Pre-Cliff Basins — Knight Slash (18–25s, 401–585f, 0.92× DINO!)", "exp50_ltx25_derope_x_basins/exp50_ltx25_derope_basins_knight_sword_arc.jpg", "49f -> 401-585f @ 48fps (8.2-11.9x dilation) in 18.2-25.1s! c0 (dark pine, peak=f2) vs c7 (golden mist, billowing cloak shifted +15f to peak=f17) keep 92.0% DINO & 101.3% PatD (Keep 0.89-0.90)!"),
         ("exp48_all9_wf", "All 7 LIVE DiT Families", "Unseen OOD & Live Nodes", "Exp 48 · ★ ALL 9/9 Shipped ComfyUI Workflows Verified Live Across 7 DiT Families (PASS!)", "q15_workflow_smoke/q15_all9_workflows_verified.jpg", "Every single shipped workflow executed live end-to-end on GPU 1: MOSS 4s/5s, H3 Video, 13B Krea 2, IG 4.6, H3-Image 4MP, Z-Image 4s (1.09s!), LTX-2.5 22B Joint AV, & Qwen-Image 2.1!"),
         ("exp48_7panel", "All 7 LIVE DiT Families", "Unseen OOD & Live Nodes", "Exp 48 · ★ 7-Panel 2,384-Item Cross-Family Unseen OOD Master Super-Pareto (95% Bootstrap CIs)", "exp48_phase9_workflows_and_pareto/exp48_7panel_master_ood_pareto.png", "All 7 LIVE DiT Backbones on one figure: MOSS 5B, IG 4.6, H3-Image 4MP, 13B Krea 2, 6B Z-Image, H3 39f Video, & LTX-2.5 22B 49f AV!"),
         ("exp45a_zi_bch", "Z-Image (6.15B Zero-Shift)", "Zero-Hook DeTangle", "Exp 45A · NextDiT Sandwich-RMSNorm Proof (Early 0-Hook vs Explicit Residual — Beach)", "exp45_zimage_early_detangle_style_2k/exp45a_zimage_early_vs_late_detangle_beach.jpg", "Early B04/06/08 w2 LoRAs hit spatial R²=0.96 & 11.1x silencing yet saturate live (DINO 0.8) due to NextDiT post-MLP ffn_norm2 RMSNorm self-clamping, while explicit Step-1 residual hits DINO 8.43 & LumD 30.5!"),
@@ -2747,6 +2765,8 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--pick)}
       <option value="knight_sword_arc">2. Armored Knight Spinning Sword Slash (480p 35mm, s6001 · 73f 24fps)</option>
       <option value="swordswoman_hd768p">3. ★ NATIVE HD 1280×704 (768p) Swordswoman Cartwheel + Basins (s20260813 · 73f 24fps!)</option>
       <option value="knight_hd768p">4. ★ NATIVE HD 1280×704 (768p) Armored Knight Slash + Basins (s6001 · 73f 24fps!)</option>
+      <option value="swordswoman_ltx25">5. ★ LTX-2.5 22B AV (768×512 · 49f→241f @ 48fps) Swordswoman + Pre-Cliff Basins (13s!)</option>
+      <option value="knight_ltx25">6. ★ LTX-2.5 22B AV (768×512 · 49f→585f @ 48fps) Armored Knight + Pre-Cliff Basins (18–25s!)</option>
     </select></label>
     <span class="seg" id="dr-layout">
       <button class="on" data-cols="3">3-Up (Normal | Normal DeRoPE | NEW Goods)</button>
@@ -2759,6 +2779,7 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--pick)}
       <button data-p="hf3">★ 3-Way: HyperFlow 14B (44–55s!) | Full Pika DeRoPE | NEW 21MB 0-Hook P2</button>
       <button data-p="hfcal">★ Calibrated HyperFlow (s=0.8): Base | c0 Slam | c7 Inverted Cartwheel (+20%, tCos 0.945!)</button>
       <button data-p="hd768">★ NATIVE HD 768p: Full Pika | 21MB Pika R4 (+31%) | 35.6MB 768p R4 Inverted Cartwheel!</button>
+      <button data-p="ltx25">★ LTX-2.5 22B AV DeRoPE (13–25s!): Base | Pre-Cliff c0 | Pre-Cliff c7 (0.94× DINO!)</button>
       <button data-p="base3">3-Way: Base 25s DeRoPE (200–240s) | Pika Full DeRoPE | NEW 21MB Pika R4 DeRoPE</button>
       <button data-p="basins2">★ Same-Seed Basins: Basin c0 DeRoPE vs Basin c7 DeRoPE (Same Seed!)</button>
       <button data-p="graft2">Before → After: NEW 5s Graft Normal vs DeRoPE (+16% Un-Smear!)</button>
@@ -3225,8 +3246,10 @@ function drPauseAll(){
 function drApplyPreset(pKey){
   if(pKey==="hd768" && DR.prompts.swordswoman_hd768p && !drPrompt.endsWith("_hd768p")){
     drPrompt = "swordswoman_hd768p"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
-  } else if(pKey!=="hd768" && drPrompt.endsWith("_hd768p")){
-    drPrompt = drPrompt==="knight_hd768p" ? "knight_sword_arc" : "swordswoman_cartwheel"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
+  } else if(pKey==="ltx25" && DR.prompts.swordswoman_ltx25 && !drPrompt.endsWith("_ltx25")){
+    drPrompt = "swordswoman_ltx25"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
+  } else if(pKey!=="hd768" && pKey!=="ltx25" && (drPrompt.endsWith("_hd768p") || drPrompt.endsWith("_ltx25"))){
+    drPrompt = drPrompt.startsWith("knight_") ? "knight_sword_arc" : "swordswoman_cartwheel"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
   }
   $$("#dr-presets button").forEach(b => b.classList.toggle("on", b.dataset.p===pKey));
   const hdDefault = drPrompt==="knight_hd768p"
@@ -3238,6 +3261,7 @@ function drApplyPreset(pKey){
     hf3:     [3, ["hf_base:derope", "pika_full_6s:derope", "pika_r4_0hook_p2:derope"]],
     hfcal:   [3, ["hf_base:derope", "hf_s08_c0:derope", "hf_s08_c7:derope"]],
     hd768:   hdDefault,
+    ltx25:   [3, ["ltx25_base:derope", "ltx25_precliff_c0:derope", "ltx25_precliff_c7:derope"]],
     base3:   [3, ["base_25s:derope", "pika_full_6s:derope", "pika_r4_unclamp:derope"]],
     basins2: [2, ["pika_r4_basin_c0:derope", "pika_r4_basin_c7:derope", "pika_r4_unclamp:derope"]],
     graft2:  [2, ["graft5s_lx8r4:normal", "graft5s_lx8r4:derope", "lx4s_full_4s:derope"]],
@@ -3278,11 +3302,11 @@ function drPopulatePrompt(){
   }
 
   const arms = DR.prompts[drPrompt].arms;
-  const pref = ["base_25s","pika_full_6s","lx4s_full_4s","pika_r4_unclamp","pika_r4_0hook_p2","graft5s_lx8r4","pika_r4_basin_c0","pika_r4_basin_c7","hf_base","hf_remap_c0","hf_remap_c7","hd_pika_full","hd_pika_r4_0hook","hd_graft5s_pika0h","hd_768p_r4_all50"];
+  const pref = ["base_25s","pika_full_6s","lx4s_full_4s","pika_r4_unclamp","pika_r4_0hook_p2","graft5s_lx8r4","pika_r4_basin_c0","pika_r4_basin_c7","hf_base","hf_remap_c0","hf_remap_c7","hd_pika_full","hd_pika_r4_0hook","hd_graft5s_pika0h","hd_768p_r4_all50","ltx25_base","ltx25_precliff_c0","ltx25_precliff_c7"];
   const order = pref.filter(k => k in arms).concat(Object.keys(arms).filter(k => !pref.includes(k)));
   $("#dr-tbl tbody").innerHTML = order.map(ak => {
     const e = arms[ak]; const n = e.normal, d = e.derope;
-    const cls = (ak.startsWith("pika_r4") || ak.startsWith("graft") || ak==="hf_base" || ak.startsWith("hd_pika_r4") || ak.startsWith("hd_graft") || ak.startsWith("hd_768p")) ? "winner" : (ak==="base_25s"?"reference":"baseline");
+    const cls = (ak.startsWith("pika_r4") || ak.startsWith("graft") || ak==="hf_base" || ak.startsWith("hd_pika_r4") || ak.startsWith("hd_graft") || ak.startsWith("hd_768p") || ak.startsWith("ltx25_precliff")) ? "winner" : (ak==="base_25s"?"reference":"baseline");
     const gainCol = e.burst_lap_gain_pct >= 0 ? "color:var(--ref);font-weight:600" : "color:var(--warn)";
     return `<tr data-ak="${ak}">
       <td><span class="chip ${cls}">${e.label}</span></td>
@@ -3306,7 +3330,7 @@ function drPopulatePrompt(){
 }
 
 if(DR){
-  $("#dr-prompt").onchange = e => { drPrompt = e.target.value; drPopulatePrompt(); if(drPrompt.endsWith("_hd768p")){ drApplyPreset("hd768"); } else { const onP = $("#dr-presets button.on"); drApplyPreset(onP && onP.dataset.p!=="hd768" ? onP.dataset.p : "pika3"); } };
+  $("#dr-prompt").onchange = e => { drPrompt = e.target.value; drPopulatePrompt(); if(drPrompt.endsWith("_hd768p")){ drApplyPreset("hd768"); } else if(drPrompt.endsWith("_ltx25")){ drApplyPreset("ltx25"); } else { const onP = $("#dr-presets button.on"); drApplyPreset(onP && onP.dataset.p!=="hd768" && onP.dataset.p!=="ltx25" ? onP.dataset.p : "pika3"); } };
   $$("#dr-layout button").forEach(b => b.onclick = () => drSetCols(+b.dataset.cols));
   $$("#dr-presets button").forEach(b => b.onclick = () => drApplyPreset(b.dataset.p));
   drSels.forEach((sel, i) => sel.onchange = () => { const ids = drSels.map(s=>s.value); drLoadClips(ids); });
