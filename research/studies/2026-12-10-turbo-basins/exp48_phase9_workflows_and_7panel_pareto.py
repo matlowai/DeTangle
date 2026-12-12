@@ -76,10 +76,10 @@ def plot_master_pareto(out_root: Path, out_path: Path, include_qwen21: bool = Fa
             ("graft5s_lx8r4_basin", "5s Graft -> LX8s R4 + Basin", "#34d399", "*", 210),
         ]),
         ("7. LTX-2.5 22B 49f AV (Exp 44, 192 clips)", load_arm_dict(out_root / "exp44_ltx25_2d_audio_ood12/exp44_summary.json"), [
-            ("ltx25_base", "LTX-2.5 22B Base (8s)", "#94a3b8", "o", 85),
-            ("ltx25_precliff", "Pre-Cliff B10/16/22", "#facc15", "*", 200),
+            ("ltx25_base_8s", "LTX-2.5 22B Base (8s)", "#94a3b8", "o", 85),
+            ("ltx25_early_spatial", "Pre-Cliff B10/16/22", "#facc15", "*", 200),
             ("ltx25_2d_depth", "2D Pre+Post Depth", "#34d399", "*", 210),
-            ("ltx25_joint_av", "Joint AV (+Audio B36-44)", "#38bdf8", "^", 120),
+            ("ltx25_2d_av_joint", "Joint AV (+Audio B36-44)", "#38bdf8", "^", 120),
         ]),
     ]
     if include_qwen21:

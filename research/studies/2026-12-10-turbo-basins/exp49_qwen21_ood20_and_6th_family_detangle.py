@@ -38,7 +38,7 @@ from aiohttp import web
 from PIL import Image
 from transformers import CLIPModel, CLIPProcessor
 
-from exp17_unseen20_clip_pareto import SHOWCASE_IDXS, UNSEEN_PROMPTS
+from exp17_unseen20_clip_pareto import SHOWCASE_IDXS, UNSEEN_PROMPTS, bootstrap_ci95
 from exp40_zimage_8th_family_factorial import (
     CORNERS_8,
     PROMPTS,
@@ -50,7 +50,6 @@ from exp40_zimage_8th_family_factorial import (
 from exp48_phase9_workflows_and_7panel_pareto import plot_master_pareto
 from metrics import (
     DinoScorer,
-    bootstrap_ci95,
     make_contact_sheet,
     pairwise_dino_diversity,
     pairwise_patch_layout_div,

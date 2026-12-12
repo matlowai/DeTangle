@@ -134,7 +134,7 @@ def main():
     sigmas_p1 = torch.tensor(LTX_DISTILLED_SIGMAS, dtype=torch.float32)
     sigmas_p2 = torch.tensor(DEROPE_SIGMAS, dtype=torch.float32)
 
-    @torch.no_grad()
+    @torch.inference_mode()
     def sample_ltx_av(mp, pos_c, neg_c, av_lat, seed: int, sampler_name: str, sigmas_t: torch.Tensor):
         noise = n_cs.RandomNoise.execute(noise_seed=seed).result[0]
         guider = n_lt.LTXVDualCFGGuider.execute(model=mp, positive=pos_c, negative=neg_c, video_cfg=1.0, audio_cfg=1.0).result[0]
@@ -159,7 +159,7 @@ def main():
         ]:
             tag = f"{pk}_{ak}"
             print(f"\n--- Exp 50 Running {tag} ({W}x{H} x {LEN}f) ---")
-            with torch.no_grad():
+            with torch.inference_mode():
                 v_lat = n_lt.EmptyLTXVLatentVideo.execute(width=W, height=H, length=LEN, batch_size=1).result[0]
                 a_lat = n_lta.LTXVEmptyLatentAudio.execute(frames_number=LEN, frame_rate=24.0, batch_size=1, audio_vae=avae).result[0]
                 init_av = n_lt.LTXVConcatAVLatent.execute(video_latent=v_lat, audio_latent=a_lat).result[0]
