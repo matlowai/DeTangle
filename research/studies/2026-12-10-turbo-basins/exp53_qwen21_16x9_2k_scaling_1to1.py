@@ -24,11 +24,11 @@ import exp33_h3_temporal_derope as e33
 from exp47_qwen21_live_atlas_and_basins import PROMPTS as Q21_PROMPTS
 from metrics import (
     DinoScorer,
-    laplacian_sharpness,
     make_contact_sheet,
     pairwise_dino_diversity,
-    pairwise_lum_structure_div,
     pairwise_patch_layout_div,
+    sharpness_metrics,
+    structural_and_color_div,
 )
 from moss_turbo_pipe import env_path
 
@@ -169,7 +169,7 @@ def main():
                 times_by_arm[ak].append(dt)
                 im.save(img_dir / f"{rkey}_{pk}_{ak}.jpg", quality=93)
                 stored[rkey][pk][ak] = im
-                print(f"  [{rkey} {pk} {ak}] {dt:.2f}s | full_lap={laplacian_sharpness(im):.2f} | 1:1_lap={laplacian_sharpness(center_crop_512(im)):.2f}")
+                print(f"  [{rkey} {pk} {ak}] {dt:.2f}s | full_lap={sharpness_metrics(im)['lap_rms']:.2f} | 1:1_lap={sharpness_metrics(center_crop_512(im))['lap_rms']:.2f}")
             mm.soft_empty_cache()
         summary["resolutions"][rkey] = {
             "width": W, "height": H,
@@ -189,9 +189,10 @@ def main():
             ds, ps, ls = [], [], []
             for pk in ("beach", "clockmaker"):
                 ims = [stored[rkey][pk][a0], stored[rkey][pk][a1]]
-                ds.append(pairwise_dino_diversity(dino.embed_batch(ims)))
-                ps.append(pairwise_patch_layout_div(ims))
-                ls.append(pairwise_lum_structure_div(ims))
+                ce, pe = dino.embed_cls_and_patches(ims)
+                ds.append(pairwise_dino_diversity(ce)[0])
+                ps.append(pairwise_patch_layout_div(pe))
+                ls.append(structural_and_color_div(ims)[0])
             r_metrics[pair_name] = {
                 "dino_div": round(float(np.mean(ds)), 2),
                 "pat_div": round(float(np.mean(ps)), 2),
@@ -199,7 +200,7 @@ def main():
             }
         crop_laps = {}
         for ak, _, _ in arms:
-            crop_laps[ak] = round(float(np.mean([laplacian_sharpness(center_crop_512(stored[rkey][pk][ak])) for pk in ("beach", "clockmaker")])), 2)
+            crop_laps[ak] = round(float(np.mean([sharpness_metrics(center_crop_512(stored[rkey][pk][ak]))["lap_rms"] for pk in ("beach", "clockmaker")])), 2)
         summary["resolutions"][rkey]["metrics"] = r_metrics
         summary["resolutions"][rkey]["crop_1to1_lap"] = crop_laps
 
@@ -209,17 +210,18 @@ def main():
             crop_rows.append([center_crop_512(stored[rkey][pk][ak]) for ak, _, _ in arms])
             rlbls.append(pk)
         clbls = [albl for _, albl, _ in arms]
-        cw, ch = (384, 220) if rkey == "16x9" else (320, 320)
         make_contact_sheet(
             full_rows, rlbls, clbls,
+            out_root / f"exp53_qwen21_{rkey}_{W}x{H}_full.jpg",
+            tile_size=340,
             title=f"Exp 53: Qwen-Image 2.1 Zero-Shot {rkey.upper()} ({W}x{H}) Scaling — 1024px 2D Spatial Basins & 0-Hook LoRAs",
-            cell_w=cw, cell_h=ch,
-        ).save(out_root / f"exp53_qwen21_{rkey}_{W}x{H}_full.jpg", quality=92)
+        )
         make_contact_sheet(
             crop_rows, rlbls, clbls,
+            out_root / f"exp53_qwen21_{rkey}_1to1_crops.jpg",
+            tile_size=320,
             title=f"Exp 53: Qwen-Image 2.1 True 1:1 512px Pixel Center-Crops at {rkey.upper()} ({W}x{H})",
-            cell_w=320, cell_h=320,
-        ).save(out_root / f"exp53_qwen21_{rkey}_1to1_crops.jpg", quality=93)
+        )
 
     summary["total_time_s"] = round(time.time() - t0, 1)
     (out_root / "exp53_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
