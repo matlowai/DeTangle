@@ -2448,6 +2448,118 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "base",
         })
 
+    # Exp 54: 8th LIVE DiT Family FLUX.2-Klein-9B (8 Double + 24 Single Hybrid MMDiT) & 7th Zero-Hook DeTangle Family (481 KB)!
+    e54_sum = load_json_safe(out_root / "exp54_flux2_klein_8th_family/exp54_summary.json")
+    if e54_sum and (out_root / "exp54_flux2_klein_8th_family/tiles").is_dir():
+        p54b1 = e54_sum.get("part_b1_autospread", {})
+        e54b1_arms, e54b1_imgs = [], {pk: {} for pk in ("cafe_sign", "beach", "clockmaker")}
+        for ak, fpfx, lbl, grp, desc in [
+            ("base", "b1_base", "FLUX.2-Klein-9B Base (20s CFG 4.0, 16.24s)", "baseline", "Stock 8-Double + 24-Single FLUX.2-Klein-9B baseline."),
+            ("spatial2d", "b1_2d", "★ +2D Double+Single Spatial (Sweeps ALL 5/5 Metrics!)", "winner",
+             "Shipped 8-family MAIDialBasinRack (+0.02s!): CLIP 30.40->30.67, DINO 24.98->26.56 (+6.3%), LumD 44.83->50.01 (+11.6%), lap 27.68->28.05! Re-frames cafe_sign s5004 corner bistro!"),
+        ]:
+            m = p54b1.get(ak, {})
+            e54b1_arms.append(_arm(
+                ak, lbl, grp, desc,
+                speed=m.get("s_per_img"), clip=m.get("clip_score"), dino=m.get("dino_div"),
+                pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_rms"),
+            ))
+            for pk in ("cafe_sign", "beach", "clockmaker"):
+                e54b1_imgs[pk][ak] = {f"s{sd}": f"exp54_flux2_klein_8th_family/tiles/{fpfx}_{pk}_s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
+        suites.append({
+            "id": "flux2_exp54b1_autospread",
+            "model": "FLUX.2-Klein-9B (8D+24S Hybrid)",
+            "exp_class": "Basins & 2D Depth",
+            "title": "Exp 54B-1 · ★ 8th LIVE Family FLUX.2-Klein-9B Auto-Spread (Sweeps ALL 5/5 Metrics @ +0.02s!)",
+            "subtitle": "First hybrid Double+Single MMDiT live through shipped 8-family MAIDialBasinRack: beats Base on CLIP (30.67), DINO (+6.3%), PatD, LumD (+11.6%) AND Sharpness (28.05) — check cafe_sign s5004!",
+            "aspect": "1/1",
+            "col_label": "Seed",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (5001, 5002, 5003, 5004)],
+            "prompts": [
+                {"id": "cafe_sign", "name": "OPEN 24H / FLAT WHITE $4.50 Cafe Sign (check s5004!)", "sheet": "exp54_flux2_klein_8th_family/exp54b_flux2_seeds_cafe_sign.jpg"},
+                {"id": "beach", "name": "89-Word Sunset Beach Woman", "sheet": "exp54_flux2_klein_8th_family/exp54b_flux2_seeds_beach.jpg"},
+                {"id": "clockmaker", "name": "65-Word Clockmaker", "sheet": "exp54_flux2_klein_8th_family/exp54b_flux2_seeds_clockmaker.jpg"},
+            ],
+            "metric_cols": [["speed","s/img ↓",2,True],["clip","CLIP ↑",2,False],["dino","DINO ↑",2,False],["pat","PatD ↑",2,False],["lum","LumD ↑",2,False],["lap","Sharp ↑",2,False]],
+            "arms": e54b1_arms,
+            "images": e54b1_imgs,
+            "default_a": "spatial2d",
+            "default_b": "base",
+        })
+
+        p54b2 = e54_sum.get("part_b2_2d_double_x_single", {})
+        e54g_arms, e54g_imgs = [], {"clockmaker": {}, "beach": {}}
+        g_corners = [0, 1, 3, 7]
+        for rc, rlbl, grp in [
+            (0, "Double B2/4/6 c0 (---)", "basin"),
+            (1, "Double B2/4/6 c1 (+--)", "basin"),
+            (3, "Double B2/4/6 c3 (++-)", "basin"),
+            (7, "★ Double B2/4/6 c7 (+++ DoubleRow 1.50×–2.02×!)", "winner"),
+        ]:
+            cm, bm = p54b2.get("clockmaker", {}), p54b2.get("beach", {})
+            e54g_arms.append(_arm(
+                f"r{rc}", rlbl, grp,
+                "32/32 spotless hybrid Double (Rows) x Single (Cols) 2D grid: Double-Stream rows beat Single-Stream cols on BOTH scenes!",
+                cdino=cm.get("grid16_dino"), crlum=cm.get("double_row_lumd"), cclum=cm.get("single_col_lumd"), bpat=bm.get("double_row_patd"),
+            ))
+            for pk in ("clockmaker", "beach"):
+                e54g_imgs[pk][f"r{rc}"] = {f"c{cc}": f"exp54_flux2_klein_8th_family/tiles/b2_2d_{pk}_r{rc}_c{cc}.jpg" for cc in g_corners}
+        suites.append({
+            "id": "flux2_exp54b2_2d_grid",
+            "model": "FLUX.2-Klein-9B (8D+24S Hybrid)",
+            "exp_class": "Basins & 2D Depth",
+            "title": "Exp 54B-2 · FLUX.2-Klein-9B 4×4 Hybrid Double-Stream (Rows) × Single-Stream (Cols) Grid",
+            "subtitle": "Double-Stream B2/4/6 rows dominate Single-Stream B22/25/28 cols on BOTH scenes (Beach PatD 2.02×, Clockmaker LumD 1.50×, Grid16 DINO 8.14) across 32/32 spotless renders!",
+            "aspect": "1/1",
+            "col_label": "Single Col",
+            "cols": [{"id": f"c{cc}", "label": f"Single c{cc}"} for cc in g_corners],
+            "prompts": [
+                {"id": "clockmaker", "name": "65-Word Clockmaker (Grid16 DINO 8.14!)", "sheet": "exp54_flux2_klein_8th_family/exp54b_flux2_2d_grid_clockmaker.jpg"},
+                {"id": "beach", "name": "89-Word Sunset Beach Woman", "sheet": "exp54_flux2_klein_8th_family/exp54b_flux2_2d_grid_beach.jpg"},
+            ],
+            "metric_cols": [["cdino","Clk16 DINO ↑",2,False],["crlum","DblRow LumD ↑",2,False],["cclum","SglCol LumD ↑",2,False],["bpat","BchRow PatD ↑",2,False]],
+            "arms": e54g_arms,
+            "images": e54g_imgs,
+            "default_a": "r7",
+            "default_b": "r0",
+        })
+
+        p54c = e54_sum.get("part_c_8corners", {})
+        e54c_arms, e54c_imgs = [], {"clockmaker": {}, "beach": {}}
+        for ak, fpfx, lbl, grp, desc in [
+            ("detangle_0hook", "c_det0h", "★ 481 KB 0-Hook DeTangle LoRAs (3.05× DINO, 6.65× LumD!)", "winner",
+             "7th Zero-Hook Family (no post-MLP RMSNorm!): beats explicit BasinRack Single on BOTH scenes — flips clockmaker sleeping tabby cat left->right on c6 (DINO 6.10 vs 2.00, LumD 2.06 vs 0.31)!"),
+            ("basin_rack_single", "c_rack", "Shipped MAIDialBasinRack Single (B22/25/28)", "baseline",
+             "Explicit Step-1 residual steering on Single-Stream blocks B22/25/28 (clockmaker DINO 2.00, beach 0.66)."),
+        ]:
+            cm, bm = p54c.get("clockmaker", {}).get(ak, {}), p54c.get("beach", {}).get(ak, {})
+            e54c_arms.append(_arm(
+                ak, lbl, grp, desc,
+                cdino=cm.get("dino_div"), cpat=cm.get("patch_div"), clum=cm.get("lum_div"),
+                bdino=bm.get("dino_div"), bpat=bm.get("patch_div"),
+            ))
+            for pk in ("clockmaker", "beach"):
+                e54c_imgs[pk][ak] = {f"c{ci}": f"exp54_flux2_klein_8th_family/tiles/{fpfx}_{pk}_c{ci}.jpg" for ci in range(8)}
+        suites.append({
+            "id": "flux2_exp54c_detangle_0hook",
+            "model": "FLUX.2-Klein-9B (8D+24S Hybrid)",
+            "exp_class": "Zero-Hook DeTangle",
+            "title": "Exp 54C · ★ 7th Zero-Hook DeTangle Family (FLUX.2-Klein 481 KB LoRAs Beat Hooks 1.6×–6.6×!)",
+            "subtitle": "3rd straight confirmation of our Pre-Norm vs Sandwich-RMSNorm Law: FLUX.2 single_blocks.linear2 has NO post-MLP RMSNorm, so 481 KB 0-Hook Kohya LoRAs (R²=0.999, SNR 6.87) crush explicit hooks on BOTH scenes!",
+            "aspect": "1/1",
+            "col_label": "Corner (s5001)",
+            "cols": [{"id": f"c{i}", "label": f"c{i}"} for i in range(8)],
+            "prompts": [
+                {"id": "clockmaker", "name": "65-Word Clockmaker (Cat Flip on c6, 3.05× DINO / 6.65× LumD!)", "sheet": "exp54_flux2_klein_8th_family/exp54c_flux2_0hook_8corners_clockmaker.jpg"},
+                {"id": "beach", "name": "89-Word Sunset Beach Woman (1.95× PatD!)", "sheet": "exp54_flux2_klein_8th_family/exp54c_flux2_0hook_8corners_beach.jpg"},
+            ],
+            "metric_cols": [["cdino","ClkDINO ↑",2,False],["cpat","ClkPatD ↑",2,False],["clum","ClkLumD ↑",2,False],["bdino","BchDINO ↑",2,False],["bpat","BchPatD ↑",2,False]],
+            "arms": e54c_arms,
+            "images": e54c_imgs,
+            "default_a": "detangle_0hook",
+            "default_b": "basin_rack_single",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -2486,9 +2598,9 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
         {"model": "Krea 2 (13B Full-Weight)", "arm": "31.0 MB Extracted R4 + M=0.25 -> Basin", "suite": "krea2_exp13_synergy_seeds",
          "orig_mb": 26280.0, "new_mb": 31.0, "comp_x": 847.7, "orig_s": 3.90, "new_s": 3.90, "speed_x": 1.00,
          "metric_note": "848× smaller + LumD +184% vs 26 GB full (opens sunlit side window on clockmaker s5004)"},
-        {"model": "DeTangle Zero-Hook LoRAs (5 Families!)", "arm": "265 KB MOSS / 463 KB H3 / 529 KB Krea 2 / 397 KB IG 4.6 / 331 KB Z-Image", "suite": "ig46_exp22c_detangle",
-         "orig_mb": 6.58, "new_mb": 0.33, "comp_x": 19.9, "orig_s": 2.49, "new_s": 2.49, "speed_x": 1.00,
-         "metric_note": "0 activation hooks! Self-gates 10.3× (MOSS), 53.6× (H3), 17.2× (Krea 2), 37.9× / SNR 80.4× (IG 4.6), 9.3× / SNR 25.6× (Z-Image TOP CLIP 29.39)!"},
+        {"model": "DeTangle Zero-Hook LoRAs (7 Families!)", "arm": "265 KB MOSS / 463 KB H3 / 529 KB Krea 2 / 397 KB IG 4.6 / 331 KB Z-Image / 385 KB Qwen 2.1 / 481 KB FLUX.2-Klein", "suite": "flux2_exp54c_detangle_0hook",
+         "orig_mb": 6.58, "new_mb": 0.39, "comp_x": 16.9, "orig_s": 2.49, "new_s": 2.49, "speed_x": 1.00,
+         "metric_note": "0 activation hooks across 7 DiT families! Pre-Norm Qwen 2.1 (1.4-6.0x) & FLUX.2-Klein (1.6-6.6x) BEAT explicit hooks; Sandwich-RMSNorm Z-Image hits TOP CLIP 29.39!"},
         {"model": "Z-Image (6.15B Zero-Shift)", "arm": "★ 4s Turbo + 2D Spatial Basins (20 OOD, 400 imgs!)", "suite": "zimage_exp42_ood20",
          "orig_mb": 12300.0, "new_mb": 12300.0, "comp_x": 1.0, "orig_s": 2.43, "new_s": 1.19, "speed_x": 2.04,
          "metric_note": "2.04× faster than 8s Full while BEATING 8s Full on CLIP (29.38), DINO (8.63), PatD (41.8), LumD (+34% vs 4s) & TOP lapRMS (24.00)!"},
@@ -2505,6 +2617,10 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp54a_flx_at", "FLUX.2-Klein-9B (8D+24S Hybrid)", "8-Family MI", "Exp 54A · ★ 8th LIVE Family FLUX.2-Klein-9B (8 Double + 24 Single) Bimodal Step-1 PR Atlas!", "exp54_flux2_klein_8th_family/exp54a_flux2_klein_32block_hybrid_pr_atlas.png", "First hybrid Double+Single MMDiT empirical PR atlas: reveals sharp Double->Single Stream-Fusion bottleneck at B06->B10 (PR 13.3->10.4, Std 5x!) + late Single collapse B23->B31 (Channel PR 11.5->7.5, Std->700)!"),
+        ("exp54b_flx_caf", "FLUX.2-Klein-9B (8D+24S Hybrid)", "Basins & 2D Depth", "Exp 54B-1 · ★ FLUX.2-Klein-9B Auto-Spread Sweeps ALL 5/5 Metrics (Cafe Sign s5004 Re-Frame!)", "exp54_flux2_klein_8th_family/exp54b_flux2_seeds_cafe_sign.jpg", "Beats Base on CLIP (30.40->30.67), DINO (+6.3%), PatD, LumD (+11.6%) & Sharpness (28.05) at +0.02s! Re-frames entire corner bistro on s5004 with crisp gold OPEN 24H fascia!"),
+        ("exp54b_flx_2dc", "FLUX.2-Klein-9B (8D+24S Hybrid)", "Basins & 2D Depth", "Exp 54B-2 · FLUX.2-Klein-9B 4×4 Hybrid Double (Rows) × Single (Cols) Grid (Clockmaker, DINO 8.14)", "exp54_flux2_klein_8th_family/exp54b_flux2_2d_grid_clockmaker.jpg", "32/32 spotless renders: Double-Stream rows (B2/4/6) beat Single-Stream cols (B22/25/28) on BOTH scenes (1.50x LumD / 2.02x PatD)!"),
+        ("exp54c_flx_clk", "FLUX.2-Klein-9B (8D+24S Hybrid)", "Zero-Hook DeTangle", "Exp 54C · ★ 7th Zero-Hook DeTangle Family (FLUX.2-Klein 481 KB LoRAs Beat Hooks 3.05× DINO / 6.65× LumD!)", "exp54_flux2_klein_8th_family/exp54c_flux2_0hook_8corners_clockmaker.jpg", "Pre-Norm single_blocks.linear2 (NO post-MLP RMSNorm): 481 KB 0-Hook LoRAs crush explicit BasinRack Single (DINO 6.10 vs 2.00, LumD 2.06 vs 0.31) & curl tabby cat left->right on c6!"),
         ("exp53_q21_2k_f", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "Basins & 2D Depth", "Exp 53 · ★ Qwen-Image 2.1 Zero-Shot 2K (1536×1536) Full Frames (180° Beach Turn + 0-Hook 2.05× DINO!)", "exp53_qwen21_16x9_2k_scaling/exp53_qwen21_2k_1536x1536_full.jpg", "1024px 2D Spatial c7 turns the beach woman 180° back->front & raises watchmaker gaze; 385 KB 0-Hook LoRAs beat explicit hooks 2.05x DINO (5.80 vs 2.83) & 4.9x LumD (3.29) at 0.00s steady overhead!"),
         ("exp53_q21_2k_c", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "Basins & 2D Depth", "Exp 53 · ★ Qwen-Image 2.1 True 1:1 512px Center-Crops at 2K (Spotless Linen, Hair & Gaze Lift!)", "exp53_qwen21_16x9_2k_scaling/exp53_qwen21_2k_1to1_crops.jpg", "10/10 spotless 1:1 512px crops at 2.36 MP (det0h c0 lap 21.81 > Base 20.33): crisp linen weave, individual sunlit hair strands, fine gray hair & spectacle frames with ZERO stippling!"),
         ("exp53_q21_16_f", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "Basins & 2D Depth", "Exp 53 · Qwen-Image 2.1 Zero-Shot 16:9 (1344×768) Full Frames (0-Hook DINO 6.73, PatD 10.50!)", "exp53_qwen21_16x9_2k_scaling/exp53_qwen21_16x9_1344x768_full.jpg", "385 KB 0-Hook LoRAs also beat explicit hooks at widescreen 16:9 (DINO 6.73 vs 5.16, PatD 10.50 vs 5.77) with zero aspect distortion!"),
@@ -2670,7 +2786,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             atlas_rows.append({"id": aid, "model": mdl, "exp_class": cls, "title": title, "src": rel, "desc": desc})
 
     return {
-        "models": ["All Models", "MOSS-Image (5B)", "Ideogram 4.6 (9.3B Zero-Shift)", "Z-Image (6.15B Zero-Shift)", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "MiniMax-H3 Video (50-blk)", "LTX-2.5 (22B Audio-Visual)", "Pika H3 Flex (6-step Video)", "MiniMax-H3-Image (Native 6s PDD)", "Krea 2 (13B Full-Weight)"],
+        "models": ["All Models", "MOSS-Image (5B)", "Ideogram 4.6 (9.3B Zero-Shift)", "Z-Image (6.15B Zero-Shift)", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "FLUX.2-Klein-9B (8D+24S Hybrid)", "MiniMax-H3 Video (50-blk)", "LTX-2.5 (22B Audio-Visual)", "Pika H3 Flex (6-step Video)", "MiniMax-H3-Image (Native 6s PDD)", "Krea 2 (13B Full-Weight)"],
         "exp_classes": ["All Classes", "Speedup & Compression", "Unclamp & Truth Table", "Basins & 2D Depth", "Zero-Hook DeTangle", "Unseen OOD & Live Nodes"],
         "suites": suites,
         "speedup_rows": speedup_rows,
