@@ -404,8 +404,8 @@ def main():
             pair = [imgs_9mp_1k[k0][pk], imgs_9mp_1k[k7][pk]]
             ce, pe = dino.embed_cls_and_patches(pair)
             dl.append(pairwise_dino_diversity(ce)[0])
-            pl.append(pairwise_patch_layout_div(pe)[0])
-            ll.append(structural_and_color_div(pair)["lum_struct_div"])
+            pl.append(pairwise_patch_layout_div(pe))
+            ll.append(structural_and_color_div(pair)[0])
 
     col_names = [pk for pk, _ in unseen6]
     make_contact_sheet(

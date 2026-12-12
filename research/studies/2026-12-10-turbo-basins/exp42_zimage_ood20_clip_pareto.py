@@ -333,8 +333,8 @@ def main():
             ce, pe = dino.embed_cls_and_patches(ims)
             per_p_clip.append(cs)
             per_p_dino.append(pairwise_dino_diversity(ce)[0])
-            per_p_pat.append(pairwise_patch_layout_div(pe)[0])
-            per_p_lum.append(structural_and_color_div(ims)["lum_struct_div"])
+            per_p_pat.append(pairwise_patch_layout_div(pe))
+            per_p_lum.append(structural_and_color_div(ims)[0])
             per_p_lap.append(float(np.mean([sharpness_metrics(im)["lap_rms"] for im in ims])))
         summary[ak] = {
             "sec_per_img": round(float(np.mean(arm_times[ak])), 2),

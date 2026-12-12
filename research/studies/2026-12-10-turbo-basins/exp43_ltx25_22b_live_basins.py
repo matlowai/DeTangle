@@ -181,8 +181,10 @@ def main():
     vvae_path = str(models_root / "vae" / "ltx25" / "ltx-2.5-video-vae-bf16.safetensors")
     avae_path = str(models_root / "vae" / "ltx25" / "ltx-2.5-audio-vae-bf16.safetensors")
     m_ltx = comfy.sd.load_diffusion_model(unet_path)
-    vvae = comfy.sd.VAE(sd=comfy.utils.load_torch_file(vvae_path))
-    avae = comfy.sd.VAE(sd=comfy.utils.load_torch_file(avae_path))
+    sd_v, meta_v = comfy.utils.load_torch_file(vvae_path, return_metadata=True)
+    vvae = comfy.sd.VAE(sd=sd_v, metadata=meta_v)
+    sd_a, meta_a = comfy.utils.load_torch_file(avae_path, return_metadata=True)
+    avae = comfy.sd.VAE(sd=sd_a, metadata=meta_a)
 
     W, H, LEN = 768, 512, 49
     LAT_T, LAT_H, LAT_W = ((LEN - 1) // 8) + 1, H // 32, W // 32  # 7, 16, 24
@@ -381,8 +383,8 @@ def main():
             laps.append(m["full_lapRMS"])
         return {
             "dino_div": round(pairwise_dino_diversity(ce)[0], 2),
-            "patch_div": round(pairwise_patch_layout_div(pe)[0], 2),
-            "lum_div": round(structural_and_color_div(mids)["lum_struct_div"], 2),
+            "patch_div": round(pairwise_patch_layout_div(pe), 2),
+            "lum_div": round(structural_and_color_div(mids)[0], 2),
             "lap_rms": round(float(np.mean(laps)), 2),
             "motion_L1": round(float(np.mean(mots)), 2),
             "tCos": round(float(np.mean(tcos_l)), 4),

@@ -333,178 +333,176 @@ def main():
     assert len(sd_base) == len(sd_turbo) == 521, f"Key mismatch: {len(sd_base)} vs {len(sd_turbo)}"
     print(f"Loaded both 6.15B BF16 state dicts ({len(sd_base)} keys each) in {time.time()-t0:.1f}s")
 
-    # Compute exact timestep embeddings for sigma=1.0 and sigma=0.2 on Turbo's t_embedder
-    emb_s1 = timestep_embed_256(
-        1.0,
-        sd_turbo["t_embedder.mlp.0.weight"], sd_turbo["t_embedder.mlp.0.bias"],
-        sd_turbo["t_embedder.mlp.2.weight"], sd_turbo["t_embedder.mlp.2.bias"],
-    )
-    emb_s02 = timestep_embed_256(
-        0.2,
-        sd_turbo["t_embedder.mlp.0.weight"], sd_turbo["t_embedder.mlp.0.bias"],
-        sd_turbo["t_embedder.mlp.2.weight"], sd_turbo["t_embedder.mlp.2.bias"],
-    )
+    mi_cache_path = out_root / "exp40_mi_full.json"
+    r16_cache_path = lora_min_dir / "zimage_turbo_extracted_r16_bf16.safetensors"
+    if mi_cache_path.is_file() and r16_cache_path.is_file():
+        print("=== Exp 40A: Loaded cached MI summary & extracted R1/R4/R16 LoRAs from disk ===")
+        mi_summary = json.loads(mi_cache_path.read_text())
+        ext_sizes_mb = {int(k): v for k, v in mi_summary["extracted_sizes_mb"].items()}
+        extracted = {r: st.load_file(str(lora_min_dir / f"zimage_turbo_extracted_r{r}_bf16.safetensors"), device="cpu") for r in (1, 4, 16)}
+    else:
+        # Compute exact timestep embeddings for sigma=1.0 and sigma=0.2 on Turbo's t_embedder
+        emb_s1 = timestep_embed_256(
+            1.0,
+            sd_turbo["t_embedder.mlp.0.weight"], sd_turbo["t_embedder.mlp.0.bias"],
+            sd_turbo["t_embedder.mlp.2.weight"], sd_turbo["t_embedder.mlp.2.bias"],
+        )
+        emb_s02 = timestep_embed_256(
+            0.2,
+            sd_turbo["t_embedder.mlp.0.weight"], sd_turbo["t_embedder.mlp.0.bias"],
+            sd_turbo["t_embedder.mlp.2.weight"], sd_turbo["t_embedder.mlp.2.bias"],
+        )
 
-    mi_blocks = []
-    adaln_kick = []
-    extracted: dict[int, dict[str, torch.Tensor]] = {1: {}, 4: {}, 16: {}}
+        mi_blocks = []
+        adaln_kick = []
+        extracted: dict[int, dict[str, torch.Tensor]] = {1: {}, 4: {}, 16: {}}
 
-    # Key mapping for non-block & refiner auxiliary deltas (small norms/biases/embedders/refiners -> keep exact diff or R-factor)
-    key_map_z = comfy.utils.z_image_to_diffusers({"n_layers": 30, "dim": 3840}, output_prefix="")
-
-    def store_lora_ranks(comfy_base_key: str, U: torch.Tensor, S: torch.Tensor, Vh: torch.Tensor):
-        for r in (1, 4, 16):
-            rr = min(r, int(S.shape[0]))
-            sq = torch.sqrt(S[:rr].clamp(min=0.0))
-            B = (U[:, :rr] * sq[None, :]).to(torch.bfloat16).contiguous()
-            A = (sq[:, None] * Vh[:rr, :]).to(torch.bfloat16).contiguous()
-            extracted[r][f"diffusion_model.{comfy_base_key}.lora_B.weight"] = B
-            extracted[r][f"diffusion_model.{comfy_base_key}.lora_A.weight"] = A
-            extracted[r][f"diffusion_model.{comfy_base_key}.alpha"] = torch.tensor(float(rr), dtype=torch.float32)
-
-    print("=== Exp 40A: Running Exact GPU SVD Across All 30 Blocks ===")
-    t_svd = time.time()
-    for b in range(30):
-        bstat = {}
-        # Fused QKV delta (matching ComfyUI NextDiT layers.{b}.attention.qkv.weight)
-        dq = sd_turbo[f"layers.{b}.attention.to_q.weight"].float() - sd_base[f"layers.{b}.attention.to_q.weight"].float()
-        dk = sd_turbo[f"layers.{b}.attention.to_k.weight"].float() - sd_base[f"layers.{b}.attention.to_k.weight"].float()
-        dv = sd_turbo[f"layers.{b}.attention.to_v.weight"].float() - sd_base[f"layers.{b}.attention.to_v.weight"].float()
-        dqkv = torch.cat([dq, dk, dv], dim=0)
-        pr, e1, e4, e16, fn, U, S, Vh = exact_svd_stats(dqkv, device)
-        bstat["qkv"] = {"pr": round(pr, 3), "e1": round(e1, 4), "e4": round(e4, 4), "e16": round(e16, 4), "fnorm": round(fn, 3)}
-        store_lora_ranks(f"layers.{b}.attention.qkv", U, S, Vh)
-
-        for pname, dkey, ckey in [
-            ("out", f"layers.{b}.attention.to_out.0.weight", f"layers.{b}.attention.out"),
-            ("w1", f"layers.{b}.feed_forward.w1.weight", f"layers.{b}.feed_forward.w1"),
-            ("w2", f"layers.{b}.feed_forward.w2.weight", f"layers.{b}.feed_forward.w2"),
-            ("w3", f"layers.{b}.feed_forward.w3.weight", f"layers.{b}.feed_forward.w3"),
-            ("adaln", f"layers.{b}.adaLN_modulation.0.weight", f"layers.{b}.adaLN_modulation.0"),
-        ]:
-            dW = sd_turbo[dkey].float() - sd_base[dkey].float()
-            pr, e1, e4, e16, fn, U, S, Vh = exact_svd_stats(dW, device)
-            bstat[pname] = {"pr": round(pr, 3), "e1": round(e1, 4), "e4": round(e4, 4), "e16": round(e16, 4), "fnorm": round(fn, 3)}
-            store_lora_ranks(ckey, U, S, Vh)
-
-        # AdaLN Step-1 vs Late Kick + Scale vs Gate Share (Zero-Shift check!)
-        dW_ad = sd_turbo[f"layers.{b}.adaLN_modulation.0.weight"].float() - sd_base[f"layers.{b}.adaLN_modulation.0.weight"].float()
-        db_ad = sd_turbo[f"layers.{b}.adaLN_modulation.0.bias"].float() - sd_base[f"layers.{b}.adaLN_modulation.0.bias"].float()
-        dm_s1 = F.linear(emb_s1, dW_ad, db_ad)   # [4*3840] = [scale_msa, gate_msa, scale_mlp, gate_mlp]
-        dm_s02 = F.linear(emb_s02, dW_ad, db_ad)
-        sc_msa, gt_msa, sc_mlp, gt_mlp = dm_s1.chunk(4, dim=0)
-        sc_e = float(sc_msa.pow(2).sum().item() + sc_mlp.pow(2).sum().item())
-        gt_e = float(gt_msa.pow(2).sum().item() + gt_mlp.pow(2).sum().item())
-        adaln_kick.append({
-            "block": b,
-            "kick_s1": round(float(dm_s1.norm().item()), 4),
-            "kick_s02": round(float(dm_s02.norm().item()), 4),
-            "ratio_s1_s02": round(float(dm_s1.norm().item() / max(dm_s02.norm().item(), 1e-8)), 3),
-            "scale_share": round(sc_e / max(sc_e + gt_e, 1e-12), 4),
-            "scale_msa_share": round(float(sc_msa.pow(2).sum().item()) / max(sc_e + gt_e, 1e-12), 4),
-            "scale_mlp_share": round(float(sc_mlp.pow(2).sum().item()) / max(sc_e + gt_e, 1e-12), 4),
-        })
-        mi_blocks.append(bstat)
-
-        # Store tiny 1D biases (.diff_b) & RMSNorm (.diff) deltas matching ComfyUI lora.py!
-        for dk_1d, ck_out in [
-            (f"layers.{b}.adaLN_modulation.0.bias", f"layers.{b}.adaLN_modulation.0.diff_b"),
-            (f"layers.{b}.attention.norm_q.weight", f"layers.{b}.attention.q_norm.diff"),
-            (f"layers.{b}.attention.norm_k.weight", f"layers.{b}.attention.k_norm.diff"),
-            (f"layers.{b}.attention_norm1.weight", f"layers.{b}.attention_norm1.diff"),
-            (f"layers.{b}.attention_norm2.weight", f"layers.{b}.attention_norm2.diff"),
-            (f"layers.{b}.ffn_norm1.weight", f"layers.{b}.ffn_norm1.diff"),
-            (f"layers.{b}.ffn_norm2.weight", f"layers.{b}.ffn_norm2.diff"),
-        ]:
-            if dk_1d in sd_turbo and dk_1d in sd_base:
-                d1 = (sd_turbo[dk_1d].float() - sd_base[dk_1d].float()).to(torch.bfloat16).contiguous()
-                for r in (1, 4, 16):
-                    extracted[r][f"diffusion_model.{ck_out}"] = d1
-
-    # Also factor refiner layers (2 noise_refiner + 2 context_refiner) & store tiny embedder/final_layer diffs!
-    for pref in ("noise_refiner.0", "noise_refiner.1", "context_refiner.0", "context_refiner.1"):
-        dq = sd_turbo[f"{pref}.attention.to_q.weight"].float() - sd_base[f"{pref}.attention.to_q.weight"].float()
-        dk = sd_turbo[f"{pref}.attention.to_k.weight"].float() - sd_base[f"{pref}.attention.to_k.weight"].float()
-        dv = sd_turbo[f"{pref}.attention.to_v.weight"].float() - sd_base[f"{pref}.attention.to_v.weight"].float()
-        _, _, _, _, _, U, S, Vh = exact_svd_stats(torch.cat([dq, dk, dv], dim=0), device)
-        store_lora_ranks(f"{pref}.attention.qkv", U, S, Vh)
-        for dsub, csub in [
-            ("attention.to_out.0.weight", "attention.out"),
-            ("feed_forward.w1.weight", "feed_forward.w1"),
-            ("feed_forward.w2.weight", "feed_forward.w2"),
-            ("feed_forward.w3.weight", "feed_forward.w3"),
-            ("adaLN_modulation.0.weight", "adaLN_modulation.0"),
-        ]:
-            dk_f = f"{pref}.{dsub}"
-            if dk_f in sd_turbo and dk_f in sd_base:
-                _, _, _, _, _, U, S, Vh = exact_svd_stats(sd_turbo[dk_f].float() - sd_base[dk_f].float(), device)
-                store_lora_ranks(f"{pref}.{csub}", U, S, Vh)
-        for d1s, c1out in [
-            ("adaLN_modulation.0.bias", "adaLN_modulation.0.diff_b"),
-            ("attention.norm_q.weight", "attention.q_norm.diff"),
-            ("attention.norm_k.weight", "attention.k_norm.diff"),
-            ("attention_norm1.weight", "attention_norm1.diff"),
-            ("attention_norm2.weight", "attention_norm2.diff"),
-            ("ffn_norm1.weight", "ffn_norm1.diff"),
-            ("ffn_norm2.weight", "ffn_norm2.diff"),
-        ]:
-            dk_f = f"{pref}.{d1s}"
-            if dk_f in sd_turbo and dk_f in sd_base:
-                d1 = (sd_turbo[dk_f].float() - sd_base[dk_f].float()).to(torch.bfloat16).contiguous()
-                for r in (1, 4, 16):
-                    extracted[r][f"diffusion_model.{pref}.{c1out}"] = d1
-
-    for ck_out, dk_b in [
-        ("final_layer.linear.diff", "all_final_layer.2-1.linear.weight"),
-        ("final_layer.linear.diff_b", "all_final_layer.2-1.linear.bias"),
-        ("final_layer.adaLN_modulation.1.diff", "all_final_layer.2-1.adaLN_modulation.1.weight"),
-        ("final_layer.adaLN_modulation.1.diff_b", "all_final_layer.2-1.adaLN_modulation.1.bias"),
-        ("x_embedder.diff", "all_x_embedder.2-1.weight"),
-        ("x_embedder.diff_b", "all_x_embedder.2-1.bias"),
-        ("x_pad_token.diff", "x_pad_token"),
-        ("cap_embedder.0.diff", "cap_embedder.0.weight"),
-        ("cap_embedder.1.diff", "cap_embedder.1.weight"),
-        ("cap_embedder.1.diff_b", "cap_embedder.1.bias"),
-        ("cap_pad_token.diff", "cap_pad_token"),
-        ("t_embedder.mlp.0.diff", "t_embedder.mlp.0.weight"),
-        ("t_embedder.mlp.0.diff_b", "t_embedder.mlp.0.bias"),
-        ("t_embedder.mlp.2.diff", "t_embedder.mlp.2.weight"),
-        ("t_embedder.mlp.2.diff_b", "t_embedder.mlp.2.bias"),
-    ]:
-        if dk_b in sd_turbo and dk_b in sd_base:
-            d_aux = (sd_turbo[dk_b].float() - sd_base[dk_b].float()).to(torch.bfloat16).contiguous()
+        def store_lora_ranks(comfy_base_key: str, U: torch.Tensor, S: torch.Tensor, Vh: torch.Tensor):
             for r in (1, 4, 16):
-                extracted[r][f"diffusion_model.{ck_out}"] = d_aux
+                rr = min(r, int(S.shape[0]))
+                sq = torch.sqrt(S[:rr].clamp(min=0.0))
+                B = (U[:, :rr] * sq[None, :]).to(torch.bfloat16).contiguous()
+                A = (sq[:, None] * Vh[:rr, :]).to(torch.bfloat16).contiguous()
+                extracted[r][f"diffusion_model.{comfy_base_key}.lora_B.weight"] = B
+                extracted[r][f"diffusion_model.{comfy_base_key}.lora_A.weight"] = A
+                extracted[r][f"diffusion_model.{comfy_base_key}.alpha"] = torch.tensor(float(rr), dtype=torch.float32)
 
-    # Save ready-to-drop extracted LoRA files!
-    ext_paths = {}
-    ext_sizes_mb = {}
-    for r in (1, 4, 16):
-        ep = lora_min_dir / f"zimage_turbo_extracted_r{r}_bf16.safetensors"
-        st.save_file(extracted[r], str(ep), metadata={"source": "zimage-turbo minus zimage-base", "rank": str(r), "method": "zero_retraining_svd"})
-        ext_paths[r] = ep
-        ext_sizes_mb[r] = round(ep.stat().st_size / (1024 * 1024), 2)
-        print(f"  Exported {ep.name}: {ext_sizes_mb[r]:.2f} MB ({12300.0 / ext_sizes_mb[r]:.0f}x smaller than 12.3 GB)")
+        print("=== Exp 40A: Running Exact GPU SVD Across All 30 Blocks ===")
+        t_svd = time.time()
+        for b in range(30):
+            bstat = {}
+            dq = sd_turbo[f"layers.{b}.attention.to_q.weight"].float() - sd_base[f"layers.{b}.attention.to_q.weight"].float()
+            dk = sd_turbo[f"layers.{b}.attention.to_k.weight"].float() - sd_base[f"layers.{b}.attention.to_k.weight"].float()
+            dv = sd_turbo[f"layers.{b}.attention.to_v.weight"].float() - sd_base[f"layers.{b}.attention.to_v.weight"].float()
+            dqkv = torch.cat([dq, dk, dv], dim=0)
+            pr, e1, e4, e16, fn, U, S, Vh = exact_svd_stats(dqkv, device)
+            bstat["qkv"] = {"pr": round(pr, 3), "e1": round(e1, 4), "e4": round(e4, 4), "e16": round(e16, 4), "fnorm": round(fn, 3)}
+            store_lora_ranks(f"layers.{b}.attention.qkv", U, S, Vh)
 
-    early_b = range(0, 15)
-    late_b = range(15, 30)
-    mi_summary = {
-        "svd_time_s": round(time.time() - t_svd, 1),
-        "extracted_sizes_mb": ext_sizes_mb,
-        "early_mean_pr": {p: round(float(np.mean([mi_blocks[b][p]["pr"] for b in early_b])), 2) for p in ("qkv", "out", "w1", "w2", "w3", "adaln")},
-        "late_mean_pr": {p: round(float(np.mean([mi_blocks[b][p]["pr"] for b in late_b])), 2) for p in ("qkv", "out", "w1", "w2", "w3", "adaln")},
-        "late_mean_e1": {p: round(float(np.mean([mi_blocks[b][p]["e1"] for b in late_b])), 4) for p in ("qkv", "out", "w1", "w2", "w3", "adaln")},
-        "late_mean_e16": {p: round(float(np.mean([mi_blocks[b][p]["e16"] for b in late_b])), 4) for p in ("qkv", "out", "w1", "w2", "w3", "adaln")},
-        "peak_adaln_kick_block": int(np.argmax([x["kick_s1"] for x in adaln_kick])),
-        "peak_adaln_kick_depth_pct": round(100.0 * (int(np.argmax([x["kick_s1"] for x in adaln_kick])) + 1) / 30.0, 1),
-        "mean_scale_share_late": round(float(np.mean([adaln_kick[b]["scale_share"] for b in late_b])), 4),
-        "mean_s1_vs_s02_ratio_late": round(float(np.mean([adaln_kick[b]["ratio_s1_s02"] for b in late_b])), 3),
-        "blocks": mi_blocks,
-        "adaln_kick": adaln_kick,
-    }
-    print("Exp 40A Summary:", json.dumps({k: v for k, v in mi_summary.items() if k not in ("blocks", "adaln_kick")}, indent=2))
-    (out_root / "exp40_mi_full.json").write_text(json.dumps(mi_summary, indent=2))
-    plot_part_a_mi(mi_summary, out_root / "exp40a_zimage_8th_family_mi.png")
+            for pname, dkey, ckey in [
+                ("out", f"layers.{b}.attention.to_out.0.weight", f"layers.{b}.attention.out"),
+                ("w1", f"layers.{b}.feed_forward.w1.weight", f"layers.{b}.feed_forward.w1"),
+                ("w2", f"layers.{b}.feed_forward.w2.weight", f"layers.{b}.feed_forward.w2"),
+                ("w3", f"layers.{b}.feed_forward.w3.weight", f"layers.{b}.feed_forward.w3"),
+                ("adaln", f"layers.{b}.adaLN_modulation.0.weight", f"layers.{b}.adaLN_modulation.0"),
+            ]:
+                dW = sd_turbo[dkey].float() - sd_base[dkey].float()
+                pr, e1, e4, e16, fn, U, S, Vh = exact_svd_stats(dW, device)
+                bstat[pname] = {"pr": round(pr, 3), "e1": round(e1, 4), "e4": round(e4, 4), "e16": round(e16, 4), "fnorm": round(fn, 3)}
+                store_lora_ranks(ckey, U, S, Vh)
+
+            dW_ad = sd_turbo[f"layers.{b}.adaLN_modulation.0.weight"].float() - sd_base[f"layers.{b}.adaLN_modulation.0.weight"].float()
+            db_ad = sd_turbo[f"layers.{b}.adaLN_modulation.0.bias"].float() - sd_base[f"layers.{b}.adaLN_modulation.0.bias"].float()
+            dm_s1 = F.linear(emb_s1, dW_ad, db_ad)
+            dm_s02 = F.linear(emb_s02, dW_ad, db_ad)
+            sc_msa, gt_msa, sc_mlp, gt_mlp = dm_s1.chunk(4, dim=0)
+            sc_e = float(sc_msa.pow(2).sum().item() + sc_mlp.pow(2).sum().item())
+            gt_e = float(gt_msa.pow(2).sum().item() + gt_mlp.pow(2).sum().item())
+            adaln_kick.append({
+                "block": b,
+                "kick_s1": round(float(dm_s1.norm().item()), 4),
+                "kick_s02": round(float(dm_s02.norm().item()), 4),
+                "ratio_s1_s02": round(float(dm_s1.norm().item() / max(dm_s02.norm().item(), 1e-8)), 3),
+                "scale_share": round(sc_e / max(sc_e + gt_e, 1e-12), 4),
+                "scale_msa_share": round(float(sc_msa.pow(2).sum().item()) / max(sc_e + gt_e, 1e-12), 4),
+                "scale_mlp_share": round(float(sc_mlp.pow(2).sum().item()) / max(sc_e + gt_e, 1e-12), 4),
+            })
+            mi_blocks.append(bstat)
+
+            for dk_1d, ck_out in [
+                (f"layers.{b}.adaLN_modulation.0.bias", f"layers.{b}.adaLN_modulation.0.diff_b"),
+                (f"layers.{b}.attention.norm_q.weight", f"layers.{b}.attention.q_norm.diff"),
+                (f"layers.{b}.attention.norm_k.weight", f"layers.{b}.attention.k_norm.diff"),
+                (f"layers.{b}.attention_norm1.weight", f"layers.{b}.attention_norm1.diff"),
+                (f"layers.{b}.attention_norm2.weight", f"layers.{b}.attention_norm2.diff"),
+                (f"layers.{b}.ffn_norm1.weight", f"layers.{b}.ffn_norm1.diff"),
+                (f"layers.{b}.ffn_norm2.weight", f"layers.{b}.ffn_norm2.diff"),
+            ]:
+                if dk_1d in sd_turbo and dk_1d in sd_base:
+                    d1 = (sd_turbo[dk_1d].float() - sd_base[dk_1d].float()).to(torch.bfloat16).contiguous()
+                    for r in (1, 4, 16):
+                        extracted[r][f"diffusion_model.{ck_out}"] = d1
+
+        for pref in ("noise_refiner.0", "noise_refiner.1", "context_refiner.0", "context_refiner.1"):
+            dq = sd_turbo[f"{pref}.attention.to_q.weight"].float() - sd_base[f"{pref}.attention.to_q.weight"].float()
+            dk = sd_turbo[f"{pref}.attention.to_k.weight"].float() - sd_base[f"{pref}.attention.to_k.weight"].float()
+            dv = sd_turbo[f"{pref}.attention.to_v.weight"].float() - sd_base[f"{pref}.attention.to_v.weight"].float()
+            _, _, _, _, _, U, S, Vh = exact_svd_stats(torch.cat([dq, dk, dv], dim=0), device)
+            store_lora_ranks(f"{pref}.attention.qkv", U, S, Vh)
+            for dsub, csub in [
+                ("attention.to_out.0.weight", "attention.out"),
+                ("feed_forward.w1.weight", "feed_forward.w1"),
+                ("feed_forward.w2.weight", "feed_forward.w2"),
+                ("feed_forward.w3.weight", "feed_forward.w3"),
+                ("adaLN_modulation.0.weight", "adaLN_modulation.0"),
+            ]:
+                dk_f = f"{pref}.{dsub}"
+                if dk_f in sd_turbo and dk_f in sd_base:
+                    _, _, _, _, _, U, S, Vh = exact_svd_stats(sd_turbo[dk_f].float() - sd_base[dk_f].float(), device)
+                    store_lora_ranks(f"{pref}.{csub}", U, S, Vh)
+            for d1s, c1out in [
+                ("adaLN_modulation.0.bias", "adaLN_modulation.0.diff_b"),
+                ("attention.norm_q.weight", "attention.q_norm.diff"),
+                ("attention.norm_k.weight", "attention.k_norm.diff"),
+                ("attention_norm1.weight", "attention_norm1.diff"),
+                ("attention_norm2.weight", "attention_norm2.diff"),
+                ("ffn_norm1.weight", "ffn_norm1.diff"),
+                ("ffn_norm2.weight", "ffn_norm2.diff"),
+            ]:
+                dk_f = f"{pref}.{d1s}"
+                if dk_f in sd_turbo and dk_f in sd_base:
+                    d1 = (sd_turbo[dk_f].float() - sd_base[dk_f].float()).to(torch.bfloat16).contiguous()
+                    for r in (1, 4, 16):
+                        extracted[r][f"diffusion_model.{pref}.{c1out}"] = d1
+
+        for ck_out, dk_b in [
+            ("final_layer.linear.diff", "all_final_layer.2-1.linear.weight"),
+            ("final_layer.linear.diff_b", "all_final_layer.2-1.linear.bias"),
+            ("final_layer.adaLN_modulation.1.diff", "all_final_layer.2-1.adaLN_modulation.1.weight"),
+            ("final_layer.adaLN_modulation.1.diff_b", "all_final_layer.2-1.adaLN_modulation.1.bias"),
+            ("x_embedder.diff", "all_x_embedder.2-1.weight"),
+            ("x_embedder.diff_b", "all_x_embedder.2-1.bias"),
+            ("x_pad_token.diff", "x_pad_token"),
+            ("cap_embedder.0.diff", "cap_embedder.0.weight"),
+            ("cap_embedder.1.diff", "cap_embedder.1.weight"),
+            ("cap_embedder.1.diff_b", "cap_embedder.1.bias"),
+            ("cap_pad_token.diff", "cap_pad_token"),
+            ("t_embedder.mlp.0.diff", "t_embedder.mlp.0.weight"),
+            ("t_embedder.mlp.0.diff_b", "t_embedder.mlp.0.bias"),
+            ("t_embedder.mlp.2.diff", "t_embedder.mlp.2.weight"),
+            ("t_embedder.mlp.2.diff_b", "t_embedder.mlp.2.bias"),
+        ]:
+            if dk_b in sd_turbo and dk_b in sd_base:
+                d_aux = (sd_turbo[dk_b].float() - sd_base[dk_b].float()).to(torch.bfloat16).contiguous()
+                for r in (1, 4, 16):
+                    extracted[r][f"diffusion_model.{ck_out}"] = d_aux
+
+        ext_sizes_mb = {}
+        for r in (1, 4, 16):
+            ep = lora_min_dir / f"zimage_turbo_extracted_r{r}_bf16.safetensors"
+            st.save_file(extracted[r], str(ep), metadata={"source": "zimage-turbo minus zimage-base", "rank": str(r), "method": "zero_retraining_svd"})
+            ext_sizes_mb[r] = round(ep.stat().st_size / (1024 * 1024), 2)
+            print(f"  Exported {ep.name}: {ext_sizes_mb[r]:.2f} MB ({12300.0 / ext_sizes_mb[r]:.0f}x smaller than 12.3 GB)")
+
+        early_b = range(0, 15)
+        late_b = range(15, 30)
+        mi_summary = {
+            "svd_time_s": round(time.time() - t_svd, 1),
+            "extracted_sizes_mb": ext_sizes_mb,
+            "early_mean_pr": {p: round(float(np.mean([mi_blocks[b][p]["pr"] for b in early_b])), 2) for p in ("qkv", "out", "w1", "w2", "w3", "adaln")},
+            "late_mean_pr": {p: round(float(np.mean([mi_blocks[b][p]["pr"] for b in late_b])), 2) for p in ("qkv", "out", "w1", "w2", "w3", "adaln")},
+            "late_mean_e1": {p: round(float(np.mean([mi_blocks[b][p]["e1"] for b in late_b])), 4) for p in ("qkv", "out", "w1", "w2", "w3", "adaln")},
+            "late_mean_e16": {p: round(float(np.mean([mi_blocks[b][p]["e16"] for b in late_b])), 4) for p in ("qkv", "out", "w1", "w2", "w3", "adaln")},
+            "peak_adaln_kick_block": int(np.argmax([x["kick_s1"] for x in adaln_kick])),
+            "peak_adaln_kick_depth_pct": round(100.0 * (int(np.argmax([x["kick_s1"] for x in adaln_kick])) + 1) / 30.0, 1),
+            "mean_scale_share_late": round(float(np.mean([adaln_kick[b]["scale_share"] for b in late_b])), 4),
+            "mean_s1_vs_s02_ratio_late": round(float(np.mean([adaln_kick[b]["ratio_s1_s02"] for b in late_b])), 3),
+            "blocks": mi_blocks,
+            "adaln_kick": adaln_kick,
+        }
+        print("Exp 40A Summary:", json.dumps({k: v for k, v in mi_summary.items() if k not in ("blocks", "adaln_kick")}, indent=2))
+        mi_cache_path.write_text(json.dumps(mi_summary, indent=2))
+        plot_part_a_mi(mi_summary, out_root / "exp40a_zimage_8th_family_mi.png")
 
     # =========================================================================
     # PART B: Live 1024x1024 8-Arm Showdown (Base vs Turbo vs Extracted R1/R4/R16 vs Native Graft!)
@@ -660,12 +658,13 @@ def main():
         ch_buf = {b: [] for b in range(30)}
         sp_buf = {b: [] for b in range(30)}
         cur_step = [0]
+        cur_traj = [0]
 
         def make_hook():
             def _patch(kwargs):
                 b = int(kwargs["block_index"])
-                if cur_step[0] == step_idx_target:
-                    img = kwargs["img"]  # [B, L, D] — take conditional batch item 0
+                if cur_step[0] == step_idx_target and len(ch_buf[b]) <= cur_traj[0]:
+                    img = kwargs["img"]  # [B, L, D] — take first/conditional pass only (guards CFG>1!)
                     t0 = img[0].detach().float()
                     ch_buf[b].append(t0.mean(dim=0).cpu())
                     sp_buf[b].append(spatial_pool_4x4(t0).cpu())
@@ -676,6 +675,7 @@ def main():
         mp_h.set_model_patch(make_hook(), "double_block")
 
         for idx, sd in enumerate(cal_seeds):
+            cur_traj[0] = idx
             pk = cal_prompts[idx % len(cal_prompts)]
             lat = torch.zeros((1, 16, 128, 128), dtype=torch.float32)
             noise = comfy.sample.prepare_noise(lat, sd, None)
@@ -1059,8 +1059,8 @@ def main():
             c_list.append(clip_score_imgs(ims, prompt_map[pk]))
             cls_e, pat_e = dino.embed_cls_and_patches(ims)
             d_list.append(pairwise_dino_diversity(cls_e)[0])
-            p_list.append(pairwise_patch_layout_div(pat_e)[0])
-            l_list.append(structural_and_color_div(ims)["lum_struct_div"])
+            p_list.append(pairwise_patch_layout_div(pat_e))
+            l_list.append(structural_and_color_div(ims)[0])
             lap_list.append(float(np.mean([sharpness_metrics(im)["lap_rms"] for im in ims])))
             # vs Teacher cosine distance * 100
             sim = (F.normalize(cls_e, dim=-1) @ F.normalize(tea_cls[pk], dim=-1).T).mean().item()
@@ -1085,18 +1085,18 @@ def main():
         for ci in range(4):
             col_ims = [grid2d_imgs[pk][ri][ci] for ri in range(4)]
             _, pe = dino.embed_cls_and_patches(col_ims)
-            row_pats.append(pairwise_patch_layout_div(pe)[0])
-            row_lums.append(structural_and_color_div(col_ims)["lum_struct_div"])
+            row_pats.append(pairwise_patch_layout_div(pe))
+            row_lums.append(structural_and_color_div(col_ims)[0])
         col_pats, col_lums = [], []
         for ri in range(4):
             r_ims = grid2d_imgs[pk][ri]
             _, pe = dino.embed_cls_and_patches(r_ims)
-            col_pats.append(pairwise_patch_layout_div(pe)[0])
-            col_lums.append(structural_and_color_div(r_ims)["lum_struct_div"])
+            col_pats.append(pairwise_patch_layout_div(pe))
+            col_lums.append(structural_and_color_div(r_ims)[0])
         part_c_2d[pk] = {
             "dino_div": round(pairwise_dino_diversity(cls_e)[0], 2),
-            "patch_div": round(pairwise_patch_layout_div(pat_e)[0], 2),
-            "lum_div": round(structural_and_color_div(flat)["lum_struct_div"], 2),
+            "patch_div": round(pairwise_patch_layout_div(pat_e), 2),
+            "lum_div": round(structural_and_color_div(flat)[0], 2),
             "lap_rms": round(float(np.mean([sharpness_metrics(im)["lap_rms"] for im in flat])), 2),
             "early_row_pat": round(float(np.mean(row_pats)), 2),
             "late_col_pat": round(float(np.mean(col_pats)), 2),
@@ -1112,8 +1112,8 @@ def main():
             cls_e, pat_e = dino.embed_cls_and_patches(ims)
             part_c_detangle["live_8corners"][pk][mode_k] = {
                 "dino_div": round(pairwise_dino_diversity(cls_e)[0], 2),
-                "patch_div": round(pairwise_patch_layout_div(pat_e)[0], 2),
-                "lum_div": round(structural_and_color_div(ims)["lum_struct_div"], 2),
+                "patch_div": round(pairwise_patch_layout_div(pat_e), 2),
+                "lum_div": round(structural_and_color_div(ims)[0], 2),
                 "lap_rms": round(float(np.mean([sharpness_metrics(im)["lap_rms"] for im in ims])), 2),
             }
 
