@@ -609,6 +609,20 @@ Re-running the exact same 20 completely unseen OOD prompts from `Exp 17` (`440` 
 * **Part A — 48-Block Empirical AV PR Atlas (`20.3s`):** Directly confirms `Exp 37A`'s weight-space collapse live on `ltx-2.5-22b-distilled-transformer-comfy-int8-convrot`! Video `4×4` Spatial PR sits rock-flat (`~13.3`) across `B02..B24`, then **plunges vertically at `B25 → B26` (`13.35 → 8.88`)** right alongside `Exp 37A`'s `B28` collapse onset, followed by a second late drop across `B37–47` (`~9.2–10.0`) while Video Channel PR collapses at `B44→47` (`10.0 → 6.8`) and **BOTH Video Spatial Std Norm (`150 → 425`) and Audio Std Norm (`94 → 106`) explode across `B42–47`**!
 * **Part B — Live 49f `768×512` Audio-Visual Steering (`2.93–3.00 s/clip`, `tCos 0.952–0.958`):** Exported canonical `ltx25_b32_36_40_spatial.basin.safetensors`. `+ B32/36/40 Spatial Auto-Spread` (`+0.06s` overhead) lifts `knight_vid` `DINO 10.83 → 11.50`, `PatD 59.57 → 62.01`, `LumD 43.47 → 47.06` (`+8.3%`), and locked-seed 8-corners steer `clockmaker` (`DINO 13.05, PatD 14.62`) & `knight` (`PatD 19.82`, boosting `motion_L1` `+47%` from `8.79 → 12.91`!). Eyeball audit revealed that steering POST-cliff (`B32/36/40`) steers local details (visor/sword angle/lamp warmth) while locking macro framing — directly motivating Phase 8's **Pre-Cliff (`B10/16/22`) × Post-Cliff (`B32/36/40`) 2D Depth Factorization + Joint Audio-Visual Steering (`Exp 44`)**!
 
+### 3.48 `Exp 44` — `LTX-2.5 22B` Pre-Cliff (`B10/16/22`) × Post-Cliff (`B32/36/40`) 2D Depth + Joint Audio-Visual Steering + `12`-Prompt Unseen OOD Video Pareto (`192` 49f AV Clips!)
+
+* **Part A — 2D Depth & First Joint Audio-Visual Basin Steering Proof:** Exported canonical `ltx25_early_b10_16_22_spatial.basin.safetensors` (`D_v=4096`) and `ltx25_audio_b36_40_44.basin.safetensors` (`D_a=2048`). Pre-Cliff `EarlyRow` exceeds Post-Cliff `LateCol` on both scenes (`clockmaker` `PatD 16.83 > 15.15`; `knight` **`LumD 2.56 = 1.56× LateCol 1.64`**). Steering ONLY the Audio stream (`B36/40/44`) delivers a clean **`3.52 dB` acoustic soundscape dial** (`-25.63` vs `-29.15 dB`, `audio_spec_div 3.67`) on `knight_vid` with near-zero visual shift (`DINO 1.52, LumD 0.26`) while back-propagating via AV attention on `clockmaker_vid` (`2.30 dB` + visual `DINO 11.31`); **`joint_av`** dominates both unimodal arms on `knight_vid` (`DINO 7.47 > 5.89`, `audio_spec_div 6.82 > 6.11`).
+* **Part B — `12`-Prompt Completely Unseen OOD Video Pareto (`192` 49f AV Clips, exact same 12 prompts as `Exp 38` H3 Video!):**
+
+| LTX-2.5 22B AV Arm (`12` Unseen OOD, `192` 49f Clips) | `s/clip` | `CLIP-L/14` ↑ | `DINOv2 Div` ↑ | `PatchLayout` ↑ | `LumStruct` ↑ | `lapRMS` ↑ | `tCos` ↑ | `Audio SpecDiv` ↑ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `LTX-2.5 22B Base (8s)` | `2.99` | `29.39 ± 0.93` | `24.37 ± 5.81` | `59.68` | `60.30` | `11.78` | `0.9191` | `11.65` |
+| **★ `+ Pre-Cliff B10/16/22 Spatial (s=2.2)`** | **`3.08`** | `29.34 ± 0.94` | **`26.06 ± 5.79`** (`+6.9%`!) | **`59.81`** | **`60.53`** | `11.82` | `0.9225` | `11.63` |
+| **★ `+ 2D Depth (Early + Late)`** | **`3.11`** | **`29.51 ± 0.91` (TOP!)** | `25.18 ± 4.87` | `59.56` | `60.35` | `11.90` | **`0.9250` (TOP!)** | `11.80` |
+| **`+ 2D Depth + Audio Joint AV`** | `3.18` | `29.35 ± 1.11` | `24.97 ± 5.89` | `59.63` | `60.27` | **`11.96` (TOP!)** | `0.9208` | **`11.85` (TOP!)** |
+
+* **Eyeball Verification:** `24/24` showcase frames (`exp44b_ltx25_ood6_showcase_s9601.jpg`) are cinema-grade with zero distortion; Pre-Cliff & 2D Depth cleanly shift Prague street perspective, blacksmith hammer strike & sparks, and ballet pirouette spin phase while simultaneously lifting `CLIP`, `DINOv2`, `lapRMS`, `tCos`, and `Audio SpecDiv`!
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups

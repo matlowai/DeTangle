@@ -1985,6 +1985,93 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             default_a="ltx25_spatial_s18", default_b="ltx25_base",
         ))
 
+    # Exp 44: LTX-2.5 22B Pre-Cliff 2D Depth + Joint AV + 12-Prompt Unseen OOD Video Pareto (192 49f AV Clips!)
+    e44_sum = load_json_safe(out_root / "exp44_ltx25_2d_audio_ood12/exp44_summary.json")
+    if e44_sum and (out_root / "exp44_ltx25_2d_audio_ood12/midframes").is_dir():
+        e44_prompts = [
+            ("prague_violinist", "Prague Rain Violinist"), ("forge_blacksmith", "Sparking Forge Blacksmith"),
+            ("bangkok_wok", "Bangkok Night Wok Flames"), ("surfer_wave", "Emerald Wave Surfer"),
+            ("snowy_owl_flight", "Arctic Snowy Owl Flight"), ("steam_viaduct", "Highlands Steam Viaduct"),
+            ("kyoto_rain_koi", "Kyoto Rain Koi Pond"), ("desert_rally", "Utah Canyon Rally Drift"),
+            ("glassblower_spin", "Molten Glassblower Spin"), ("ballet_pirouette", "Sunlit Studio Pirouette"),
+            ("alpine_cyclist", "Alpine Switchback Cyclist"), ("harbor_seagulls", "Harbor Dusk Seagulls"),
+        ]
+        e44_meta = [
+            ("ltx25_base_8s", "LTX-2.5 22B Base (8s, 2.99s)", "baseline"),
+            ("ltx25_early_spatial", "★ + Pre-Cliff B10/16/22 Spatial (TOP DINO 26.06!)", "winner"),
+            ("ltx25_2d_depth", "★ + 2D Depth Early+Late (TOP CLIP 29.51 & tCos 0.925!)", "winner"),
+            ("ltx25_2d_av_joint", "+ 2D Depth + Audio Joint AV (TOP Lap & Audio SpecDiv!)", "winner"),
+        ]
+        e44_arms, e44_imgs = [], {}
+        pb44 = e44_sum.get("part_b_ood12", {})
+        for ak, lbl, grp in e44_meta:
+            r = pb44.get(ak, {})
+            e44_arms.append({
+                "arm": ak, "label": lbl, "group": grp,
+                "desc": f"{r.get('sec_per_clip',0):.2f}s | CLIP {r.get('clip_score',0):.2f} | DINO {r.get('dino_div',0):.2f} | lap {r.get('lap_rms',0):.2f} | tCos {r.get('tCos',0):.3f} | Aud {r.get('audio_spec_div',0):.2f}",
+                "clip": r.get("clip_score", 0), "dino": r.get("dino_div", 0), "pat": r.get("patch_div", 0),
+                "lap": r.get("lap_rms", 0), "tcos": r.get("tCos", 0), "aud": r.get("audio_spec_div", 0),
+            })
+        for pk, _ in e44_prompts:
+            e44_imgs[pk] = {
+                ak: {f"s{sd}": f"exp44_ltx25_2d_audio_ood12/midframes/{ak}__{pk}__s{sd}_mid.jpg" for sd in (9601, 9602, 9603, 9604)}
+                for ak, _, _ in e44_meta
+            }
+        suites.insert(3, {
+            "id": "ltx25_exp44b_ood12",
+            "model": "LTX-2.5 (22B Audio-Visual)",
+            "exp_class": "Unseen OOD & Live Nodes",
+            "title": "Exp 44B · LTX-2.5 22B 12-Prompt Unseen OOD Video Pareto (192 49f AV Clips, Visual + Audio!)",
+            "subtitle": "Exact same 12 unseen video prompts as Exp 38 H3 Video: Pre-Cliff B10/16/22 lifts DINO +6.9% (24.37->26.06); +2D Depth hits TOP CLIP (29.51) & TOP tCos (0.9250); +Audio Joint AV hits TOP Sharpness (11.96) & Acoustic SpecDiv (11.85)!",
+            "aspect": "16/9",
+            "col_label": "Seed (OOD)",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (9601, 9602, 9603, 9604)],
+            "prompts": [{"id": pk, "name": pn, "sheet": "exp44_ltx25_2d_audio_ood12/exp44b_ltx25_ood12_pareto.png"} for pk, pn in e44_prompts],
+            "metric_cols": [["clip","CLIP ↑",2,False],["dino","DINO ↑",2,False],["pat","PatD ↑",1,False],["lap","Lap ↑",2,False],["tcos","tCos ↑",3,False],["aud","AudDiv ↑",2,False]],
+            "arms": e44_arms,
+            "images": e44_imgs,
+            "default_a": "ltx25_2d_depth",
+            "default_b": "ltx25_base_8s",
+        })
+        if (out_root / "exp44_ltx25_2d_audio_ood12/tiles_2d/2d_knight_vid_r0_c0.jpg").is_file():
+            g44 = e44_sum.get("part_a_2d_grid", {})
+            e44g_arms, e44g_imgs = [], {"knight_vid": {}, "clockmaker_vid": {}}
+            for ri, (rk, rlbl, grp) in enumerate([
+                ("r0", "Pre-Cliff B10/16/22 c0 (---)", "basin"),
+                ("r1", "Pre-Cliff B10/16/22 c2 (-+-)", "basin"),
+                ("r2", "Pre-Cliff B10/16/22 c6 (-++)", "winner"),
+                ("r3", "★ Pre-Cliff B10/16/22 c7 (+++)", "winner"),
+            ]):
+                mk, mc = g44.get("knight_vid", {}), g44.get("clockmaker_vid", {})
+                e44g_arms.append(_arm(
+                    rk, rlbl, grp, "Pre-Cliff EarlyRow beats Post-Cliff LateCol on both scenes (Knight LumD 1.56x)!",
+                    dino=round(0.5 * (mk.get("grid16_dino", 0) + mc.get("grid16_dino", 0)), 2),
+                    pat=round(0.5 * (mk.get("early_row_pat", 0) + mc.get("early_row_pat", 0)), 2),
+                    lum=round(0.5 * (mk.get("early_row_lum", 0) + mc.get("early_row_lum", 0)), 2),
+                    lap=round(0.5 * (mk.get("lap_rms", 0) + mc.get("lap_rms", 0)), 2),
+                ))
+                for p in ("knight_vid", "clockmaker_vid"):
+                    e44g_imgs[p][rk] = {f"c{ci}": f"exp44_ltx25_2d_audio_ood12/tiles_2d/2d_{p}_r{ri}_c{ci}.jpg" for ci in range(4)}
+            suites.append({
+                "id": "ltx25_exp44a_2d_grid",
+                "model": "LTX-2.5 (22B Audio-Visual)",
+                "exp_class": "Basins & 2D Depth",
+                "title": "Exp 44A · LTX-2.5 22B 4×4 2D Depth Grid (Pre-Cliff B10/16/22 × Post-Cliff B32/36/40)",
+                "subtitle": "32 cinema-grade 49f AV clips on locked seed s6001: Pre-Cliff EarlyRow beats Post-Cliff LateCol on both Knight (LumD 1.56×) & Clockmaker!",
+                "aspect": "16/9",
+                "col_label": "Late Style Col",
+                "cols": [{"id": f"c{i}", "label": l} for i, l in enumerate(["Late c0 (---)", "Late c1 (+--)", "Late c3 (++-)", "Late c7 (+++)"])],
+                "prompts": [
+                    {"id": "knight_vid", "name": "Weathered Knight Forest (2D AV Grid)", "sheet": "exp44_ltx25_2d_audio_ood12/exp44a_ltx25_2d_grid_knight_vid.jpg"},
+                    {"id": "clockmaker_vid", "name": "Swiss Clockmaker + Cat (2D AV Grid)", "sheet": "exp44_ltx25_2d_audio_ood12/exp44a_ltx25_2d_grid_clockmaker_vid.jpg"},
+                ],
+                "metric_cols": [["dino","16-DINO ↑",2,False],["pat","RowPatD ↑",1,False],["lum","RowLumD ↑",2,False],["lap","Sharp ↑",1,False]],
+                "arms": e44g_arms,
+                "images": e44g_imgs,
+                "default_a": "r3",
+                "default_b": "r0",
+            })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -2042,6 +2129,10 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp44b_ltx_par", "LTX-2.5 (22B Audio-Visual)", "Unseen OOD & Live Nodes", "Exp 44B · ★ LTX-2.5 22B 12-Prompt Unseen OOD Video Pareto (192 49f AV Clips, Visual + Audio!)", "exp44_ltx25_2d_audio_ood12/exp44b_ltx25_ood12_pareto.png", "Pre-Cliff B10/16/22 lifts DINO +6.9% (26.06); +2D Depth hits TOP CLIP (29.51) & TOP tCos (0.9250); +Audio Joint AV hits TOP Sharpness (11.96) & Acoustic SpecDiv (11.85)!"),
+        ("exp44b_ltx_shw", "LTX-2.5 (22B Audio-Visual)", "Unseen OOD & Live Nodes", "Exp 44B · LTX-2.5 22B Six Unseen OOD Video Prompts Showcase (Seed s9601, f24)", "exp44_ltx25_2d_audio_ood12/exp44b_ltx25_ood6_showcase_s9601.jpg", "24/24 cinema-grade unseen 49f AV frames across Prague violinist, blacksmith forge, emerald wave, steam viaduct, Utah rally & ballet pirouette!"),
+        ("exp44a_2d_knt", "LTX-2.5 (22B Audio-Visual)", "Basins & 2D Depth", "Exp 44A · LTX-2.5 22B 4×4 2D Depth Grid (Pre-Cliff B10/16/22 × Post-Cliff B32/36/40, Knight)", "exp44_ltx25_2d_audio_ood12/exp44a_ltx25_2d_grid_knight_vid.jpg", "Pre-Cliff EarlyRow beats Post-Cliff LateCol (LumD 1.56x, PatD 22.5 vs 19.9) across 16 cinema-grade 49f AV clips!"),
+        ("exp44a_av_knt", "LTX-2.5 (22B Audio-Visual)", "Basins & 2D Depth", "Exp 44A-2 · ★ First Joint Audio-Visual Basin Steering Proof (3.52 dB Acoustic Dial + Joint AV!)", "exp44_ltx25_2d_audio_ood12/exp44a_ltx25_av_joint_knight_vid.jpg", "Audio-only B36/40/44 shifts soundscape 3.52 dB with near-zero visual shift (LumD 0.26); Joint AV beats both unimodal arms (DINO 7.47, Audio SpecDiv 6.82)!"),
         ("exp42_master6", "All 8 Families", "Unseen OOD & Live Nodes", "★ SIX-PANEL Master Unseen OOD Super-Pareto (2,192 Renders & Clips Across 6 Backbones, 95% CI!)", "exp42_zimage_ood20_pareto/exp42_6panel_master_ood_pareto.png", "Publication centerpiece (95% bootstrap CIs): MOSS 5B + IG 4.6 9.3B + H3-Image 4MP + 13B Krea 2 + 6B Z-Image + MiniMax-H3 39f Video — 2,192 unseen evaluations!"),
         ("exp42_z_show", "Z-Image (6.15B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 42 · 6B Z-Image 6 Unseen OOD Prompts Showcase (4s+2D Beats 8s Full at 1.19s!)", "exp42_zimage_ood20_pareto/exp42_zimage_unseen6_showcase_s9101.jpg", "30/30 crisp 35mm unseen renders with letter-perfect BOULANGERIE 1924 across all 5 arms; 4s+2D Spatial (1.19s) beats 8s Full (2.43s) on EVERY metric!"),
         ("exp43a_atlas", "LTX-2.5 (22B Audio-Visual)", "8-Family MI", "Exp 43A · Live 7th-Family LTX-2.5 22B (48-Block AV DiT) Empirical Step-1 PR Atlas (B26 Cliff!)", "exp43_ltx25_22b_live_basins/exp43a_ltx25_48block_empirical_pr_atlas.png", "Video 4x4 Spatial PR plunges vertically at B25->B26 (13.35->8.88) right at Exp 37A's B28 collapse onset; both Video & Audio std explode across B42-47!"),
