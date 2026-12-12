@@ -9,11 +9,9 @@ Closes two concrete engineering milestones from Exp 34C and Exp 41B:
       - `hd_768p_r4_c7` : 35.6 MB 768p R4 All-50 M=0 + Spatial Basin c7 (+++) -> 0-Hook Pika R4 P2 DeRoPE
     Proves that same-seed Spatial Basin choreography flips survive Native HD 768p Temporal DeRoPE!
     Exports synced H.264+AAC HD MP4s directly for Review Deck Tab 2!
-  Part B (9.44 MP 3072x3072 Unseen 6-Prompt SPATIAL-ONLY Cleanliness Calibration — 24 Ultra-HD Renders!):
-    In Exp 41B, 4MP SPATIAL-ONLY s=1.6 gave massive 9.44 MP diversity (DINO 26.97, LumD 108.06) and spotless c7
-    (1:1 lap 17.34 < Base 24.73), while extreme all-negative c0 showed mild stipple on bakery/sax (lap 51.73).
-    Tests calibrated `SPATIAL-ONLY s=1.20` (c0 & c7) and `SPATIAL-ONLY s=1.40` (c0 & c7) across ALL 6 unseen
-    9.44 MP OOD prompts with true 1:1 512px center-crop audits vs Exp 41B Base & 463 KB 0-Hook LoRAs!
+  Part B (9.44 MP 3072x3072 Unseen 6-Prompt SPATIAL-ONLY Cleanliness Calibration — 30 Ultra-HD Renders!):
+    Tests calibrated `SPATIAL-ONLY s=1.20` (c0 & c7) and `SPATIAL-ONLY s=1.40` (c0 & c7) vs `Base`
+    across ALL 6 unseen 9.44 MP OOD prompts with true 1:1 512px center-crop audits!
 """
 from __future__ import annotations
 
@@ -28,7 +26,7 @@ import torch
 from PIL import Image
 
 import exp33_h3_temporal_derope as e33
-from exp17_unseen20_clip_pareto import SHOWCASE_IDXS, UNSEEN_PROMPTS, load_mainodes_dials
+from exp17_unseen20_clip_pareto import SHOWCASE_IDXS, UNSEEN_PROMPTS
 from metrics import (
     DinoScorer,
     make_contact_sheet,
@@ -75,35 +73,64 @@ def main():
     for sub in ("diffusion_models", "text_encoders", "vae", "loras"):
         folder_paths.add_model_folder_path(sub, str(models_root / sub))
 
-    dials_nodes = load_mainodes_dials(comfy_root)
-    motion_nodes, render_mod, _ = e33.load_mainodes_motion(comfy_root)
-    H3JerkOracle = motion_nodes.H3JerkOracle
-    H3TimeSmear = motion_nodes.H3TimeSmear
-    H3ExactRecover = motion_nodes.H3ExactRecover
-    H3AudioSmear = motion_nodes.H3AudioSmear
-    H3AudioRecover = motion_nodes.H3AudioRecover
-    H3V2VInit = motion_nodes.H3V2VInit
+    motion_mod, render_mod, dials_nodes = e33.load_mainodes_modules(comfy_root)
     MiniMaxH3SigmaShift = n_h3.MiniMaxH3SigmaShift
+    MiniMaxH3ImageToVideo = n_h3.MiniMaxH3ImageToVideo
+    _empty_av_latent = n_h3._empty_av_latent
 
     device = torch.device("cuda:0")
     t_all = time.time()
 
     # 1. Encode BOTH Part A HD DeRoPE prompts AND Part B 6 Unseen 9.44 MP prompts in one Qwen3VL pass!
     unseen6 = [UNSEEN_PROMPTS[i] for i in SHOWCASE_IDXS]
-    print("=== Exp 46: Encoding HD DeRoPE + 6 Unseen 9.44 MP Prompts with Qwen3VL-32B ===")
-    te_path = str(models_root / "text_encoders" / "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors")
-    with torch.inference_mode():
-        clip = comfy.sd.load_clip(ckpt_paths=[te_path], clip_type=comfy.sd.CLIPType.MINIMAX_H3)
-        conds_vid = {pk: clip.encode_from_tokens_scheduled(clip.tokenize(pinfo["prompt"])) for pk, pinfo in e33.PROMPTS.items()}
+    te_path = str(models_root / "text_encoders" / "minimax_h3" / "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors")
+    print("=== Exp 46: Encoding HD DeRoPE + 6 Unseen 9.44 MP Prompts with Qwen3-VL-32B ===")
+    with torch.no_grad():
+        clip = comfy.sd.load_clip(ckpt_paths=[te_path], clip_type=comfy.sd.CLIPType.MINIMAX)
+        conds_vid = {}
+        for pk, pinfo in e33.PROMPTS.items():
+            c, _ = MiniMaxH3ImageToVideo.execute(
+                clip=clip, vae=None, prompt=pinfo["prompt"], width=1280, height=704, length=73
+            ).result
+            conds_vid[pk] = c
         conds_img = {pk: clip.encode_from_tokens_scheduled(clip.tokenize(ptxt)) for pk, ptxt in unseen6}
-        neg_cond = clip.encode_from_tokens_scheduled(clip.tokenize(""))
+        img_neg = clip.encode_from_tokens_scheduled(clip.tokenize(""))
     del clip
     mm.unload_all_models()
     mm.soft_empty_cache()
     gc.collect()
 
-    vvae = comfy.sd.VAE(sd=comfy.utils.load_torch_file(str(models_root / "vae" / "minimax_h3_video_vae_fp16.safetensors")))
-    avae = comfy.sd.VAE(sd=comfy.utils.load_torch_file(str(models_root / "vae" / "minimax_h3_audio_vae_fp16.safetensors")))
+    vvae = comfy.sd.VAE(sd=comfy.utils.load_torch_file(str(models_root / "vae" / "minimax_h3" / "minimax_h3_video_vae_fp16.safetensors")))
+    avae = comfy.sd.VAE(sd=comfy.utils.load_torch_file(str(models_root / "vae" / "minimax_h3" / "minimax_h3_audio_vae_fp32.safetensors")))
+
+    n_oracle = motion_mod.H3JerkOracle()
+    n_smear = motion_mod.H3TimeSmear()
+    n_asmear = motion_mod.H3AudioSmear()
+    n_v2v = motion_mod.H3V2VInit()
+    n_recover = motion_mod.H3ExactRecover()
+    n_arecover = motion_mod.H3AudioRecover()
+    vae_dec_node = core_nodes.VAEDecode()
+    vae_enc_node = core_nodes.VAEEncode()
+
+    @torch.no_grad()
+    def run_sampler(mp, cond, latent_dict, seed: int, sampler_name: str, sigmas_t: torch.Tensor):
+        noise_obj = n_cs.RandomNoise.execute(noise_seed=seed).result[0]
+        guider = n_cs.BasicGuider.execute(model=mp, conditioning=cond).result[0]
+        sampler = n_cs.KSamplerSelect.execute(sampler_name=sampler_name).result[0]
+        torch.cuda.synchronize()
+        t0 = time.time()
+        out_lat, _ = n_cs.SamplerCustomAdvanced.execute(
+            noise=noise_obj, guider=guider, sampler=sampler, sigmas=sigmas_t, latent_image=latent_dict,
+        ).result
+        torch.cuda.synchronize()
+        return out_lat, time.time() - t0
+
+    @torch.no_grad()
+    def decode_av(lat_dict):
+        imgs_t = vae_dec_node.decode(vae=vvae, samples=lat_dict)[0]
+        aud = n_aud.VAEDecodeAudio.execute(samples=lat_dict, vae=avae).result[0]
+        frames_u8 = (imgs_t.detach().float().cpu().numpy() * 255.0).round().clip(0, 255).astype(np.uint8)
+        return imgs_t, frames_u8, aud
 
     # =========================================================================
     # PART A: Native HD 1280x704 (768p) 73f Same-Seed Spatial Basins x Temporal DeRoPE!
@@ -122,43 +149,27 @@ def main():
     m_hd_r4_all50 = dials_nodes.TurboUnclamp.execute(
         model=base_s, lora_name=lora_768p, strength=1.0, mean_clamp=0.0, gate_steps=2, max_rank=4, min_block=0,
     ).result[0]
-    basin_vid_name = "h3_counterfactual_b36_40_44.basin.safetensors"
+    basin_vid_rel = "dials/basins/h3_cross_turbo_b36_40_44.basin.safetensors"
+    if not (models_root / "loras" / basin_vid_rel).is_file():
+        basin_vid_rel = "dials/basins/" + sorted((models_root / "loras" / "dials" / "basins").glob("h3*b36*"))[0].name
+    print(f"Using H3 Video Basin: {basin_vid_rel}")
+
     m_hd_c0 = dials_nodes.BasinDialRack.execute(
-        model=m_hd_r4_all50, basin_file=basin_vid_name, strength=1.8, space="spatial", mode="permute_corner",
-        permute_corner=0, auto_spread_seed=0, gate_steps=2,
-        dial_1=0.0, dial_2=0.0, dial_3=0.0, dial_4=0.0, dial_5=0.0, dial_6=0.0,
+        model=m_hd_r4_all50, basin_file=basin_vid_rel, strength=1.8, space="spatial",
+        gate_steps=2, permute_corner=0, permute_scale=1.0,
     ).result[0]
     m_hd_c7 = dials_nodes.BasinDialRack.execute(
-        model=m_hd_r4_all50, basin_file=basin_vid_name, strength=1.8, space="spatial", mode="permute_corner",
-        permute_corner=7, auto_spread_seed=0, gate_steps=2,
-        dial_1=0.0, dial_2=0.0, dial_3=0.0, dial_4=0.0, dial_5=0.0, dial_6=0.0,
+        model=m_hd_r4_all50, basin_file=basin_vid_rel, strength=1.8, space="spatial",
+        gate_steps=2, permute_corner=7, permute_scale=1.0,
     ).result[0]
 
-    def _empty_av_latent(w: int, h: int, length: int):
-        v_lat = n_h3.EmptyMiniMaxH3LatentVideo.execute(width=w, height=h, length=length, batch_size=1).result[0]
-        a_lat = n_h3.EmptyMiniMaxH3LatentAudio.execute(frames_number=length, frame_rate=24.0, batch_size=1, audio_vae=avae).result[0]
-        return n_h3.MiniMaxH3ConcatAVLatent.execute(video_latent=v_lat, audio_latent=a_lat).result[0]
-
-    def run_sampler(mp, pos, av_lat, seed: int, sampler_name: str, sigmas_t: torch.Tensor):
-        noise = n_cs.RandomNoise.execute(noise_seed=seed).result[0]
-        guider = n_cs.BasicGuider.execute(model=mp, conditioning=pos).result[0]
-        sampler = n_cs.KSamplerSelect.execute(sampler_name=sampler_name).result[0]
-        torch.cuda.synchronize()
-        t0 = time.time()
-        with torch.inference_mode():
-            out_av, _ = n_cs.SamplerCustomAdvanced.execute(
-                noise=noise, guider=guider, sampler=sampler, sigmas=sigmas_t, latent_image=av_lat
-            ).result
-        torch.cuda.synchronize()
-        return out_av, time.time() - t0
-
     ms = base_s.get_model_object("model_sampling")
-    s1_4s = n_cs.BasicScheduler.execute(model=base_s, scheduler="simple", steps=4, denoise=1.0).result[0]
-    s1_pika = torch.tensor(e33.PIKA_SIGMAS, dtype=torch.float32)
+    s1_4s = render_mod.stage_sigmas(ms, "simple", "", 4)
+    s1_pika = render_mod.stage_sigmas(ms, "manual", e33.PIKA_SIGMAS, 6)
     s2_pika = render_mod.derope_sigmas(ms, s1_pika, 0.48, steps=0)
 
     # Warmup
-    w_lat = _empty_av_latent(832, 480, 22)
+    w_lat, _ = _empty_av_latent(832, 480, 22)
     _ = run_sampler(m_pika_r4_0hook, conds_vid["knight_sword_arc"], w_lat, 9999, "lcm", s2_pika)
     del w_lat
     mm.soft_empty_cache()
@@ -166,7 +177,7 @@ def main():
     part_a_hd = {}
     stored_hd = {}
     for pk in ("swordswoman_cartwheel", "knight_sword_arc"):
-        seed = int(e33.PROMPTS[pk]["seed"])
+        pinfo = e33.PROMPTS[pk]
         part_a_hd[pk] = {"arms": {}}
         for ck, clbl, mp1 in [
             ("hd_768p_r4_c0", "HD 768p 35.6MB R4 + Spatial Basin c0 (---)", m_hd_c0),
@@ -174,44 +185,48 @@ def main():
         ]:
             tag = f"partA_{pk}_{ck}"
             print(f"\n--- Running {tag} (1280x704 x 73f) ---")
-            av_lat = _empty_av_latent(1280, 704, 73)
-            out_p1, t1 = run_sampler(mp1, conds_vid[pk], av_lat, seed, "euler", s1_4s)
-            v_p1, a_p1 = n_h3.MiniMaxH3SeparateAVLatent.execute(av_latent=out_p1).result
-            with torch.inference_mode():
-                imgs_p1 = core_nodes.VAEDecode().decode(vae=vvae, samples=v_p1)[0]
-                aud_p1 = n_aud.VAEDecodeAudio.execute(samples=a_p1, vae=avae).result[0]
-            u8_p1 = (imgs_p1.detach().float().cpu().numpy() * 255.0).round().clip(0, 255).astype(np.uint8)
-            e33.write_mp4(u8_p1, aud_p1, vid_dir / f"{tag}_normal.mp4", fps=24)
+            init_lat, actual_len = _empty_av_latent(1280, 704, 73)
+            p1_lat, t1 = run_sampler(mp1, conds_vid[pk], init_lat, pinfo["seed_p1"], "euler", s1_4s)
+            p1_imgs_t, u8_p1, p1_aud = decode_av(p1_lat)
+            e33.write_mp4(u8_p1, p1_aud, vid_dir / f"{tag}_normal.mp4", fps=24)
 
-            hmap, _rep = H3JerkOracle().plan(latent=v_p1, max_hold=4, top_percent=12.0, ramp=1, pad_multiple=17, pad_remainder=5)
-            smeared_imgs, _ = H3TimeSmear().smear(images=imgs_p1, hold_map=hmap, blend_boundaries=True)
-            smeared_aud = H3AudioSmear().smear(audio=aud_p1, hold_map=hmap, fps=24.0)[0]
-            dil_f = int(smeared_imgs.shape[0])
-            init_v = H3V2VInit().encode(vae=vvae, images=smeared_imgs, mask_frames=0)[0]
-            with torch.inference_mode():
-                init_a = {"samples": avae.encode(smeared_aud["waveform"].movedim(1, -1))}
-            init_av = n_h3.MiniMaxH3ConcatAVLatent.execute(video_latent=init_v, audio_latent=init_a).result[0]
-            out_p2, t2 = run_sampler(m_pika_r4_0hook, conds_vid[pk], init_av, seed, "lcm", s2_pika)
-            v_p2, a_p2 = n_h3.MiniMaxH3SeparateAVLatent.execute(av_latent=out_p2).result
-            with torch.inference_mode():
-                imgs_p2 = core_nodes.VAEDecode().decode(vae=vvae, samples=v_p2)[0]
-                aud_p2 = n_aud.VAEDecodeAudio.execute(samples=a_p2, vae=avae).result[0]
-            rec_imgs = H3ExactRecover().recover(images=imgs_p2, hold_map=hmap)[0]
-            rec_aud = H3AudioRecover().recover(audio=aud_p2, hold_map=hmap, fps=24.0)[0]
-            u8_p2 = (rec_imgs.detach().float().cpu().numpy() * 255.0).round().clip(0, 255).astype(np.uint8)
+            hold_map, _, _, _, _, _ = n_oracle.read(
+                samples=p1_lat, length=actual_len, q=0.75, d_max=4, ramp=True, preset="custom", bridge=8,
+            )
+            smeared_imgs, hold_used, dil_f, _ = n_smear.smear(
+                images=p1_imgs_t, dilation=4, hold_map=hold_map, expand_to_end=True,
+            )
+            smeared_aud = n_asmear.smear(audio=p1_aud, hold_map=hold_used, fps=24)[0]
+            dil_vlat = vae_enc_node.encode(vae=vvae, pixels=smeared_imgs)[0]
+            dil_alat = n_aud.VAEEncodeAudio.execute(audio=smeared_aud, vae=avae).result[0]
+            v2v_lat = n_v2v.build(
+                samples=dil_vlat, audio_latent=dil_alat,
+                audio_mode="follow the original performance (0.5)", audio_strength=0.5,
+            )[0]
+            p2_lat, t2 = run_sampler(m_pika_r4_0hook, conds_vid[pk], v2v_lat, pinfo["seed_p2"], "lcm", s2_pika)
+            p2_dil_t, _, p2_dil_aud = decode_av(p2_lat)
+            rec_imgs_t = n_recover.recover(images=p2_dil_t, hold_map=hold_used)[0]
+            rec_aud = n_arecover.recover(
+                audio=p2_dil_aud, hold_map=hold_used, fps=24,
+                reference=p1_aud, reference_mix=1.0,
+                audio_source="keep the original performance (safe default)",
+            )[0]
+            u8_p2 = (rec_imgs_t.detach().float().cpu().numpy() * 255.0).round().clip(0, 255).astype(np.uint8)
             e33.write_mp4(u8_p2, rec_aud, vid_dir / f"{tag}_derope.mp4", fps=24)
 
+            print(f"  [{tag}] P1={t1:.1f}s | P2={t2:.1f}s ({dil_f}f) | Total={t1+t2:.1f}s")
             part_a_hd[pk]["arms"][ck] = {
                 "label": clbl, "size_mb": 35.6, "p1_s": round(t1, 2), "p2_s": round(t2, 2),
-                "total_s": round(t1 + t2, 2), "dilated_frames": dil_f, "dilation_ratio": round(dil_f / 73.0, 2),
+                "total_s": round(t1 + t2, 2), "dilated_frames": int(dil_f), "dilation_ratio": round(dil_f / float(actual_len), 2),
                 "normal_mp4": f"exp46_hd768p_basins_and_9mp_s125/videos/{tag}_normal.mp4",
                 "derope_mp4": f"exp46_hd768p_basins_and_9mp_s125/videos/{tag}_derope.mp4",
             }
             stored_hd[tag] = (u8_p1, u8_p2)
-            del av_lat, out_p1, v_p1, a_p1, imgs_p1, aud_p1, smeared_imgs, smeared_aud, init_v, init_a, init_av, out_p2, v_p2, a_p2, imgs_p2, aud_p2, rec_imgs, rec_aud
+            del init_lat, p1_lat, p1_imgs_t, p1_aud, smeared_imgs, smeared_aud, dil_vlat, dil_alat, v2v_lat, p2_lat, p2_dil_t, p2_dil_aud, rec_imgs_t, rec_aud
             mm.soft_empty_cache()
+            gc.collect()
 
-    del base_raw, base_s, m_pika_r4_0hook, m_hd_r4_all50, m_hd_c0, m_hd_c7, avae
+    del base_raw, base_s, m_pika_r4_0hook, m_hd_r4_all50, m_hd_c0, m_hd_c7, vvae, avae
     mm.unload_all_models()
     mm.soft_empty_cache()
     gc.collect()
@@ -220,15 +235,16 @@ def main():
     # PART B: Native 9.44 MP (3072x3072) Unseen-6 SPATIAL-ONLY Cleanliness Sweep (s=1.20 / s=1.40)
     # =========================================================================
     print("\n================ PART B: NATIVE 9.44 MP (3072x3072) SPATIAL s=1.20 / s=1.40 SWEEP ================")
-    img_unet = str(models_root / "diffusion_models" / "minimax_h3" / "minimax_h3_image_int8_convrot.safetensors")
-    m_img = comfy.sd.load_diffusion_model(img_unet)
-    basin_4mp = "h3_image_4mp_native_b36_40_44.basin.safetensors"
+    unet_img = str(models_root / "diffusion_models" / "minimax_h3" / "minimax_h3_image_pruned_int8_convrot.safetensors")
+    vae_img = str(models_root / "vae" / "minimax_h3" / "minimax_h3_image_vae_fp16.safetensors")
+    m_img = comfy.sd.load_diffusion_model(unet_img)
+    ivae = comfy.sd.VAE(sd=comfy.utils.load_torch_file(vae_img))
+    basin_4mp = "dials/basins/h3img_4mp_native_b36_40_44.basin.safetensors"
 
     def build_img_arm(strength: float, corner: int):
         return dials_nodes.BasinDialRack.execute(
-            model=m_img, basin_file=basin_4mp, strength=strength, space="spatial", mode="permute_corner",
-            permute_corner=corner, auto_spread_seed=0, gate_steps=2,
-            dial_1=0.0, dial_2=0.0, dial_3=0.0, dial_4=0.0, dial_5=0.0, dial_6=0.0,
+            model=m_img, basin_file=basin_4mp, strength=strength, space="spatial",
+            gate_steps=2, permute_corner=corner, permute_scale=1.0,
         ).result[0]
 
     img_arm_specs = [
@@ -246,14 +262,17 @@ def main():
         t0 = time.time()
         with torch.inference_mode():
             out = comfy.sample.sample(
-                mp, noise, 6, 1.0, "euler", "simple", pos, neg_cond, lat,
+                mp, noise, 6, 1.0, "euler", "simple", pos, img_neg, lat,
                 denoise=1.0, force_full_denoise=True, disable_pbar=True, seed=seed,
             )
             torch.cuda.synchronize()
             dt = time.time() - t0
-            dec = vvae.decode(out)
-        arr = (dec.reshape(-1, *dec.shape[-3:])[0].clamp(0, 1).cpu().numpy() * 255).round().astype(np.uint8)
-        return Image.fromarray(arr), dt
+            dec = ivae.decode(out)
+        arr = dec.reshape(-1, *dec.shape[-3:])[0].detach().float().cpu().numpy()
+        return Image.fromarray((arr * 255.0).round().clip(0, 255).astype(np.uint8)), dt
+
+    # Warmup
+    _ = sample_9mp(m_img, conds_img[unseen6[0][0]], 9999)
 
     img_9mp_full = {ak: [] for ak, _, _ in img_arm_specs}
     img_9mp_crops = {ak: [] for ak, _, _ in img_arm_specs}
@@ -262,14 +281,15 @@ def main():
         for pk, _ in unseen6:
             im, dt = sample_9mp(mp_a, conds_img[pk], 9101)
             cr = center_crop_512(im)
-            im.resize((1024, 1024), Image.LANCZOS).save(img_dir / f"{ak}__{pk}__1024.jpg", quality=92)
+            im1k = im.resize((1024, 1024), Image.LANCZOS)
+            im1k.save(img_dir / f"{ak}__{pk}__1024.jpg", quality=92)
             cr.save(crop_dir / f"{ak}__{pk}__1to1.jpg", quality=94)
-            img_9mp_full[ak].append(im.resize((1024, 1024), Image.LANCZOS))
+            img_9mp_full[ak].append(im1k)
             img_9mp_crops[ak].append(cr)
             img_9mp_times[ak].append(dt)
         print(f"  [{ak}] 6/6 @ 9.44 MP | steady {np.mean(img_9mp_times[ak][1:]):.2f}s | mean 1:1 lap {np.mean([sharpness_metrics(c)['lap_rms'] for c in img_9mp_crops[ak]]):.2f}")
 
-    del m_img, vvae, img_arm_specs
+    del m_img, ivae, img_arm_specs
     mm.unload_all_models()
     mm.soft_empty_cache()
     gc.collect()
@@ -285,7 +305,7 @@ def main():
         for ck in ("hd_768p_r4_c0", "hd_768p_r4_c7"):
             tag = f"partA_{pk}_{ck}"
             u1, u2 = stored_hd[tag]
-            peak_f, bframes = e33.find_peak_burst_window(u1)
+            peak_f, bframes = e33.peak_motion_window(u1, count=6, step=2)
             m1 = e33.clip_metrics(u1, bframes, dino)
             m2 = e33.clip_metrics(u2, bframes, dino)
             keep = e33.choreography_preservation(u1, u2, bframes, dino)
@@ -297,7 +317,6 @@ def main():
             rows_s.append([Image.fromarray(u2[f]) for f in bframes])
             rlbls_s.append(f"{ck} DEROPE ({gain:+.1f}%)\nbLap {m2['burst_lapRMS']:.1f} | tCos {m2['tCos']:.3f}")
 
-        # Measure c0 <-> c7 Basin Survival across HD 768p DeRoPE!
         u1_0, u2_0 = stored_hd[f"partA_{pk}_hd_768p_r4_c0"]
         u1_7, u2_7 = stored_hd[f"partA_{pk}_hd_768p_r4_c7"]
         idx_m = 36

@@ -149,6 +149,8 @@ def main():
                 return None, dt
             dec = vae.decode(out)
         arr = (dec.reshape(-1, *dec.shape[-3:])[0].clamp(0, 1).cpu().numpy() * 255).round().astype(np.uint8)
+        if arr.ndim == 3 and arr.shape[-1] == 4:
+            arr = arr[..., :3]
         return Image.fromarray(arr), dt
 
     # =========================================================================

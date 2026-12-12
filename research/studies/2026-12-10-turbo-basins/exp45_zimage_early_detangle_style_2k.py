@@ -362,13 +362,19 @@ def main():
             A_det_d, _ = detangle_core.solve(A_unreg, H_lt_tr.double(), H_s1_tr.double(), mu=0.5, ridge=1e-2, center="zero", method="auto")
             m_e = detangle_core.response_metrics(A_unreg, B_mat.double(), A_det_d, H_s1_ho.double())
             m_l = detangle_core.response_metrics(A_unreg, B_mat.double(), A_det_d, H_lt_ho.double())
+            def _res_rms(Am, Xm):
+                out_t = ((Xm.double() @ Am.T) @ B_mat.double().T) * g_med.double().unsqueeze(0)
+                return float(out_t.pow(2).mean().sqrt().item())
+            u_e, u_l = _res_rms(A_unreg, H_s1_ho), _res_rms(A_unreg, H_lt_ho)
+            d_e, d_l = _res_rms(A_det_d, H_s1_ho), _res_rms(A_det_d, H_lt_ho)
             early_det_stats[f"b{b}_k{k_axis+1}"] = {
                 "gate_cos": round(float(np.mean(c_list)), 4),
-                "target_retention": round(float(m_e["retention"]), 4),
+                "target_retention": round(float(m_e["retained"]), 4),
                 "target_cos": round(float(m_e["cosine"]), 4),
-                "late_silencing_x": round(1.0 / max(float(m_l["retention"]), 1e-6), 2),
-                "snr_before": round(float(m_e["orig_rms"] / max(m_l["orig_rms"], 1e-12)), 2),
-                "snr_after": round(float(m_e["new_rms"] / max(m_l["new_rms"], 1e-12)), 2),
+                "late_retention": round(float(m_l["retained"]), 4),
+                "late_silencing_x": round(u_l / max(d_l, 1e-12), 2),
+                "snr_before": round(u_e / max(u_l, 1e-12), 2),
+                "snr_after": round(d_e / max(d_l, 1e-12), 2),
             }
             kp = f"diffusion_model.layers.{b}.feed_forward.w2"
             sd_det[f"{kp}.lora_A.weight"] = A_det_d.float().contiguous()
