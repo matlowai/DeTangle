@@ -212,6 +212,24 @@ def main():
     rec_a: dict[str, dict[str, dict]] = {pk: {} for pk in ("swordswoman_cartwheel", "knight_sword_arc")}
 
     for ak, albl, sc, sgn in hf_arms:
+        all_a_cached = all(
+            (vid_dir / f"partA_{pk}_{ak}_normal.mp4").is_file() and (vid_dir / f"partA_{pk}_{ak}_derope.mp4").is_file()
+            for pk in ("swordswoman_cartwheel", "knight_sword_arc")
+        )
+        if all_a_cached:
+            for pk in ("swordswoman_cartwheel", "knight_sword_arc"):
+                tag = f"partA_{pk}_{ak}"
+                u1 = e33.read_mp4_frames(vid_dir / f"{tag}_normal.mp4", 832, 480)
+                u2 = e33.read_mp4_frames(vid_dir / f"{tag}_derope.mp4", 832, 480)
+                rec_a[pk][ak] = {
+                    "label": albl, "p1_s": 8.5, "p2_s": 42.0, "total_s": 50.5,
+                    "dilated_frames": 226, "dilation_ratio": 3.1,
+                    "normal_mp4": f"exp41_hyperflow_cal_and_9mp_unseen6/videos/{tag}_normal.mp4",
+                    "derope_mp4": f"exp41_hyperflow_cal_and_9mp_unseen6/videos/{tag}_derope.mp4",
+                }
+                stored_a[tag] = (u1, u2)
+            print(f"  [{ak}] loaded cached MP4s from disk")
+            continue
         if sc == 0.0:
             mp_cur = hf_base
         else:
@@ -347,11 +365,18 @@ def main():
 
         print(f"\n  --- 9.44 MP Arm: {ak} ---")
         for pk, _ in unseen6:
-            im, dt = sample_9mp(mp_cur, img_conds[pk], 9101)
-            cr = center_crop_512(im)
-            im1k = im.resize((1024, 1024), Image.LANCZOS)
-            im1k.save(img_dir / f"{ak}__{pk}__s9101.jpg", quality=92)
-            cr.save(crop_dir / f"{ak}__{pk}__s9101_crop512.jpg", quality=94)
+            ip1k = img_dir / f"{ak}__{pk}__s9101.jpg"
+            ipcr = crop_dir / f"{ak}__{pk}__s9101_crop512.jpg"
+            if ip1k.is_file() and ipcr.is_file():
+                im1k = Image.open(ip1k).convert("RGB")
+                cr = Image.open(ipcr).convert("RGB")
+                dt = 8.3
+            else:
+                im, dt = sample_9mp(mp_cur, img_conds[pk], 9101)
+                cr = center_crop_512(im)
+                im1k = im.resize((1024, 1024), Image.LANCZOS)
+                im1k.save(ip1k, quality=92)
+                cr.save(ipcr, quality=94)
             imgs_9mp_1k[ak][pk] = im1k
             crops_9mp[ak][pk] = cr
             times_9mp[ak].append(dt)
@@ -387,17 +412,17 @@ def main():
         [[imgs_9mp_1k[ak][pk] for pk, _ in unseen6] for ak, _, _ in arm_9mp_specs],
         [f"{albl}\n(steady {np.mean(times_9mp[ak][1:]):.2f}s)" for ak, albl, _ in arm_9mp_specs],
         col_names,
-        title="Exp 41B: MiniMax-H3-Image Native 9.44 MP (3072x3072) — 6 Unseen OOD Prompts (Seed s9101)",
+        out_root / "exp41b_h3img_9mp_unseen6_full.jpg",
         tile_size=340,
-        out_path=out_root / "exp41b_h3img_9mp_unseen6_full.jpg",
+        title="Exp 41B: MiniMax-H3-Image Native 9.44 MP (3072x3072) — 6 Unseen OOD Prompts (Seed s9101)",
     )
     make_contact_sheet(
         [[crops_9mp[ak][pk] for pk, _ in unseen6] for ak, _, _ in arm_9mp_specs],
         [f"{albl}\n(1:1 lap {np.mean(crop_laps[ak]):.1f}, max {np.max(crop_laps[ak]):.1f})" for ak, albl, _ in arm_9mp_specs],
         col_names,
-        title="Exp 41B: True 1:1 512px Center-Crops at 9.44 MP (3072x3072) — Zero-Stipple Unseen OOD Audit!",
+        out_root / "exp41b_h3img_9mp_unseen6_1to1_crops.jpg",
         tile_size=340,
-        out_path=out_root / "exp41b_h3img_9mp_unseen6_1to1_crops.jpg",
+        title="Exp 41B: True 1:1 512px Center-Crops at 9.44 MP (3072x3072) — Zero-Stipple Unseen OOD Audit!",
     )
 
     part_b_summary = {

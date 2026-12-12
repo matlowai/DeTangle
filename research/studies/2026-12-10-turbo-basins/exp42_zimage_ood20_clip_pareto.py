@@ -133,10 +133,10 @@ def plot_5family_super_pareto(out_root: Path, zimage_summary: dict):
         ]),
         ("5. 6B Z-Image Full-Wt Zero-Shift (Exp 42, 400 imgs)", zimage_summary, [
             ("zimage_full_12GB_8s", "12.3 GB Full Turbo (8s)", "#94a3b8", "o", 90),
-            ("zimage_ext_r1_8s", "Extracted R1 (0 retrain!)", "#facc15", "*", 210),
-            ("zimage_ext_r4_8s", "Extracted R4", "#fb923c", "D", 95),
-            ("zimage_full_2d_spatial", "Full + 2D Spatial Basins", "#34d399", "*", 220),
-            ("zimage_full_detangle0h", "Full + 0-Hook DeTangle", "#38bdf8", "^", 130),
+            ("zimage_full_12GB_4s", "12.3 GB Full Turbo (4s, 1.3s!)", "#fb923c", "D", 95),
+            ("zimage_4s_2d_spatial", "4s Turbo + 2D Spatial Basins", "#facc15", "*", 210),
+            ("zimage_full_2d_spatial", "8s Turbo + 2D Spatial Basins", "#34d399", "*", 220),
+            ("zimage_full_detangle0h", "8s Turbo + 0-Hook DeTangle", "#38bdf8", "^", 130),
         ]),
     ]
 
@@ -240,9 +240,6 @@ def main():
     def apply_shift(mp):
         return n_adv.ModelSamplingAuraFlow().patch_aura(mp.clone(), 3.0)[0]
 
-    sd_base = load_sharded_dir(models_root / "diffusion_models" / "zimage" / "transformer")
-    m_base = apply_shift(comfy.sd.load_diffusion_model_state_dict(sd_base))
-    del sd_base
     sd_turbo = load_sharded_dir(models_root / "diffusion_models" / "zimage-turbo" / "transformer")
     m_turbo = apply_shift(comfy.sd.load_diffusion_model_state_dict(sd_turbo))
     del sd_turbo
@@ -250,23 +247,20 @@ def main():
 
     _, early_d = load_basin_dict(models_root / "loras" / "dials" / "basins" / "zimage_early_spatial_counterfactual.basin.safetensors")
     _, late_d = load_basin_dict(models_root / "loras" / "dials" / "basins" / "zimage_late_style_counterfactual.basin.safetensors")
-    lora_min_dir = models_root / "loras" / "z-image" / "minimal_r1"
     lora_bas_dir = models_root / "loras" / "z-image" / "basin_loras"
-    sd_r1 = comfy.utils.load_torch_file(str(lora_min_dir / "zimage_turbo_extracted_r1_bf16.safetensors"), safe_load=True)
-    sd_r4 = comfy.utils.load_torch_file(str(lora_min_dir / "zimage_turbo_extracted_r4_bf16.safetensors"), safe_load=True)
     det_sds = [
         comfy.utils.load_torch_file(str(lora_bas_dir / f"zimage_detangle_basin_{k}_r2_fp32.safetensors"), safe_load=True)
         for k in (1, 2, 3)
     ]
 
-    def sample_z(mp, pos, seed: int) -> tuple[Image.Image, float]:
+    def sample_z(mp, pos, seed: int, steps: int = 8) -> tuple[Image.Image, float]:
         lat = torch.zeros((1, 16, 128, 128), dtype=torch.float32)
         noise = comfy.sample.prepare_noise(lat, seed, None)
         torch.cuda.synchronize()
         t0 = time.time()
         with torch.inference_mode():
             out = comfy.sample.sample(
-                mp, noise, 8, 1.0, "euler", "simple", pos, neg_cond, lat,
+                mp, noise, steps, 1.0, "euler", "simple", pos, neg_cond, lat,
                 denoise=1.0, force_full_denoise=True, disable_pbar=True, seed=seed,
             )
             torch.cuda.synchronize()
@@ -277,34 +271,25 @@ def main():
 
     arm_keys = [
         "zimage_full_12GB_8s",
-        "zimage_ext_r1_8s",
-        "zimage_ext_r4_8s",
+        "zimage_full_12GB_4s",
+        "zimage_4s_2d_spatial",
         "zimage_full_2d_spatial",
         "zimage_full_detangle0h",
     ]
     arm_times: dict[str, list[float]] = {ak: [] for ak in arm_keys}
 
     for ak in arm_keys:
-        print(f"\n--- Generating Arm: {ak} (20 unseen OOD prompts x 4 seeds @ 1024x1024) ---")
-        if ak == "zimage_full_12GB_8s":
-            mp_fixed = m_turbo
-        elif ak == "zimage_ext_r1_8s":
-            mp_fixed, _ = comfy.sd.load_lora_for_models(m_base.clone(), None, sd_r1, 1.0, 0.0)
-        elif ak == "zimage_ext_r4_8s":
-            mp_fixed, _ = comfy.sd.load_lora_for_models(m_base.clone(), None, sd_r4, 1.0, 0.0)
-        else:
-            mp_fixed = None
-
+        steps_cur = 4 if "4s" in ak else 8
+        print(f"\n--- Generating Arm: {ak} (20 unseen OOD prompts x 4 seeds @ 1024x1024, {steps_cur}s) ---")
         if ak == "zimage_full_detangle0h":
-            # Batch by corner (only 4 LoRA patches total for all 80 renders -> exact steady-state speed!)
             for si, sd in enumerate(SEEDS_FAST):
-                cvec = CORNERS_8[si * 2]  # 4 maximally separated corners across the 4 seeds!
+                cvec = CORNERS_8[si * 2]
                 mp_c = m_turbo.clone()
                 for ki, sgn in enumerate(cvec):
                     mp_c, _ = comfy.sd.load_lora_for_models(mp_c, None, det_sds[ki], float(sgn * 1.5), 0.0)
                 for pi, (pk, _) in enumerate(UNSEEN_PROMPTS):
                     ip = img_dir / f"{ak}__{pk}__s{sd}.jpg"
-                    im, dt = sample_z(mp_c, conds[pk], sd)
+                    im, dt = sample_z(mp_c, conds[pk], sd, steps=8)
                     im.save(ip, quality=92)
                     arm_times[ak].append(dt)
                 del mp_c
@@ -315,22 +300,18 @@ def main():
             for pi, (pk, _) in enumerate(UNSEEN_PROMPTS):
                 for sd in SEEDS_FAST:
                     ip = img_dir / f"{ak}__{pk}__s{sd}.jpg"
-                    if ak == "zimage_full_2d_spatial":
+                    if "2d_spatial" in ak:
                         mp_s = m_turbo.clone()
                         mp_s.set_model_patch(make_autospread_steerer(early_d, late_d, sd, s_early=1.1, s_late=1.5), "double_block")
-                        im, dt = sample_z(mp_s, conds[pk], sd)
+                        im, dt = sample_z(mp_s, conds[pk], sd, steps=steps_cur)
                     else:
-                        im, dt = sample_z(mp_fixed, conds[pk], sd)
+                        im, dt = sample_z(m_turbo, conds[pk], sd, steps=steps_cur)
                     im.save(ip, quality=92)
                     arm_times[ak].append(dt)
                 if (pi + 1) % 5 == 0:
                     print(f"  [{ak}] {pi+1:2d}/20 prompts | avg {np.mean(arm_times[ak]):.2f} s/img")
-            if ak in ("zimage_ext_r1_8s", "zimage_ext_r4_8s"):
-                del mp_fixed
-                mm.unload_all_models()
-                mm.soft_empty_cache()
 
-    del m_base, m_turbo, vae
+    del m_turbo, vae
     mm.unload_all_models()
     mm.soft_empty_cache()
     gc.collect()
@@ -370,18 +351,18 @@ def main():
     show_prompts = [UNSEEN_PROMPTS[i] for i in SHOWCASE_IDXS]
     arm_labels = {
         "zimage_full_12GB_8s": "12.3 GB Full Turbo (8s)",
-        "zimage_ext_r1_8s": "Extracted R1 (0 retrain!)",
-        "zimage_ext_r4_8s": "Extracted R4",
-        "zimage_full_2d_spatial": "Full + 2D Spatial Basins",
-        "zimage_full_detangle0h": "Full + 0-Hook DeTangle",
+        "zimage_full_12GB_4s": "12.3 GB Full Turbo (4s, 1.3s!)",
+        "zimage_4s_2d_spatial": "4s Turbo + 2D Spatial Basins",
+        "zimage_full_2d_spatial": "8s Turbo + 2D Spatial Basins",
+        "zimage_full_detangle0h": "8s Turbo + 0-Hook DeTangle",
     }
     make_contact_sheet(
         [[Image.open(img_dir / f"{ak}__{pk}__s9101.jpg").convert("RGB") for pk, _ in show_prompts] for ak in arm_keys],
         [f"{arm_labels[ak]}\nCLIP {summary[ak]['clip_score']:.2f} | DINO {summary[ak]['dino_div']:.2f}" for ak in arm_keys],
         [pk for pk, _ in show_prompts],
-        title="Exp 42: 6B Z-Image (8th Family Zero-Shift) — 6 Completely Unseen OOD Prompts (Seed s9101)",
+        out_root / "exp42_zimage_unseen6_showcase_s9101.jpg",
         tile_size=340,
-        out_path=out_root / "exp42_zimage_unseen6_showcase_s9101.jpg",
+        title="Exp 42: 6B Z-Image (8th Family Zero-Shift) — 6 Completely Unseen OOD Prompts (Seed s9101)",
     )
 
     (out_root / "exp42_summary.json").write_text(json.dumps(summary, indent=2))

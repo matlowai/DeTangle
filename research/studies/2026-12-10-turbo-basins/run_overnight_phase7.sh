@@ -5,7 +5,7 @@
 # - Resume-safe: skips any stage whose summary JSON already exists
 # - Crash-isolated: logs errors cleanly and advances to the next stage so GPU 1 never stalls
 
-set -u
+set -uo pipefail
 export CUDA_DEVICE_ORDER=PCI_BUS_ID
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-1}"
 export OMP_NUM_THREADS=8

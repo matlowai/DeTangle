@@ -412,17 +412,17 @@ def main():
             [f"LTX-2.5 22B Base ({seeds_summary['ltx25_base']['s_per_clip']:.1f}s)\nDINO {seeds_summary['ltx25_base']['per_prompt'][pk]['dino_div']:.1f}",
              f"+ B32/36/40 Spatial Auto-Spread ({seeds_summary['ltx25_spatial_s18']['s_per_clip']:.1f}s)\nDINO {seeds_summary['ltx25_spatial_s18']['per_prompt'][pk]['dino_div']:.1f}"],
             [f"s{sd}" for sd in seeds_4],
-            title=f"Exp 43B: Live LTX-2.5 22B (48-Blk AV DiT) Auto-Spread — {pk} (768x512 x 49f)",
+            out_root / f"exp43b_ltx25_seeds_{pk}.jpg",
             tile_size=320,
-            out_path=out_root / f"exp43b_ltx25_seeds_{pk}.jpg",
+            title=f"Exp 43B: Live LTX-2.5 22B (48-Blk AV DiT) Auto-Spread — {pk} (768x512 x 49f)",
         )
         make_contact_sheet(
             [[Image.fromarray(c[24]) for c in c8_clips[pk]]],
             [f"Locked s6001 8-Corners\nDINO {c8_summary[pk]['dino_div']:.1f} | PatD {c8_summary[pk]['patch_div']:.1f}"],
             [f"c{i}" for i in range(8)],
-            title=f"Exp 43B: LTX-2.5 22B Locked-Seed 2^3=8 Spatial Basins — {pk} (s6001, f24)",
+            out_root / f"exp43b_ltx25_8corners_{pk}.jpg",
             tile_size=280,
-            out_path=out_root / f"exp43b_ltx25_8corners_{pk}.jpg",
+            title=f"Exp 43B: LTX-2.5 22B Locked-Seed 2^3=8 Spatial Basins — {pk} (s6001, f24)",
         )
         make_contact_sheet(
             [[Image.fromarray(seed_clips["ltx25_base"][pk][0][fi]) for fi in (0, 12, 24, 36, 48)],
@@ -430,9 +430,9 @@ def main():
              [Image.fromarray(c8_clips[pk][7][fi]) for fi in (0, 12, 24, 36, 48)]],
             ["LTX-2.5 Base (s6001)", "Spatial Basin c0 (---)", "Spatial Basin c7 (+++)"],
             ["f00", "f12", "f24", "f36", "f48"],
-            title=f"Exp 43B: LTX-2.5 22B Temporal Strip (Base vs c0 vs c7, Locked s6001) — {pk}",
+            out_root / f"exp43b_ltx25_temporal_{pk}.jpg",
             tile_size=280,
-            out_path=out_root / f"exp43b_ltx25_temporal_{pk}.jpg",
+            title=f"Exp 43B: LTX-2.5 22B Temporal Strip (Base vs c0 vs c7, Locked s6001) — {pk}",
         )
 
     summary = {

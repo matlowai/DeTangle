@@ -579,7 +579,8 @@ def main():
         ("zimage_ext_r1_8s",     f"{ext_sizes_mb[1]:.1f}MB Ext R1 (0 retrain!)", "ext", 1),
         ("zimage_ext_r4_8s",     f"{ext_sizes_mb[4]:.1f}MB Ext R4",              "ext", 4),
         ("zimage_ext_r16_8s",    f"{ext_sizes_mb[16]:.1f}MB Ext R16",            "ext", 16),
-        ("zimage_graft_r4_8s",   "8s Native Graft (R4 S1-2->Base CFG 2.5)", "graft", 4),
+        ("zimage_graft_r4_8s",   "8s Graft (R4 S1-2->Base CFG 2.5)", "graft", 4),
+        ("zimage_graft_full_8s", "8s Full Native Graft (Turbo S1-2->Base)", "graft_full", None),
         ("zimage_turbo_full_4s", "12.3 GB Full Turbo (4s Stress)", "turbo4", None),
     ]
 
@@ -588,10 +589,18 @@ def main():
 
     for ak, albl, kind, rval in arm_specs:
         print(f"\n--- Exp 40B Arm: {ak} ({albl}) ---")
+        all_cached = all((img_dir / f"{ak}__{pk}__s{sd}.jpg").is_file() for pk, _ in PROMPTS for sd in SEEDS_4)
+        if all_cached:
+            for pk, _ in PROMPTS:
+                for sd in SEEDS_4:
+                    arm_imgs[ak][pk].append(Image.open(img_dir / f"{ak}__{pk}__s{sd}.jpg").convert("RGB"))
+            arm_times[ak].append(0.0)
+            print(f"  [{ak}] loaded 12 cached images from disk")
+            continue
         mp_cur = None
         if kind == "base25" or kind == "base8":
             mp_cur = m_base
-        elif kind in ("turbo8", "turbo4"):
+        elif kind in ("turbo8", "turbo4", "graft_full"):
             mp_cur = m_turbo
         elif kind == "ext":
             mp_cur = build_patched_ext(rval)
@@ -613,6 +622,8 @@ def main():
                     im, dt = sample_zimage(mp_cur, conds[pk], neg_cond, sd, 8, 1.0)
                 elif kind == "graft":
                     im, dt = sample_zimage_graft(mp_cur, m_base, conds[pk], neg_cond, sd, steps=8, switch_step=2, cfg_rest=2.5)
+                elif kind == "graft_full":
+                    im, dt = sample_zimage_graft(m_turbo, m_base, conds[pk], neg_cond, sd, steps=8, switch_step=2, cfg_rest=3.0)
                 im.save(ip, quality=92)
                 arm_imgs[ak][pk].append(im)
                 arm_times[ak].append(dt)
@@ -629,9 +640,9 @@ def main():
         c_lbls = [f"s{sd}" for sd in SEEDS_4]
         make_contact_sheet(
             rows, r_lbls, c_lbls,
-            title=f"Exp 40B: Z-Image (6.15B Full-Wt Zero-Shift) — {pk} (1024x1024)",
+            out_root / f"exp40b_zimage_{pk}_compare.jpg",
             tile_size=320,
-            out_path=out_root / f"exp40b_zimage_{pk}_compare.jpg",
+            title=f"Exp 40B: Z-Image (6.15B Full-Wt Zero-Shift) — {pk} (1024x1024)",
         )
 
     # =========================================================================
@@ -841,9 +852,9 @@ def main():
             rows_im,
             [f"Early B4/6/8 {r}" for r, _ in row_corners],
             [f"Late B20/23/26 {c}" for c, _ in col_corners],
-            title=f"Exp 40C: Z-Image 4x4 2D Orthogonal Depth Grid ({pk}, s5001, 8 NFEs)",
+            out_root / f"exp40c_zimage_2d_grid_{pk}.jpg",
             tile_size=320,
-            out_path=out_root / f"exp40c_zimage_2d_grid_{pk}.jpg",
+            title=f"Exp 40C: Z-Image 4x4 2D Orthogonal Depth Grid ({pk}, s5001, 8 NFEs)",
         )
 
     # =========================================================================
@@ -1007,9 +1018,9 @@ def main():
             [det_live_imgs[pk]["unreg_all8"], det_live_imgs[pk]["detangle_all8_0hooks"], det_live_imgs[pk]["residual_ref"]],
             ["Unreg Kohya LoRAs (all 8s)", f"DeTangle {det_kb:.0f}KB (ALL 8s, 0 HOOKS!)", "Explicit Step-1 Residual Ref"],
             [f"c{i}" for i in range(8)],
-            title=f"Exp 40C: 5th-Family Z-Image Zero-Hook DeTangle LoRAs ({pk}, s5001, 8 NFEs)",
+            out_root / f"exp40c_zimage_detangle_8corners_{pk}.jpg",
             tile_size=280,
-            out_path=out_root / f"exp40c_zimage_detangle_8corners_{pk}.jpg",
+            title=f"Exp 40C: 5th-Family Z-Image Zero-Hook DeTangle LoRAs ({pk}, s5001, 8 NFEs)",
         )
 
     # Unload diffusion models before scoring CLIP + DINOv2
