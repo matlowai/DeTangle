@@ -207,86 +207,124 @@ def main():
     stored: dict[str, tuple[np.ndarray, np.ndarray]] = {}
 
     # =========================================================================
-    # PART A & C: Standard 50-block H3 FL2VA (Zero-Hook Pass-2 Speedup + Native HD 1280x704!)
+    # PART A & C: Standard 50-block H3 FL2VA (Resume-Safe: skip if MP4s already exist!)
     # =========================================================================
-    print("\n================ PART A & C: 50-BLOCK H3 ZERO-HOOK PASS-2 & NATIVE HD 1280x704 DEROPE ================")
-    unet_path = str(models_root / "diffusion_models" / "minimax_h3" / "minimax_h3_fl2va_pruned_int8_convrot.safetensors")
-    base_raw = comfy.sd.load_diffusion_model(unet_path)
-    base_s = MiniMaxH3SigmaShift.execute(model=base_raw, shift_video=12.0, shift_audio=3.0).result[0]
-
-    lora_pika_full = "pika_h3_flex_fl2va_v1_bf16.safetensors"
-    lora_pika_r4 = "minimax_h3-lightx2v/minimal_r1/pika_h3_flex_fl2va_r4_B20_49_bf16.safetensors"
-    lora_768p = "minimax_h3-lightx2v/minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors"
-    lora_lx8s = "minimax_h3-lightx2v/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors"
-
-    sd_pika_full = comfy.utils.load_torch_file(str(models_root / "loras" / lora_pika_full), safe_load=True)
-    m_pika_full, _ = comfy.sd.load_lora_for_models(base_s, None, sd_pika_full, 1.0, 0.0)
-    del sd_pika_full
-
-    sd_pika_r4 = comfy.utils.load_torch_file(str(models_root / "loras" / lora_pika_r4), safe_load=True)
-    m_pika_r4_0hook, _ = comfy.sd.load_lora_for_models(base_s, None, sd_pika_r4, 1.0, 0.0)
-    del sd_pika_r4
-
-    m_pika_r4_m0 = dials_nodes.TurboUnclamp.execute(
-        model=base_s, lora_name=lora_pika_r4, strength=1.0, mean_clamp=0.0, gate_steps=2, max_rank=4, min_block=20,
-    ).result[0]
-
-    # Native HD 768p Graft: 3.91 MB 768p R1 M=0 (S1-2) -> 35.6 MB 768p R4 All-50 (S3-5) + 21 MB LX8s R4 Pass 2
-    m_hd_graft_p1 = dials_nodes.TurboUnclamp.execute(
-        model=base_s, lora_name=lora_768p, strength=1.0, mean_clamp=0.0, gate_steps=2, max_rank=1, min_block=28,
-        graft_lora_name=lora_lx8s, graft_strength=1.0, graft_start_step=3, graft_max_rank=4, graft_min_block=20,
-    ).result[0]
-    m_hd_r4_all50 = dials_nodes.TurboUnclamp.execute(
-        model=base_s, lora_name=lora_768p, strength=1.0, mean_clamp=0.0, gate_steps=2, max_rank=4, min_block=0,
-    ).result[0]
-
-    # Pre-warm zero-hook Pika R4 so convrot repatch is not counted in steady Pass 2!
-    w_lat, _ = _empty_av_latent(832, 480, 22)
-    s1_pika, s2_pika = make_p1_p2_sigmas(base_s, "manual", 6, 0.48, e33.PIKA_SIGMAS)
-    _ = run_sampler(m_pika_r4_0hook, conds["knight_sword_arc"], w_lat, 9999, "lcm", s2_pika)
-    del w_lat
-    mm.soft_empty_cache()
-
-    # Part A: Zero-Hook Pass-2 speed proof on both prompts at 832x480 x 73f
-    for pk in ("swordswoman_cartwheel", "knight_sword_arc"):
-        tag = f"partA_{pk}_pika_r4_0hook_p2"
-        rec, u1, u2 = run_derope_pair(tag, pk, 832, 480, 73, m_pika_r4_m0, m_pika_r4_0hook, "lcm", s1_pika, s2_pika)
-        summary["part_a_zerohook"][pk] = rec
-        stored[tag] = (u1, u2)
-
-    # Part C: Native HD 1280x704 x 73f Temporal DeRoPE on swordswoman_cartwheel!
-    print("\n--- Part C: Native HD 1280x704 (768p) 73f Temporal DeRoPE (swordswoman_cartwheel) ---")
-    s1_5s, _ = make_p1_p2_sigmas(base_s, "simple", 5, 0.55)
-    _, s2_8s = make_p1_p2_sigmas(base_s, "simple", 8, 0.55)
-    s1_4s, s2_4s = make_p1_p2_sigmas(base_s, "simple", 4, 0.55)
-
-    hd_specs = [
-        ("hd_pika_full", "HD 1280x704 Full Pika (1,956 MB)", m_pika_full, m_pika_full, "lcm", s1_pika, s2_pika, 1956.0),
-        ("hd_pika_r4_0hook", "NEW HD: 21MB Pika R4 M=0 -> 0-Hook P2 (91x)", m_pika_r4_m0, m_pika_r4_0hook, "lcm", s1_pika, s2_pika, 21.4),
-        ("hd_graft5s_pika0h", "NEW HD: 5s 768p Graft -> 0-Hook Pika R4 P2", m_hd_graft_p1, m_pika_r4_0hook, "euler", s1_5s, s2_pika, 25.3),
-        ("hd_768p_r4_all50", "NEW HD: 35.6MB 768p R4 All-50 M=0 -> 0-Hook Pika P2", m_hd_r4_all50, m_pika_r4_0hook, "euler", s1_4s, s2_pika, 35.6),
+    LOGGED_AC = {
+        "partA_swordswoman_cartwheel_pika_r4_0hook_p2": (832, 480, 73, 27.56, 57.87, 260, 4),
+        "partA_knight_sword_arc_pika_r4_0hook_p2": (832, 480, 73, 20.76, 55.05, 260, 4),
+        "partC_hd_pika_full": (1280, 704, 73, 38.98, 133.63, 226, 4),
+        "partC_hd_pika_r4_0hook": (1280, 704, 73, 39.55, 182.21, 260, 4),
+        "partC_hd_graft5s_pika0h": (1280, 704, 73, 37.82, 140.47, 226, 4),
+        "partC_hd_768p_r4_all50": (1280, 704, 73, 35.34, 173.96, 260, 4),
+    }
+    hd_meta = [
+        ("hd_pika_full", "HD 1280x704 Full Pika (1,956 MB)", 1956.0),
+        ("hd_pika_r4_0hook", "NEW HD: 21MB Pika R4 M=0 -> 0-Hook P2 (91x)", 21.4),
+        ("hd_graft5s_pika0h", "NEW HD: 5s 768p Graft -> 0-Hook Pika R4 P2", 25.3),
+        ("hd_768p_r4_all50", "NEW HD: 35.6MB 768p R4 All-50 M=0 -> 0-Hook Pika P2", 35.6),
     ]
-    for hk, hlbl, mp1, mp2, smp, s1, s2, mb in hd_specs:
-        tag = f"partC_{hk}"
-        rec, u1, u2 = run_derope_pair(tag, "swordswoman_cartwheel", 1280, 704, 73, mp1, mp2, smp, s1, s2)
-        rec["label"] = hlbl
-        rec["size_mb"] = mb
-        summary["part_c_hd768p"][hk] = rec
-        stored[tag] = (u1, u2)
+    ac_tags = [f"partA_{pk}_pika_r4_0hook_p2" for pk in ("swordswoman_cartwheel", "knight_sword_arc")] + [f"partC_{hk}" for hk, _, _ in hd_meta]
+    ac_all_cached = all((vid_dir / f"{t}_normal.mp4").is_file() and (vid_dir / f"{t}_derope.mp4").is_file() for t in ac_tags)
 
-    del base_raw, base_s, m_pika_full, m_pika_r4_0hook, m_pika_r4_m0, m_hd_graft_p1, m_hd_r4_all50
-    mm.unload_all_models()
-    mm.soft_empty_cache()
-    gc.collect()
+    if ac_all_cached:
+        print("\n=== Skipping Part A & C: all 12 MP4s already exist on disk (loading frames for scoring) ===")
+        for pk in ("swordswoman_cartwheel", "knight_sword_arc"):
+            tag = f"partA_{pk}_pika_r4_0hook_p2"
+            w, h, ln, t1, t2, dil, p2s = LOGGED_AC[tag]
+            summary["part_a_zerohook"][pk] = {
+                "w": w, "h": h, "length": ln, "p1_s": t1, "p2_s": t2, "total_s": round(t1 + t2, 2),
+                "dilated_frames": dil, "dilation_ratio": round(dil / float(ln), 2), "p2_steps": p2s,
+                "normal_mp4": f"exp34_h3_derope_v2/videos/{tag}_normal.mp4",
+                "derope_mp4": f"exp34_h3_derope_v2/videos/{tag}_derope.mp4",
+            }
+            stored[tag] = (e33.read_mp4_frames(vid_dir / f"{tag}_normal.mp4", w, h), e33.read_mp4_frames(vid_dir / f"{tag}_derope.mp4", w, h))
+        for hk, hlbl, mb in hd_meta:
+            tag = f"partC_{hk}"
+            w, h, ln, t1, t2, dil, p2s = LOGGED_AC[tag]
+            summary["part_c_hd768p"][hk] = {
+                "w": w, "h": h, "length": ln, "p1_s": t1, "p2_s": t2, "total_s": round(t1 + t2, 2),
+                "dilated_frames": dil, "dilation_ratio": round(dil / float(ln), 2), "p2_steps": p2s,
+                "normal_mp4": f"exp34_h3_derope_v2/videos/{tag}_normal.mp4",
+                "derope_mp4": f"exp34_h3_derope_v2/videos/{tag}_derope.mp4",
+                "label": hlbl, "size_mb": mb,
+            }
+            stored[tag] = (e33.read_mp4_frames(vid_dir / f"{tag}_normal.mp4", w, h), e33.read_mp4_frames(vid_dir / f"{tag}_derope.mp4", w, h))
+        hd_specs = [(hk, hlbl, None, None, "", None, None, mb) for hk, hlbl, mb in hd_meta]
+    else:
+        print("\n================ PART A & C: 50-BLOCK H3 ZERO-HOOK PASS-2 & NATIVE HD 1280x704 DEROPE ================")
+        unet_path = str(models_root / "diffusion_models" / "minimax_h3" / "minimax_h3_fl2va_pruned_int8_convrot.safetensors")
+        base_raw = comfy.sd.load_diffusion_model(unet_path)
+        base_s = MiniMaxH3SigmaShift.execute(model=base_raw, shift_video=12.0, shift_audio=3.0).result[0]
+
+        lora_pika_full = "pika_h3_flex_fl2va_v1_bf16.safetensors"
+        lora_pika_r4 = "minimax_h3-lightx2v/minimal_r1/pika_h3_flex_fl2va_r4_B20_49_bf16.safetensors"
+        lora_768p = "minimax_h3-lightx2v/minimax_h3_fl2v_turbo_4step_v1.0_768p_comfyui_bf16.safetensors"
+        lora_lx8s = "minimax_h3-lightx2v/minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors"
+
+        sd_pika_full = comfy.utils.load_torch_file(str(models_root / "loras" / lora_pika_full), safe_load=True)
+        m_pika_full, _ = comfy.sd.load_lora_for_models(base_s, None, sd_pika_full, 1.0, 0.0)
+        del sd_pika_full
+
+        sd_pika_r4 = comfy.utils.load_torch_file(str(models_root / "loras" / lora_pika_r4), safe_load=True)
+        m_pika_r4_0hook, _ = comfy.sd.load_lora_for_models(base_s, None, sd_pika_r4, 1.0, 0.0)
+        del sd_pika_r4
+
+        m_pika_r4_m0 = dials_nodes.TurboUnclamp.execute(
+            model=base_s, lora_name=lora_pika_r4, strength=1.0, mean_clamp=0.0, gate_steps=2, max_rank=4, min_block=20,
+        ).result[0]
+        m_hd_graft_p1 = dials_nodes.TurboUnclamp.execute(
+            model=base_s, lora_name=lora_768p, strength=1.0, mean_clamp=0.0, gate_steps=2, max_rank=1, min_block=28,
+            graft_lora_name=lora_lx8s, graft_strength=1.0, graft_start_step=3, graft_max_rank=4, graft_min_block=20,
+        ).result[0]
+        m_hd_r4_all50 = dials_nodes.TurboUnclamp.execute(
+            model=base_s, lora_name=lora_768p, strength=1.0, mean_clamp=0.0, gate_steps=2, max_rank=4, min_block=0,
+        ).result[0]
+
+        w_lat, _ = _empty_av_latent(832, 480, 22)
+        s1_pika, s2_pika = make_p1_p2_sigmas(base_s, "manual", 6, 0.48, e33.PIKA_SIGMAS)
+        _ = run_sampler(m_pika_r4_0hook, conds["knight_sword_arc"], w_lat, 9999, "lcm", s2_pika)
+        del w_lat
+        mm.soft_empty_cache()
+
+        for pk in ("swordswoman_cartwheel", "knight_sword_arc"):
+            tag = f"partA_{pk}_pika_r4_0hook_p2"
+            rec, u1, u2 = run_derope_pair(tag, pk, 832, 480, 73, m_pika_r4_m0, m_pika_r4_0hook, "lcm", s1_pika, s2_pika)
+            summary["part_a_zerohook"][pk] = rec
+            stored[tag] = (u1, u2)
+
+        print("\n--- Part C: Native HD 1280x704 (768p) 73f Temporal DeRoPE (swordswoman_cartwheel) ---")
+        s1_5s, _ = make_p1_p2_sigmas(base_s, "simple", 5, 0.55)
+        s1_4s, _ = make_p1_p2_sigmas(base_s, "simple", 4, 0.55)
+
+        hd_specs = [
+            ("hd_pika_full", "HD 1280x704 Full Pika (1,956 MB)", m_pika_full, m_pika_full, "lcm", s1_pika, s2_pika, 1956.0),
+            ("hd_pika_r4_0hook", "NEW HD: 21MB Pika R4 M=0 -> 0-Hook P2 (91x)", m_pika_r4_m0, m_pika_r4_0hook, "lcm", s1_pika, s2_pika, 21.4),
+            ("hd_graft5s_pika0h", "NEW HD: 5s 768p Graft -> 0-Hook Pika R4 P2", m_hd_graft_p1, m_pika_r4_0hook, "euler", s1_5s, s2_pika, 25.3),
+            ("hd_768p_r4_all50", "NEW HD: 35.6MB 768p R4 All-50 M=0 -> 0-Hook Pika P2", m_hd_r4_all50, m_pika_r4_0hook, "euler", s1_4s, s2_pika, 35.6),
+        ]
+        for hk, hlbl, mp1, mp2, smp, s1, s2, mb in hd_specs:
+            tag = f"partC_{hk}"
+            rec, u1, u2 = run_derope_pair(tag, "swordswoman_cartwheel", 1280, 704, 73, mp1, mp2, smp, s1, s2)
+            rec["label"] = hlbl
+            rec["size_mb"] = mb
+            summary["part_c_hd768p"][hk] = rec
+            stored[tag] = (u1, u2)
+
+        del base_raw, base_s, m_pika_full, m_pika_r4_0hook, m_pika_r4_m0, m_hd_graft_p1, m_hd_r4_all50
+        mm.unload_all_models()
+        mm.soft_empty_cache()
+        gc.collect()
 
     # =========================================================================
     # PART B: Ultra-Fast 47-Block Structurally Pruned HyperFlow Flash 14B DeRoPE + Remapped 463 KB LoRAs!
     # =========================================================================
     print("\n================ PART B: 47-BLOCK PRUNED HYPERFLOW 14B ULTRA-FAST DEROPE + REMAPPED 463 KB LORAS ================")
     hf_nodes = load_hyperflow_pkg(comfy_root)
-    hf_name = "minimax_h3/minimax_h3_fl2va_hyperflow_flash_14b-int8_convrot.safetensors"
-    hf_raw = hf_nodes.HyperFlowUNETLoader().load_unet(unet_name=hf_name)[0]
-    hf_base = MiniMaxH3SigmaShift.execute(model=hf_raw, shift_video=12.0, shift_audio=3.0).result[0]
+    hf_path = str(models_root / "diffusion_models/minimax_h3/minimax_h3_fl2va_hyperflow_flash_14b-int8_convrot.safetensors")
+    hf_base = hf_nodes.load_hyperflow_safetensors(hf_path)
+    s1_hf = hf_nodes.step_sigmas(6)
+    ms_hf = hf_base.get_model_object("model_sampling")
+    s2_hf = render_mod.derope_sigmas(ms_hf, s1_hf, 0.48, steps=0)
 
     # Load LightX2V 463 KB DeTangle Basin LoRAs and physically remap B36,40,44 -> B33,37,41!
     det_dir = models_root / "loras" / "minimax_h3-lightx2v" / "basin_loras"
@@ -303,7 +341,6 @@ def main():
     hf_c0 = apply_corner(hf_base, (-1.0, -1.0, -1.0), 2.0)
     hf_c7 = apply_corner(hf_base, (+1.0, +1.0, +1.0), 2.0)
 
-    s1_hf, s2_hf = make_p1_p2_sigmas(hf_base, "simple", 6, 0.48)
     # Warmup HyperFlow
     w_lat, _ = _empty_av_latent(832, 480, 22)
     _ = run_sampler(hf_base, conds["knight_sword_arc"], w_lat, 9999, "euler", s1_hf)
@@ -323,7 +360,7 @@ def main():
             summary["part_b_hyperflow"][pk][bk] = rec
             stored[tag] = (u1, u2)
 
-    del hf_raw, hf_base, hf_c0, hf_c7, remapped_sds, vvae, avae
+    del hf_base, hf_c0, hf_c7, remapped_sds, vvae, avae
     mm.unload_all_models()
     mm.soft_empty_cache()
     gc.collect()

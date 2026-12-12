@@ -240,7 +240,6 @@ def main():
         ("krea2_r1_9MB", lambda s: mp_r1),
         ("krea2_r4_31MB_M025", lambda s: mp_r4_m025),
         ("krea2_r4_M025_2dbasin", make_2d_basin),
-        ("krea2_r1_detangle529", lambda s: det_models[s]),
     ]
     for ak, mk in raw_specs:
         print(f"\n--- Generating Arm: {ak} (20 prompts x 4 seeds) ---")
@@ -257,6 +256,23 @@ def main():
             if (pi + 1) % 5 == 0:
                 avg_t = float(np.mean(times[ak])) if times[ak] else 0.0
                 print(f"  [{ak}] {pi+1:2d}/20 | avg {avg_t:.2f} s/img")
+
+    # Arm 5 (529 KB Zero-Hook DeTangle LoRAs): Seed-outer loop so BF16 LoRA patches only 4 times total!
+    ak = "krea2_r1_detangle529"
+    print(f"\n--- Generating Arm: {ak} (4 seed-corner batches x 20 prompts, 0 hooks!) ---")
+    for pk, _ in UNSEEN_PROMPTS:
+        saved[ak][pk] = []
+    for si, sd in enumerate(SEEDS_FAST):
+        mp_d = det_models[sd]
+        for pi, (pk, _) in enumerate(UNSEEN_PROMPTS):
+            fp = img_dir / f"{ak}__{pk}__s{sd}.jpg"
+            if not fp.is_file():
+                im, dt = sample_krea(mp_d, conds[pk], sd)
+                im.save(fp, quality=92)
+                if pi > 0:
+                    times[ak].append(dt)
+            saved[ak][pk].append(fp)
+        print(f"  [{ak}] seed batch {si+1}/4 done | steady avg {float(np.mean(times[ak])) if times[ak] else 0:.2f} s/img")
 
     del base_raw, mp_r1, mp_r4_m025, det_models, vae
     mm.unload_all_models()
