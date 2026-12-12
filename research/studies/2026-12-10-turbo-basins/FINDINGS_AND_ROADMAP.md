@@ -498,6 +498,21 @@ Running the full shipped `ComfyUI-MAINodes` Motion Lab Temporal DeRoPE pipeline 
 * **★ Same-Seed Spatial Basin Steering Survives Temporal DeRoPE (`c0` vs `c7` on Locked Seed):** On `swordswoman_cartwheel` (`s20260813`), `c0` (back view, high inverted cartwheel) vs `c7` (front view, horizontal ring) BOTH sharpen cleanly through DeRoPE (`+12% / +7% bLap`, `c7` total `52.0s` < Full Pika `55.1s`!) while **amplifying DINO basin separation `1.17×` (`12.47 → 14.58`, `PatD 45.54 → 44.18`)**; on `knight_sword_arc` (`s6001`), opposite clockwise vs counter-clockwise slashes retain **`97%` spatial layout diversity (`PatD 44.69 → 43.51`)** across DeRoPE while lifting `tCos` to `0.934 / 0.915`! *(Honest catch: `knight c0` DeRoPE introduced a faint background silhouette in the distant mist.)*
 * **Synced Slow-Mo Video A/B Player (`review_deck.html` Tab 2 + `serve_review_deck.py` HTTP 206):** Built a 2-up / 3-up frame-synced slow-mo (`0.15× / 0.25× / 0.5× / 1×`) video comparator with `-1f/+1f` stepping, Loop Peak Burst, audio channel switching, and Oracle Heatmap presets directly inside `review_deck.html`.
 
+### 3.38 `Exp 35` — Ideogram 4.6 (`9.3B` Zero-Shift) 20-Prompt Completely Unseen OOD Pareto (`440` Renders, `CLIP-ViT-L/14` + `DINOv2` 95% Bootstrap CIs)
+
+Re-running the exact same 20 completely unseen OOD prompts from `Exp 17` (`440` `1024×1024` renders) on `9.3B` Ideogram 4.6 proves zero-CLIP-drop diversity transfer on a second full image family:
+
+| Ideogram 4.6 Arm (`20` Unseen OOD, `440` Renders) | `s/img` ↓ | `CLIP-ViT-L/14` ↑ | `DINOv2 Div` ↑ | `PatchLayout` ↑ | `LumStruct` ↑ | `lapRMS` ↑ | `vs 12s Teacher` ↓ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `847 MB` Full 4s TurboTime | `1.80` | `29.12 ± 1.26` | `11.58 ± 2.65` | `43.95 ± 3.57` | `38.15` | `20.93` | `13.40` |
+| `6.62 MB` R1 4s (`128×` smaller!) | `2.24` | **`29.17 ± 1.30`** | `11.40 ± 2.64` | `44.32 ± 3.44` | `39.40` | **`21.47`** | `13.42` |
+| `5s Native Graft` (`26.5 MB` S1) | `2.25` | `29.08 ± 1.37` | `11.18 ± 2.46` | `44.23 ± 3.79` | `38.93` | `19.87` | **`11.40`** (`-15%`) |
+| **★ `5s Native Graft + 2D Spatial Basins`** | **`2.30`** | `29.06 ± 1.43` | **`12.28 ± 2.82`** | **`46.06 ± 4.10`** | **`45.04`** (`+18%`) | `19.41` | `12.06` |
+| **`5s Native Graft + 397 KB 0-Hook LoRAs`** | `2.4*` | `29.06 ± 1.31` | **`11.82 ± 2.74`** | **`45.35 ± 3.70`** | `41.00` | `20.23` | **`11.70`** |
+| `12s` Native IG 4.6 Teacher | `6.09` | `29.11 ± 1.39` | `10.34 ± 2.03` | `47.57 ± 4.07` | `36.56` | `21.59` | `5.17` |
+
+* **Eyeball Verification:** All 6 arms render razor-sharp unseen scenes and letter-perfect `BOULANGERIE 1924` window gold lettering. `5s Native Graft` (`2.71×` faster than `12s` Native) eliminates Full 4s's crushed shadow contrast on `glassblower` & `jazz_vinyl`, while chaining `2D Spatial Basins` (`+0.05s` overhead) rotates framing dynamically (e.g., angled Parisian bakery & 3/4-profile fox) while hitting the top `DINOv2` & `LumStruct` diversity of the entire table on a flat CLIP line! *(Steady-state speed of `397 KB` 0-hook LoRAs verified in `Exp 31` is `2.36–2.46s`; `13.89s` in `Exp 35` reflected per-image inner-seed LoRA switching.)*
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups

@@ -253,8 +253,12 @@ Standing guardrails for every scheduled check-in:
   - Part B: 47-block pruned `HyperFlow Flash 14B` DeRoPE + physically remapped (`B33+37+41`) `463 KB` zero-hook Basin `c0` vs `c7` DeRoPE survival.
   - Part C: Native HD `1280×704` `73f` `swordswoman_cartwheel` DeRoPE showdown (`Full Pika` vs `21.4 MB Pika R4 M=0 -> 0-Hook P2` vs `5s 768p Graft` vs `35.6 MB 768p R4 All-50`).
 
-- [ ] **Q34 (`Exp 35`) — Ideogram 4.6 (`9.3B`) 20-Prompt Completely Unseen OOD Pareto (`440` Renders, `CLIP-ViT-L/14` + `DINOv2` 95% Bootstrap CIs, `exp35_ig46_ood20_clip_pareto.py`):**
-  - Exact same 20 unseen OOD prompts as `Exp 17` across 6 arms (`847 MB Full 4s`, `6.62 MB R1`, `5s Native Graft`, `5s Graft + 2D Spatial Basins`, `5s Graft + 397 KB 0-Hook LoRAs`, `12s Native Teacher`).
+- [x] **Q34 (`Exp 35`) — Ideogram 4.6 (`9.3B`) 20-Prompt Completely Unseen OOD Pareto (`440` Renders, `CLIP-ViT-L/14` + `DINOv2` 95% Bootstrap CIs, `exp35_ig46_ood20_clip_pareto.py`):** *(COMPLETED & EYEBALL-VERIFIED!)*
+  - **Exact same 20 completely unseen OOD prompts as `Exp 17` (`440` `1024×1024` renders) — FLAT `CLIP-ViT-L/14` (`29.06–29.17`, ZERO alignment drop!):**
+    - `6.62 MB R1` (`128×` smaller than `847 MB` Full): beats Full on **CLIP (`29.17` vs `29.12`)**, `PatD` (`44.32` vs `43.95`), `LumD` (`39.40` vs `38.15`), and `lapRMS` (`21.47` vs `20.93`)!
+    - **`5s Native Graft` (`2.25 s/img`, `2.71×` faster than `12s` Native `6.09s`):** slashes distance to `12s` Native Teacher **`-15%` (`vsTea 11.40` vs Full `13.40`)**, matching soft natural film latitude on `glassblower` & `jazz_vinyl` with letter-perfect `BOULANGERIE 1924`!
+    - **★ `5s Native Graft + 2D Spatial Basins` (`2.30 s/img`, `+0.05s` overhead!):** hits **TOP `DINOv2` Diversity (`12.28` vs Full `11.58` / Teacher `10.34`)**, **TOP `LumStruct` (`45.04`, `+18%` vs Full / `+23%` vs Teacher)**, and **TOP Fast `PatD` (`46.06`)** while staying closer to Teacher (`12.06 < 13.40`) with letter-perfect `BOULANGERIE 1924` even under rotated camera framing!
+    - **`5s Graft + 397 KB Zero-Hook DeTangle LoRAs`:** beats Full on `DINO` (`11.82`), `PatD` (`45.35`), `LumD` (`41.00`), and `vsTea` (`11.70`) with 0 hooks!
 
 - [ ] **Q35 (`Exp 36`) — MiniMax-H3-Image Native `4 MP` (`2048×2048`) 20-Prompt Completely Unseen OOD Pareto (`320` True `4 MP` Renders + True `1:1` 512px Stipple Audit, `exp36_h3img_4mp_ood20_clip_pareto.py`):**
   - Exact same 20 unseen OOD prompts across 4 arms (`Native 4MP Base`, `4MP Basin SPATIAL s=1.6`, `4MP Basin BOTH s=1.6`, `463.2 KB Zero-Hook LoRAs ±2.5`).

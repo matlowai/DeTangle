@@ -174,8 +174,9 @@ def main():
         )
         torch.cuda.synchronize()
         dt = time.time() - t0
-        dec = ivae.decode(out_lat)[0].detach().float().cpu().numpy()
-        im4k = Image.fromarray((dec * 255.0).round().clip(0, 255).astype(np.uint8))
+        dec = ivae.decode(out_lat)
+        arr = dec.reshape(-1, *dec.shape[-3:])[0].detach().float().cpu().numpy()
+        im4k = Image.fromarray((arr * 255.0).round().clip(0, 255).astype(np.uint8))
         return im4k, dt
 
     # Warmup

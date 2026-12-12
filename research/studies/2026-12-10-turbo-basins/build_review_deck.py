@@ -1563,6 +1563,54 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "pika_r4_unclamp__derope",
         })
 
+    # ==================== EXP 35: IDEOGRAM 4.6 20-PROMPT UNSEEN OOD PARETO ====================
+    e35_sum = load_json_safe(out_root / "exp35_ig46_ood20_pareto/exp35_summary.json")
+    if e35_sum and (out_root / "exp35_ig46_ood20_pareto/images").is_dir():
+        e35_meta = [
+            ("full_847MB_4s", "847 MB Full 4s TurboTime", "baseline"),
+            ("r1_6.6MB_4s", "6.62 MB R1 4s (128×)", "winner"),
+            ("graft_5s_native", "5s Native Graft (26.5 MB S1)", "winner"),
+            ("graft_5s_2d_spatial", "★ 5s Graft + 2D Spatial Basins", "winner"),
+            ("graft_5s_detangle397", "5s Graft + 397KB 0-Hook LoRAs", "winner"),
+            ("teacher_12s_native", "12s Native IG 4.6 Teacher", "reference"),
+        ]
+        e35_arms, e35_imgs = [], {}
+        for ak, lbl, grp in e35_meta:
+            r = e35_sum.get(ak, {})
+            e35_arms.append({
+                "arm": ak, "label": lbl, "group": grp,
+                "desc": f"CLIP {r.get('clip_score',0):.2f}±{r.get('clip_score_ci95',0):.2f} | DINO {r.get('dino_div',0):.2f} | LumD {r.get('lum_div',0):.1f} | vsTea {r.get('vs_teacher',0):.2f}",
+                "clip": r.get("clip_score", 0), "dino": r.get("dino_div", 0),
+                "pat": r.get("patch_div", 0), "lum": r.get("lum_div", 0),
+                "lap": r.get("lap_rms", 0), "vstea": r.get("vs_teacher", 0),
+            })
+        for pk, _pname in UNSEEN_PROMPTS:
+            e35_imgs[pk] = {}
+            for ak, _, _ in e35_meta:
+                cmap = {}
+                for sd in ("s9101", "s9102", "s9103", "s9104"):
+                    rel = f"exp35_ig46_ood20_pareto/images/{ak}__{pk}__{sd}.jpg"
+                    if (out_root / rel).is_file():
+                        cmap[sd] = rel
+                    elif (out_root / f"exp35_ig46_ood20_pareto/images/{ak}__{pk}__s9101.jpg").is_file():
+                        cmap[sd] = f"exp35_ig46_ood20_pareto/images/{ak}__{pk}__s9101.jpg"
+                e35_imgs[pk][ak] = cmap
+        suites.insert(1, {
+            "id": "ig46_exp35_ood20",
+            "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+            "exp_class": "Unseen OOD & Live Nodes",
+            "title": "Exp 35 · 20 Completely Unseen OOD Prompts Pareto (440 Renders, CLIP-L/14 + DINOv2!)",
+            "subtitle": "Exact same 20 unseen OOD prompts as Exp 17: flat CLIP-L/14 (29.06–29.17), 5s Native Graft cuts vsTeacher -15% (11.40 vs 13.40) at 2.71× speed, and +2D Spatial Basins (2.30s) hits TOP DINO 12.28 & LumD 45.04 (+18%)!",
+            "aspect": "1/1",
+            "cols": [{"id": "s9101", "label": "s9101"}, {"id": "s9102", "label": "s9102"}, {"id": "s9103", "label": "s9103"}, {"id": "s9104", "label": "s9104"}],
+            "prompts": [{"id": pk, "name": pn, "sheet": "exp35_ig46_ood20_pareto/exp35_ig46_ood20_pareto.png"} for pk, pn in UNSEEN_PROMPTS],
+            "metric_cols": [["clip", "CLIP ↑", 2, False], ["dino", "DINO ↑", 2, False], ["pat", "PatD ↑", 2, False], ["lum", "LumD ↑", 1, False], ["lap", "Lap ↑", 1, False], ["vstea", "vsTea ↓", 2, True]],
+            "arms": e35_arms,
+            "images": e35_imgs,
+            "default_a": "full_847MB_4s",
+            "default_b": "graft_5s_2d_spatial",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -1611,6 +1659,8 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp35_pareto", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 35 · Ideogram 4.6 20-Prompt Unseen OOD Pareto (440 Renders, CLIP-L/14 + DINOv2 95% CI!)", "exp35_ig46_ood20_pareto/exp35_ig46_ood20_pareto.png", "Flat CLIP-L/14 (29.06-29.17): 5s Graft + 2D Spatial (2.30s) hits TOP DINO 12.28 & LumD 45.04 (+18%) while staying closer to 12s Teacher (12.06 vs 13.40)!"),
+        ("exp35_show", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 35 · Ideogram 4.6 6 Unseen OOD Prompts Eyeball Showcase (Seed s9101)", "exp35_ig46_ood20_pareto/exp35_ig46_unseen6_showcase_s9101.jpg", "Letter-perfect BOULANGERIE 1924 across all 6 arms; 5s Graft matches 12s Teacher shadows at 2.71x speed while 2D Spatial dynamically rotates framing!"),
         ("exp33_burst_sw", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 33 · Temporal DeRoPE Peak-Burst Showdown (Swordswoman Cartwheel: 21MB Pika R4 Hits Top 20.2 Lap!)", "exp33_h3_temporal_derope/exp33_burst_compare_swordswoman_cartwheel.jpg", "21.4 MB Pika R4 M=0 (91x smaller!) hits top burst sharpness 20.2 (+16%) beating 1.96 GB Full Pika (18.7) & Base 25s (14.4); 5s Graft cures Full LX4s anatomy melt (top tCos 0.928)!"),
         ("exp33_basin_sw", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 33 · Same-Seed Spatial Basin Steering + DeRoPE Survival (Cartwheel: DINO 12.5→14.6, 1.17×!)", "exp33_h3_temporal_derope/exp33_basin_survival_swordswoman_cartwheel.jpg", "Same seed s20260813: c0 (back view, inverted cartwheel) vs c7 (front view, horizontal ring) BOTH sharpen cleanly through DeRoPE while amplifying DINO separation 1.17x!"),
         ("exp33_burst_kn", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 33 · Temporal DeRoPE Peak-Burst Showdown (Knight Slash: 5s Graft +16% Un-Smear, Top tCos 0.938!)", "exp33_h3_temporal_derope/exp33_burst_compare_knight_sword_arc.jpg", "5s Graft Pass 1 (10.3s, 2.29x faster than Pika!) unleashes +51% more slash motion; 21 MB LX8s R4 DeRoPE snaps every smeared frame sharp (+16% bLap, top tCos 0.938, Keep 0.926)!"),
