@@ -2311,6 +2311,81 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "r0",
         })
 
+    # Exp 49A & 49B: 7th LIVE Family Qwen-Image 2.1 — 6th Zero-Hook DeTangle Family (385 KB) + 20-Prompt Unseen OOD Pareto (240 Renders!)
+    e49_sum = load_json_safe(out_root / "exp49_qwen21_ood20_detangle/exp49_summary.json")
+    if e49_sum and (out_root / "exp49_qwen21_ood20_detangle/tiles").is_dir():
+        p49a = e49_sum.get("part_a_8corners", {})
+        e49a_arms, e49a_imgs = [], {"beach": {}, "clockmaker": {}}
+        for ak, fpfx, lbl, grp, desc in [
+            ("detangle_0hook", "det0h", "★ 385 KB 0-Hook DeTangle LoRAs (1.4×–6.0× vs Hook!)", "winner",
+             "6th Zero-Hook Family (no post-MLP RMSNorm!): beats explicit BasinRack on BOTH scenes — turns beach woman back->front (DINO 3.10 vs 0.58) & clockmaker DINO 10.81 vs 7.76!"),
+            ("basin_rack_late", "rack", "Shipped MAIDialBasinRack Late (B22/25/28)", "baseline",
+             "Explicit Step-1 residual steering on late blocks B22/25/28 (beach DINO 0.58, clockmaker 7.76)."),
+        ]:
+            bm = p49a.get("beach", {}).get(ak, {})
+            cm = p49a.get("clockmaker", {}).get(ak, {})
+            e49a_arms.append(_arm(
+                ak, lbl, grp, desc,
+                bdino=bm.get("dino_div"), bpat=bm.get("patch_div"),
+                cdino=cm.get("dino_div"), cpat=cm.get("patch_div"), clum=cm.get("lum_div"),
+                lap=round((bm.get("lap_rms", 0) + cm.get("lap_rms", 0)) / 2.0, 2),
+            ))
+            for pk in ("beach", "clockmaker"):
+                e49a_imgs[pk][ak] = {f"c{ci}": f"exp49_qwen21_ood20_detangle/tiles/partA_{fpfx}_{pk}_c{ci}.jpg" for ci in range(8)}
+        suites.append({
+            "id": "qwen21_exp49a_detangle_0hook",
+            "model": "Qwen-Image 2.1 (32-blk Zero-Shift)",
+            "exp_class": "Zero-Hook DeTangle",
+            "title": "Exp 49A · ★ 6th Zero-Hook DeTangle Family (Qwen-Image 2.1, 385 KB LoRAs Beat Explicit Hooks 1.4×–6.0×!)",
+            "subtitle": "Architectural Double Dissociation vs Z-Image Sandwich-RMSNorm: Qwen 2.1 has NO post-MLP RMSNorm, so 385.1 KB 0-Hook Kohya LoRAs (4.9–7.7x late silencing, R²=0.996) crush explicit BasinRack on BOTH scenes!",
+            "aspect": "1/1",
+            "col_label": "Corner (s5001)",
+            "cols": [{"id": f"c{i}", "label": f"c{i}"} for i in range(8)],
+            "prompts": [
+                {"id": "beach", "name": "89-Word Sunset Beach Woman (Back→Front Turn on c5/c7!)", "sheet": "exp49_qwen21_ood20_detangle/exp49a_qwen21_0hook_8corners_beach.jpg"},
+                {"id": "clockmaker", "name": "65-Word Clockmaker (Apron/Lamp Swaps, DINO 10.81!)", "sheet": "exp49_qwen21_ood20_detangle/exp49a_qwen21_0hook_8corners_clockmaker.jpg"},
+            ],
+            "metric_cols": [["bdino","BchDINO ↑",2,False],["bpat","BchPatD ↑",2,False],["cdino","ClkDINO ↑",2,False],["clum","ClkLumD ↑",2,False],["lap","Sharp ↑",1,False]],
+            "arms": e49a_arms,
+            "images": e49a_imgs,
+            "default_a": "detangle_0hook",
+            "default_b": "basin_rack_late",
+        })
+    if e49_sum and (out_root / "exp49_qwen21_ood20_detangle/ood20_images").is_dir():
+        p49b = e49_sum.get("part_b_ood20", {})
+        e49b_arms, e49b_imgs = [], {}
+        for ak, lbl, grp, desc in [
+            ("qwen21_base_20s", "Qwen-Image 2.1 Base (20s, 4.32s)", "baseline", "Stock Qwen-Image 2.1 20-step baseline (CLIP 29.76, DINO 20.16; typo BOULANGEERIE on bakery_sign s9201)."),
+            ("qwen21_2d_spatial", "★ +2D Spatial Auto-Spread (4.32s — 0.00s overhead!)", "winner", "Shipped MAIDialBasinRack Early+Late: 0.00s overhead, lifts DINO 20.16->20.44 on flat CLIP 29.75 & fixes BOULANGERIE 1924 typo!"),
+            ("qwen21_detangle_0hook", "★ +385 KB 0-Hook DeTangle LoRAs (TOP CLIP 29.81!)", "winner", "6th Zero-Hook Family: hits TOP CLIP-ViT-L/14 (29.81 > Base 29.76) across 20 completely unseen OOD prompts!"),
+        ]:
+            m = p49b.get(ak, {})
+            e49b_arms.append(_arm(
+                ak, lbl, grp, desc,
+                speed=m.get("s_per_img"), clip=m.get("clip_score"), dino=m.get("dino_div"),
+                pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_rms"),
+            ))
+        for pk, _pname in UNSEEN_PROMPTS:
+            e49b_imgs[pk] = {}
+            for ak in ("qwen21_base_20s", "qwen21_2d_spatial", "qwen21_detangle_0hook"):
+                e49b_imgs[pk][ak] = {f"s{sd}": f"exp49_qwen21_ood20_detangle/ood20_images/{ak}__{pk}__s{sd}.jpg" for sd in (9201, 9202, 9203, 9204)}
+        suites.append({
+            "id": "qwen21_exp49b_ood20",
+            "model": "Qwen-Image 2.1 (32-blk Zero-Shift)",
+            "exp_class": "Unseen OOD & Live Nodes",
+            "title": "Exp 49B · ★ Qwen-Image 2.1 20-Prompt Unseen OOD Pareto (240 Renders → 8-Panel 2,624-Item Master Pareto!)",
+            "subtitle": "Exact same 20 completely unseen OOD prompts (240 1024px renders): +2D Spatial runs at 0.00s overhead (4.32s) fixing bakery_sign typo; +385 KB 0-Hook hits TOP CLIP 29.81!",
+            "aspect": "1/1",
+            "col_label": "Seed (OOD)",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (9201, 9202, 9203, 9204)],
+            "prompts": [{"id": pk, "name": pname, "sheet": "exp49_qwen21_ood20_detangle/exp49b_qwen21_unseen6_showcase_s9201.jpg"} for pk, pname in UNSEEN_PROMPTS],
+            "metric_cols": [["speed","s/img ↓",2,True],["clip","CLIP ↑",2,False],["dino","DINO ↑",2,False],["pat","PatD ↑",1,False],["lum","LumD ↑",1,False],["lap","Sharp ↑",1,False]],
+            "arms": e49b_arms,
+            "images": e49b_imgs,
+            "default_a": "qwen21_2d_spatial",
+            "default_b": "qwen21_base_20s",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -2368,6 +2443,10 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp49_8panel", "All 7 LIVE DiT Families", "Unseen OOD & Live Nodes", "Exp 49 · ★ FLAGSHIP 8-Panel 2,624-Item Cross-Family Unseen OOD Master Super-Pareto (95% Bootstrap CIs!)", "exp49_qwen21_ood20_detangle/exp49_8panel_master_ood_pareto.png", "ALL 7 LIVE DiT Backbones (8 Panels, 2,624 unseen renders & AV clips!): MOSS 5B, IG 4.6, H3-Image 4MP, 13B Krea 2, 6B Z-Image, H3 39f Video, LTX-2.5 22B 49f AV, & Qwen-Image 2.1!"),
+        ("exp49a_q21_bch", "Qwen-Image 2.1 (32-blk Zero-Shift)", "Zero-Hook DeTangle", "Exp 49A · ★ 6th Zero-Hook DeTangle Family (Qwen 2.1, 385 KB LoRAs Beat BasinRack 5.3× — Beach!)", "exp49_qwen21_ood20_detangle/exp49a_qwen21_0hook_8corners_beach.jpg", "No post-MLP RMSNorm: 385.1 KB 0-Hook Kohya LoRAs turn beach woman back->front on c5 & c7 (DINO 3.10 vs 0.58, PatD 13.88 vs 2.32, LumD 10.2x)!"),
+        ("exp49a_q21_clk", "Qwen-Image 2.1 (32-blk Zero-Shift)", "Zero-Hook DeTangle", "Exp 49A · ★ 6th Zero-Hook DeTangle Family (Qwen 2.1, 385 KB LoRAs Beat BasinRack +39% — Clockmaker!)", "exp49_qwen21_ood20_detangle/exp49a_qwen21_0hook_8corners_clockmaker.jpg", "16/16 museum-grade renders: 385.1 KB 0-Hook LoRAs swap apron & brass lamp geometry (DINO 10.81 vs 7.76, LumD 4.0x)!"),
+        ("exp49b_q21_shw", "Qwen-Image 2.1 (32-blk Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 49B · Qwen-Image 2.1 20-Prompt Unseen OOD Showcase (s9201 — +2D Spatial Fixes BOULANGERIE Typo!)", "exp49_qwen21_ood20_detangle/exp49b_qwen21_unseen6_showcase_s9201.jpg", "+2D Spatial Auto-Spread (4.32s, 0.00s overhead!) literally fixes Base's BOULANGEERIE typo to letter-perfect BOULANGERIE 1924; +385 KB 0-Hook hits TOP CLIP 29.81!"),
         ("exp50_ltx_sw", "LTX-2.5 22B AV (48-blk)", "Basins & 2D Depth", "Exp 50 · ★ LTX-2.5 22B AV Oracle Temporal DeRoPE × Pre-Cliff Basins — Swordswoman (12.8s, 0.94× DINO / 1.16× PatD!)", "exp50_ltx25_derope_x_basins/exp50_ltx25_derope_basins_swordswoman_cartwheel.jpg", "49f -> 241f @ 48fps (4.92x dilation) in 12.8-18.4s! Same-seed c0 (wide torii, upright ribbon leap) vs c7 (tight torii, inverted somersault) keep 94.1% DINO & 115.5% PatD (Keep 0.87-0.89; same-res stage2 gently softens lap -14% to -17% -> motivates 2x upscaled DeRoPE)."),
         ("exp50_ltx_kn", "LTX-2.5 22B AV (48-blk)", "Basins & 2D Depth", "Exp 50 · ★ LTX-2.5 22B AV Oracle Temporal DeRoPE × Pre-Cliff Basins — Knight Slash (18–25s, 401–585f, 0.92× DINO!)", "exp50_ltx25_derope_x_basins/exp50_ltx25_derope_basins_knight_sword_arc.jpg", "49f -> 401-585f @ 48fps (8.2-11.9x dilation) in 18.2-25.1s! c0 (dark pine, peak=f2) vs c7 (golden mist, billowing cloak shifted +15f to peak=f17) keep 92.0% DINO & 101.3% PatD (Keep 0.89-0.90)!"),
         ("exp48_all9_wf", "All 7 LIVE DiT Families", "Unseen OOD & Live Nodes", "Exp 48 · ★ ALL 9/9 Shipped ComfyUI Workflows Verified Live Across 7 DiT Families (PASS!)", "q15_workflow_smoke/q15_all9_workflows_verified.jpg", "Every single shipped workflow executed live end-to-end on GPU 1: MOSS 4s/5s, H3 Video, 13B Krea 2, IG 4.6, H3-Image 4MP, Z-Image 4s (1.09s!), LTX-2.5 22B Joint AV, & Qwen-Image 2.1!"),

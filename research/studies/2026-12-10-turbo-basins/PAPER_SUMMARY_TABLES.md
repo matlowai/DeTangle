@@ -48,14 +48,15 @@ Consolidated quantitative tables across **`50` experiments (`Exp 0`–`Exp 50`)*
 
 ---
 
-## Table 4 — Zero-Hook Closed-Form DeTangle Kohya Basin LoRAs (5 DiT Families + 4 H3 Paradigms!) (`Exp 7, 10, 14, 22C, 25C, 28, 30, 40C, 41B`)
+## Table 4 — Zero-Hook Closed-Form DeTangle Kohya Basin LoRAs (**6 DiT Families** + 4 H3 Paradigms!) (`Exp 7, 10, 14, 22C, 25C, 28, 30, 40C, 41B, 45A, 49A`)
 
 | Target Family / Paradigm | Exported File Size (`×3`) | Held-Out Step-1 `cos` | Late-Step Silencing (`SNR`) | Live 0-Hook Outcome (`load_lora_for_models`) |
 |---|---:|---:|---:|---|
 | **MOSS-Image (`5B`)** (`Exp 7`) | **`265 KB`** FP32 | `0.999` | **`10.3×`** quiet | Matches Step-1 hook; beats Residual sharpness; eliminates `OPEN 24H` ghosting |
 | **Krea 2 (`13B`)** (`Exp 14, 39`) | **`529 KB`** FP32 | **`1.000`** | **`17.2×`** (`SNR 31.1×`) | **2.08× OOD DINO (`20.93` vs `10.08`)** on 20 unseen prompts (`3.16s`), 0 hooks |
 | **Ideogram 4.6 (`9.3B`)** (`Exp 22C, 31B`) | **`397 KB`** FP32 | **`1.000`** | **`9.2×–37.9×`** (`SNR 80.4×`) | Beats Residual on Clockmaker (`9.98 vs 9.63`), `0/8` beach dups; exact Base steady speed at `16:9` & `2K` (`6.36s`) |
-| **Z-Image (`6.15B` Zero-Shift)** (`Exp 40C, 42`) | **`331.1 KB`** FP32 | **`0.997–0.999`** | **`5.8×–9.3×`** (`SNR 25.6×`) | **5th zero-hook DiT family!** `16/16` spotless renders & **TOP OOD `CLIP 29.39`** (`Exp 42`); late blocks subtle → `Exp 45A` targets `B04/06/08`! |
+| **Z-Image (`6.15B` Sandwich-`RMSNorm`)** (`Exp 40C, 42, 45A`) | **`331.1 KB`** FP32 | **`0.997–0.999`** | **`5.8×–11.1×`** (`SNR 25.6×`) | **5th zero-hook family:** TOP OOD `CLIP 29.39` (`Exp 42`); early `w2` saturates (`DINO 0.8`) due to `NextDiT` post-MLP `ffn_norm2` RMSNorm self-clamping (`Exp 45A`)! |
+| **Qwen-Image 2.1 (`32-Blk` Pre-Norm)** (`Exp 49A–B`) | **`385.1 KB`** FP32 | **`0.991–0.999`** (`R² 0.996`) | **`4.9×–7.7×`** (`SNR 15.8×`) | **★ 6th zero-hook family (No post-MLP norm!):** **BEATS explicit `MAIDialBasinRack` `1.4×–6.0×`** (`beach DINO 3.10 vs 0.58`, turns back→front; `clockmaker 10.81 vs 7.76`) & **TOP OOD `CLIP 29.81`**! |
 | **H3 Video — LightX2V 4s DMD** (`Exp 10`) | **`463 KB`** FP32 | `0.993` | **`53.6×`** quiet | Pixel-matches explicit Step-1 gating & fixes `-14%` unreg motion freeze |
 | **H3 Video — FastVideo VSA Data-Free 4s** (`Exp 25C`) | *same `463 KB`* (0-shot!) | — | *0 retraining* | **`32/32` clips**; beats explicit hooks (`DINO 19.29 vs 18.67`, `tCos 0.950 > 0.947` Base) |
 | **H3 Video — HyperFlow 14B (`47`-Blk Pruned)** (`Exp 30A, 41A`) | *same `463 KB`* (remapped `36→33,40→37,44→41`) | — | *0 retraining* | **Remapped = `DINO 25.11` (`3.61×`) @ `3.79s`**; calibrated `s=0.8/1.1` hits full inverted cartwheel DeRoPE **`+20.0%` bLap, `tCos 0.945` (`50.5s`)**! |
@@ -97,7 +98,7 @@ Real `ComfyUI-MAINodes` Motion Lab pipeline (`H3JerkOracle` → `H3TimeSmear` + 
 
 ---
 
-## Table 7 — Six-Panel Master Unseen OOD Pareto Benchmarks (`Exp 17, 35, 36, 38, 39, 41B, 42, 43` — **`2,192`** Unseen OOD Renders & Video Clips + `9.44 MP` & `LTX-2.5` Live Basins, `CLIP-ViT-L/14` + `DINOv2` 95% CIs)
+## Table 7 — Eight-Panel Master Unseen OOD Pareto Benchmarks (`Exp 17, 35, 36, 38, 39, 41B, 42, 43, 44, 49` — **`2,624`** Unseen OOD Renders & AV Clips Across ALL `7` LIVE DiT Backbones, `CLIP-ViT-L/14` + `DINOv2` 95% CIs)
 
 | Family & Scale | Winner vs Baseline | `s/item` | `CLIP-L/14` ↑ | `DINOv2 Div` ↑ | `PatD` ↑ | `LumD` ↑ | Key Takeaway |
 |---|---|---:|---:|---:|---:|---:|---|
@@ -107,4 +108,5 @@ Real `ComfyUI-MAINodes` Motion Lab pipeline (`H3JerkOracle` → `H3TimeSmear` + 
 | **H3 Video Style Coexist.**<br>(`MysticX @ 0.80`, `48` clips, `Exp 37B`) | `1,866 MB` Full LX4s → **★ `H3 Triple-Stack (5s Graft+MysticX+Basin)`** | `4.59` (`4.44×` vs 25s) | — | `vsOracle` **`34.89 → 27.29 (-22%)`** | `63.6` | **`64.53`** (`+12%` vs Pika) | Beats Full Pika (`28.58`) with `+51%` motion (`7.75`) & smooth `tCos 0.929` |
 | **13B `Krea 2`**<br>(`20` OOD, `400` imgs, `Exp 39`) | `26.3 GB` Full Turbo → **★ `9.1 MB R1 + 529 KB 0-Hook`** (`2,888×`) | `1.69` → **`3.16`** (`0` hooks!) | `30.26` → **`29.72 ± 1.03`** | `10.08` → **`20.93` (`2.08×`!)** | `43.20` → **`51.87`** | `38.65` → **`47.02`** (`R4 M=0.25: 54.26, +40%!`) | **MORE THAN DOUBLES OOD DINO (`+108%`)** with `0` hooks & letter-perfect `BOULANGERIE 1924`! |
 | **6B `Z-Image` (Zero-Shift)**<br>(`20` OOD, `400` imgs, `Exp 42`) | `12.3 GB` Full 8s → **★ `4s + 2D Spatial`** / **★ `8s + 2D Spatial`** | `2.43` → **`1.19` (`2.04×`!)** / **`2.37`** | `29.28` → **`29.38`** / `29.26` (`0-Hook: 29.39`!) | `8.61` → **`8.63`** / **`9.23`** | `41.36` → **`41.81`** / **`44.37`** | `37.01` → **`43.45`** / **`49.64` (`+34%`!)** | **`4s + 2D Spatial` (`1.19s`) beats `8s` Full (`2.43s`) on EVERY SINGLE METRIC at HALF the runtime** (TOP `lap 24.00`); letter-perfect `BOULANGERIE 1924`! |
-| **22B `LTX-2.5` AV (49f)**<br>(`12` OOD `192` AV clips, `Exp 43, 44`) | Distilled 8s Base → **★ `+ Pre-Cliff B10/16/22`** / **★ `+ 2D Depth (Early+Late)`** | `2.99` → **`3.08–3.11`** | `29.39` → **`29.51` (TOP!)** | `24.37` → **`26.06` (`+6.9%`!)** | `59.68` → **`59.81`** | `60.30` → **`60.53`** | **2nd 22B Video OOD12 (`2,384` total unseen items!)**: `+2D Depth` hits TOP CLIP `29.51` & TOP `tCos 0.9250`; `+Audio Joint AV` hits TOP `lap 11.96` & `Audio SpecDiv 11.85` (`3.52 dB` locked-seed acoustic dial)! |
+| **22B `LTX-2.5` AV (49f)**<br>(`12` OOD `192` AV clips, `Exp 43, 44`) | Distilled 8s Base → **★ `+ Pre-Cliff B10/16/22`** / **★ `+ 2D Depth (Early+Late)`** | `2.99` → **`3.08–3.11`** | `29.39` → **`29.51` (TOP!)** | `24.37` → **`26.06` (`+6.9%`!)** | `59.68` → **`59.81`** | `60.30` → **`60.53`** | **2nd 22B Video OOD12**: `+2D Depth` hits TOP CLIP `29.51` & TOP `tCos 0.9250`; `+Audio Joint AV` hits TOP `lap 11.96` & `Audio SpecDiv 11.85` (`3.52 dB` locked-seed acoustic dial)! |
+| **`Qwen-Image 2.1` (32-Blk)**<br>(`20` OOD `240` imgs, `Exp 47, 49`) | `20s` Base → **★ `+2D Spatial (Shipped)`** / **★ `+385 KB 0-Hook`** | `4.32` → **`4.32` (`0.00s`!)** | `29.76` → `29.75` / **`29.81` (TOP!)** | `20.16` → **`20.44`** | `51.57` | `43.79` | **8th Panel (`2,624` total unseen items!)**: `0.00s` overhead `+2D Spatial` fixes Base `BOULANGEERIE` typo to `BOULANGERIE 1924`; `385 KB` 0-Hook beats explicit hooks `1.4×–6.0×`! |

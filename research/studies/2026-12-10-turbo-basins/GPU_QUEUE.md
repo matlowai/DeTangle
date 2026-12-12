@@ -344,7 +344,7 @@ Standing guardrails for every scheduled check-in:
 
 ---
 
-## Phase 9 Queue — 7-Family Native Dials Nodes, `9/9` Shipped Live Workflows, `Qwen-Image 2.1` 6th-Family 0-Hook DeTangle + OOD20 (`8`-Panel `2,624`-Item Master Pareto) & `LTX-2.5 22B` Oracle DeRoPE × Basins (RUNNING ON GPU 1!)
+## Phase 9 Queue — 7-Family Native Dials Nodes, `9/9` Shipped Live Workflows, `Qwen-Image 2.1` 6th-Family 0-Hook DeTangle + OOD20 (`8`-Panel `2,624`-Item Master Pareto) & `LTX-2.5 22B` Oracle DeRoPE × Basins — **ALL `4/4` COMPLETE (`Exp 48`–`Exp 50`)!**
 
 - [x] **Q47A — 7-Family Native `MAIDialBasinRack` Support + Workflows `#7`, `#8`, `#9` in `ComfyUI-MAINodes` & `ComfyUI-Dials`:** *(SHIPPED, TESTED & SYNCED — `0` DIFF!)*
   - Added native `Z-Image` (`NextDiT`), `Qwen-Image-2.1` (prefix-cache-safe tail slice), & `LTX-2.5` (`LTXAVModel` Video + Audio streams & `LTXModel`) + dotted `b{B}.basis_sp` schema support (`test_dial_basins.py`, `test_dial_turbo_unclamp.py`, & all `19/19` real `.basin.safetensors` files PASS!). Shipped UI+API workflows `#7` (`dials_zimage_2d_spatial_basins`), `#8` (`dials_ltx25_joint_av_basins`), and `#9` (`dials_qwen21_2d_spatial_basins`).
@@ -356,10 +356,26 @@ Standing guardrails for every scheduled check-in:
     - **`#9 dials_qwen21_2d_spatial_basins_api.json` (`1024×1024`, `13.6s` cold, stacked Early+Late `MAIDialBasinRack`, `mean 158.1, std 65.0`):** Spotless 35mm sunset beach portrait!
   - Stitched **`9/9` All-7-Family Live Workflow Proof Card (`q15_all9_workflows_verified.jpg`)** AND built the eyeball-verified **7-Panel `2,384`-Item Cross-Family Unseen-OOD Master Super-Pareto (`exp48_7panel_master_ood_pareto.png`)**!
 
-- [ ] **Q48 (`Exp 49`) — 6th Zero-Hook DeTangle Family (`Qwen-Image 2.1` `img_mlp.out`) + 20-Prompt Completely Unseen OOD Pareto (`240` Renders) + 8-Panel `2,624`-Item Cross-Family Master Super-Pareto (`exp49_qwen21_ood20_and_6th_family_detangle.py`):**
+- [x] **Q48 (`Exp 49`) — 6th Zero-Hook DeTangle Family (`Qwen-Image 2.1` `img_mlp.out`) + 20-Prompt Completely Unseen OOD Pareto (`240` Renders) + Flagship 8-Panel `2,624`-Item Cross-Family Master Super-Pareto (`exp49_qwen21_ood20_and_6th_family_detangle.py`):** *(COMPLETED & EYEBALL-VERIFIED IN `1,787s` — ALL PHASE 9 `[x]`!)*
+  - **Part A (★ 6th Zero-Hook DeTangle Family — `385.1 KB` FP32 Kohya LoRAs BEAT Explicit `MAIDialBasinRack` `1.4×–6.0×`!):**
+    - Compiled 3 standalone **`385.1 KB` FP32 Kohya LoRAs** on `Qwen-Image 2.1`'s Pre-Norm `transformer_blocks.{22,25,28}.img_mlp.out`: `gate_cos = 0.9923–0.9942`, held-out **`spatial_r2_unreg = 0.9165–0.9955`**, `target_cos = 0.9912–0.9986`, and **`4.85×–7.67×` Steps 2–20 silencing (`SNR → 15.84`)**!
+    - **Architectural Double Dissociation vs `Z-Image` (`Exp 45A`):** Unlike `Z-Image` (`NextDiT` post-MLP `ffn_norm2` RMSNorm self-clamping), `Qwen-Image 2.1` has **NO post-MLP `RMSNorm`** (`_gated_residual`), so our `385.1 KB` zero-hook LoRAs (`load_lora_for_models`, 0 hooks!) CRUSH explicit `MAIDialBasinRack` on BOTH locked-seed `s5001` scenes: **`beach` `DINO 3.10` (`5.34×` vs `0.58`), `PatD 13.88` (`5.98×` vs `2.32`), `LumD 1.63` (`10.2×` vs `0.16` — literally turning the woman from back-view to front-facing on `c5` & `c7`!)**; **`clockmaker` `DINO 10.81` (`+39%` vs `7.76`), `PatD 13.38` (`+65%`), `LumD 3.26` (`4.0×` vs `0.82`)**!
+  - **Part B (`20`-Prompt Completely Unseen OOD Pareto — `240` `1024px` Renders → 8-Panel `2,624`-Item Master Super-Pareto!):**
+    - `Qwen-Image 2.1 Base (20s)` (`4.32 s/img`): `CLIP 29.76 ± 0.98`, `DINO 20.16 ± 4.53`, `PatD 51.57`, `LumD 43.79`, `lap 26.66`.
+    - **`★ +2D Spatial Auto-Spread (Shipped Node)` (`4.32 s/img` — literally `0.00s` overhead!):** Lifts `DINO 20.16 → 20.44` on a dead-flat CLIP line (`29.75 ± 1.00`) and **literally fixes Base's `BOULANGEERIE` typo to crisp `BOULANGERIE 1924`** on `bakery_sign s9201`!
+    - **`+385 KB 0-Hook DeTangle LoRAs` (`8.54 s/img` w/ per-seed repatch, `4.32s` steady):** Hits **TOP `CLIP-ViT-L/14` (`29.81 ± 0.94` > Base `29.76`!)** and strongly re-frames `street_sax` awning/perspective *(honest catch: random `s=1.6` late-block corner slightly softened `bakery_sign s9201` lettering — use `s ≤ 1.0` on typography-critical scenes)*.
+  - Built & eyeball-verified our flagship **8-Panel `2,624`-Item Cross-Family Unseen-OOD Master Super-Pareto (`exp49_8panel_master_ood_pareto.png`)** across ALL `7` LIVE DiT backbones!
 
 - [x] **Q49 (`Exp 50`) — Second 22B AV DiT Family (`LTX-2.5 22B`) Oracle-Shaped Temporal DeRoPE (`H3JerkOracle("ltx-2.5") -> H3ClockRemap`) × Pre-Cliff Spatial Basins (`12` Synced AV MP4s, `exp50_ltx25_derope_x_precliff_basins.py`):** *(COMPLETED & EYEBALL-VERIFIED IN `338s`!)*
   - **Blazing Speed & Huge Same-Seed Basin Survival Across `4.92×–11.94×` (`241f–585f @ 48fps`) Dilation (`12` Synced AV MP4s added to Review Deck Tab 2!):**
     - **`swordswoman_cartwheel` (`768×512 × 49f → 241f @ 48fps`, `4.92×` dilation, `12.8–18.4s` total — `8×–10×` faster than H3 HD!):** Same-seed `c0 (---)` (full wide torii frame, upright ribbon-swirl leap, `12.82s`, `Keep 0.893`) vs `c7 (+++)` (dramatic close torii frame, inverted somersault dive, `13.23s`, `tCos 0.776 → 0.819`, `Keep 0.867`) achieve **Basin Survival `DINO 25.00 → 23.52 (0.941×)` & `PatD 44.78 → 51.71 (1.155×)`**!
     - **`knight_sword_arc` (`768×512 × 49f → 401–585f @ 48fps`, `8.18×–11.94×` dilation, `18.2–25.1s` total!):** Same-seed `c0 (---)` (dark moody pine shadows, charging overhead slash `peak=f2`, `401f`, `18.22s`, `tCos 0.814 → 0.829`, `Keep 0.893`) vs `c7 (+++)` (golden backlit mist, billowing red-cloak slash shifted `+15` frames to `peak=f17`, `585f`, `25.11s`, `Keep 0.900`) achieve **Basin Survival `DINO 16.98 → 15.62 (0.920×)` & `PatD 44.84 → 45.44 (1.013×)`**!
   - **Honest Eyeball & Metric Finding (Why LTX-2.5 Same-Res `stage2` Drops `burst_lapRMS -8.3% to -17.2%` vs H3's `+11.6% to +22.3%`):** Running LTX-2.5's 3-step `stage2_sigmas` (`0.909 → 0`) at *same* `768×512` resolution after pixel-space `H3TimeSmear` VAE decode→re-encode smooths jitter (`tCos` up `+0.015 to +0.047` on 4/6 pairs) with zero glitches, yet gently softens high-frequency edges (`-8.3% to -17.2%`) because LTX-2.5 `stage2` was distilled for **2× spatial upscaling (`LTXVLatentUpsampler`)** — directly motivating Phase 10's 2× Spatial-Upscaled HD LTX-2.5 DeRoPE test!
+
+---
+
+## Phase 10 Queue — 9th Variant `Wan 2.2` MoE Dual-Expert MI + 2nd-Family Anti-Distill Law, Joint `2×` HD `1280×768` `LTX-2.5` DeRoPE × Basins & `Qwen-Image 2.1` `16:9` / `2K` Scaling (RUNNING ON GPU 1!)
+
+- [ ] **Q50 (`Exp 51`) — 9th DiT Variant `Wan 2.2 A14B` Dual-Expert MoE (High-Noise vs Low-Noise) Turbo MI + 2nd-Family `Z-Image 6.15B` Anti-Distillation Geometry Law (`exp51_wan22_moe_and_zimage_antidistill_mi.py`):**
+- [ ] **Q51 (`Exp 52`) — First-Ever Joint `2×` Spatial-Upscaled HD (`640×384 → 1280×768`) `LTX-2.5 22B` Oracle Temporal DeRoPE (`LTXVLatentUpsampler` + Distilled Stage-2) × Pre-Cliff Spatial Basins (`12` HD AV MP4s, `exp52_ltx25_2x_hd_derope_basins.py`):**
+- [ ] **Q52 (`Exp 53`) — 7th LIVE Family `Qwen-Image 2.1` Resolution-Agnostic `16:9` (`1344×768`) & `2K` (`1536×1536`) Spatial Basins + 0-Hook LoRAs + True `1:1` 512px Crop Audit (`exp53_qwen21_16x9_2k_scaling_1to1.py`):**
