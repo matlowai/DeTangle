@@ -2072,6 +2072,82 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
                 "default_b": "r0",
             })
 
+    # Exp 47: 7th LIVE DiT Family — Qwen-Image 2.1 (32-Block Zero-Shift Single-Stream int8_convrot)
+    e47_sum = load_json_safe(out_root / "exp47_qwen21_live_basins/exp47_summary.json")
+    if e47_sum and (out_root / "exp47_qwen21_live_basins/tiles/seed_qwen21_base_beach_s5001.jpg").is_file():
+        s47 = e47_sum.get("part_b_seeds", {})
+        e47s_arms, e47s_imgs = [], {"beach": {}, "clockmaker": {}, "cafe_sign": {}}
+        for ak, lbl, grp in [
+            ("qwen21_base", "Qwen-Image 2.1 Base (20s, 4.35s)", "baseline"),
+            ("qwen21_2d_spatial", "★ + 2D Spatial Basins (CLIP 30.09, +9.1% LumD, Pier Flip!)", "winner"),
+        ]:
+            r = s47.get(ak, {})
+            e47s_arms.append({
+                "arm": ak, "label": lbl, "group": grp,
+                "desc": f"{r.get('s_per_img',0):.2f}s | CLIP {r.get('clip_score',0):.2f} | DINO {r.get('dino_div',0):.2f} | PatD {r.get('patch_div',0):.1f} | LumD {r.get('lum_div',0):.1f}",
+                "speed": r.get("s_per_img", 0), "clip": r.get("clip_score", 0), "dino": r.get("dino_div", 0),
+                "pat": r.get("patch_div", 0), "lum": r.get("lum_div", 0), "lap": r.get("lap_rms", 0),
+            })
+            for p in ("beach", "clockmaker", "cafe_sign"):
+                e47s_imgs[p][ak] = {f"s{sd}": f"exp47_qwen21_live_basins/tiles/seed_{ak}_{p}_s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
+        suites.insert(6, {
+            "id": "qwen21_exp47b_seeds",
+            "model": "Qwen-Image 2.1 (32-Blk Zero-Shift)",
+            "exp_class": "Basins & 2D Depth",
+            "title": "Exp 47B · 7th LIVE Family Qwen-Image 2.1 Auto-Spread (Pier Flip + Letter-Perfect OPEN 24H!)",
+            "subtitle": "32-block Zero-Shift Single-Stream (B29→B31 PR cliff 13.2→8.8!): 2D Spatial Auto-Spread lifts CLIP (29.97→30.09), PatD (52.6→55.5) & LumD (+9.1%), flipping the wooden pier on s5004 with 8/8 flawless chalkboards!",
+            "aspect": "1/1",
+            "col_label": "Seed",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (5001, 5002, 5003, 5004)],
+            "prompts": [
+                {"id": "beach", "name": "89-Word Sunset Beach Woman (s5004 Pier Flip!)", "sheet": "exp47_qwen21_live_basins/exp47b_qwen21_seeds_beach.jpg"},
+                {"id": "cafe_sign", "name": "OPEN 24H / FLAT WHITE $4.50 Cafe Sign", "sheet": "exp47_qwen21_live_basins/exp47b_qwen21_seeds_cafe_sign.jpg"},
+                {"id": "clockmaker", "name": "65-Word Clockmaker", "sheet": "exp47_qwen21_live_basins/exp47b_qwen21_seeds_clockmaker.jpg"},
+            ],
+            "metric_cols": [["speed","s/img ↓",2,True],["clip","CLIP ↑",2,False],["dino","DINO ↑",2,False],["pat","PatD ↑",1,False],["lum","LumD ↑",1,False],["lap","Lap ↑",1,False]],
+            "arms": e47s_arms,
+            "images": e47s_imgs,
+            "default_a": "qwen21_2d_spatial",
+            "default_b": "qwen21_base",
+        })
+        g47 = e47_sum.get("part_b_2d_grid", {})
+        e47g_arms, e47g_imgs = [], {"beach": {}, "clockmaker": {}}
+        for ri, (rk, rlbl, grp) in enumerate([
+            ("r0", "Early B4/7/10 c0 (---) · Wide Sea Stack / Dome Lamp", "basin"),
+            ("r1", "Early B4/7/10 c2 (-+-) · Mid Horizon / Classic Lamp", "basin"),
+            ("r2", "Early B4/7/10 c6 (-++) · Gooseneck Lamp / Shifted Surf", "winner"),
+            ("r3", "★ Early B4/7/10 c7 (+++) · Open Shoreline / Brass Bell", "winner"),
+        ]):
+            mb, mc = g47.get("beach", {}), g47.get("clockmaker", {})
+            e47g_arms.append(_arm(
+                rk, rlbl, grp, "32/32 spotless Qwen-Image 2.1 2D Depth Grid: Clockmaker EarlyRow LumD 3.36x LateCol!",
+                dino=round(0.5 * (mb.get("grid16_dino", 0) + mc.get("grid16_dino", 0)), 2),
+                pat=round(0.5 * (mb.get("early_row_pat", 0) + mc.get("early_row_pat", 0)), 2),
+                lum=round(0.5 * (mb.get("early_row_lum", 0) + mc.get("early_row_lum", 0)), 2),
+                lap=round(0.5 * (mb.get("lap_rms", 0) + mc.get("lap_rms", 0)), 2),
+            ))
+            for p in ("beach", "clockmaker"):
+                e47g_imgs[p][rk] = {f"c{ci}": f"exp47_qwen21_live_basins/tiles/2d_{p}_r{ri}_c{ci}.jpg" for ci in range(4)}
+        suites.append({
+            "id": "qwen21_exp47b_2d_grid",
+            "model": "Qwen-Image 2.1 (32-Blk Zero-Shift)",
+            "exp_class": "Basins & 2D Depth",
+            "title": "Exp 47B · Qwen-Image 2.1 Live 4×4 2D Orthogonal Depth Grid (Early B4/7/10 × Late B22/25/28)",
+            "subtitle": "32/32 spotless 1024px renders on locked seed s5001: Beach EarlyRow PatD 1.49× LateCol; Clockmaker EarlyRow LumD 3.36× LateCol (4.13 vs 1.23)!",
+            "aspect": "1/1",
+            "col_label": "Late Style Col",
+            "cols": [{"id": f"c{i}", "label": l} for i, l in enumerate(["Late c0 (---)", "Late c1 (+--)", "Late c3 (++-)", "Late c7 (+++)"])],
+            "prompts": [
+                {"id": "beach", "name": "89-Word Sunset Beach Woman (2D Grid)", "sheet": "exp47_qwen21_live_basins/exp47b_qwen21_2d_grid_beach.jpg"},
+                {"id": "clockmaker", "name": "65-Word Clockmaker (2D Grid)", "sheet": "exp47_qwen21_live_basins/exp47b_qwen21_2d_grid_clockmaker.jpg"},
+            ],
+            "metric_cols": [["dino","16-DINO ↑",2,False],["pat","RowPatD ↑",1,False],["lum","RowLumD ↑",2,False],["lap","Sharp ↑",1,False]],
+            "arms": e47g_arms,
+            "images": e47g_imgs,
+            "default_a": "r3",
+            "default_b": "r0",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -2129,6 +2205,10 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp47a_q21_at", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "8-Family MI", "Exp 47A · ★ 7th LIVE Family Qwen-Image 2.1 (32-Blk Zero-Shift) Empirical Step-1 PR Atlas (B29→B31 Cliff!)", "exp47_qwen21_live_basins/exp47a_qwen21_32block_pr_atlas.png", "Flat Spatial PR (~13.1) across B01..B28 then vertical plunge at B29→B31 (13.2→8.8 spatial, 10.5→5.5 channel) as Spatial Std rockets 3.6× (55→198)!"),
+        ("exp47b_q21_bch", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "Basins & 2D Depth", "Exp 47B · Qwen-Image 2.1 Auto-Spread (Beach: Full Pier Flip on s5004 & Back→Front on s5001!)", "exp47_qwen21_live_basins/exp47b_qwen21_seeds_beach.jpg", "Lifts CLIP 29.97->30.09, PatD 52.6->55.5 & LumD +9.1% at 4.77s while flipping the entire wooden pier left<->right on s5004!"),
+        ("exp47b_q21_caf", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "Basins & 2D Depth", "Exp 47B · Qwen-Image 2.1 Typography Proof (8/8 Letter-Perfect OPEN 24H / FLAT WHITE $4.50!)", "exp47_qwen21_live_basins/exp47b_qwen21_seeds_cafe_sign.jpg", "Zero text degradation under 2D Spatial Auto-Spread across all 4 seeds!"),
+        ("exp47b_q21_2db", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "Basins & 2D Depth", "Exp 47B · Qwen-Image 2.1 4×4 2D Depth Grid (Beach — EarlyRow PatD 1.49× LateCol!)", "exp47_qwen21_live_basins/exp47b_qwen21_2d_grid_beach.jpg", "16/16 spotless 1024px beach portraits; Early B4/7/10 rows move sea stacks & framing while Late B22/25/28 cols turn front<->back facing!"),
         ("exp44b_ltx_par", "LTX-2.5 (22B Audio-Visual)", "Unseen OOD & Live Nodes", "Exp 44B · ★ LTX-2.5 22B 12-Prompt Unseen OOD Video Pareto (192 49f AV Clips, Visual + Audio!)", "exp44_ltx25_2d_audio_ood12/exp44b_ltx25_ood12_pareto.png", "Pre-Cliff B10/16/22 lifts DINO +6.9% (26.06); +2D Depth hits TOP CLIP (29.51) & TOP tCos (0.9250); +Audio Joint AV hits TOP Sharpness (11.96) & Acoustic SpecDiv (11.85)!"),
         ("exp44b_ltx_shw", "LTX-2.5 (22B Audio-Visual)", "Unseen OOD & Live Nodes", "Exp 44B · LTX-2.5 22B Six Unseen OOD Video Prompts Showcase (Seed s9601, f24)", "exp44_ltx25_2d_audio_ood12/exp44b_ltx25_ood6_showcase_s9601.jpg", "24/24 cinema-grade unseen 49f AV frames across Prague violinist, blacksmith forge, emerald wave, steam viaduct, Utah rally & ballet pirouette!"),
         ("exp44a_2d_knt", "LTX-2.5 (22B Audio-Visual)", "Basins & 2D Depth", "Exp 44A · LTX-2.5 22B 4×4 2D Depth Grid (Pre-Cliff B10/16/22 × Post-Cliff B32/36/40, Knight)", "exp44_ltx25_2d_audio_ood12/exp44a_ltx25_2d_grid_knight_vid.jpg", "Pre-Cliff EarlyRow beats Post-Cliff LateCol (LumD 1.56x, PatD 22.5 vs 19.9) across 16 cinema-grade 49f AV clips!"),
@@ -2265,7 +2345,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             atlas_rows.append({"id": aid, "model": mdl, "exp_class": cls, "title": title, "src": rel, "desc": desc})
 
     return {
-        "models": ["All Models", "MOSS-Image (5B)", "Ideogram 4.6 (9.3B Zero-Shift)", "Z-Image (6.15B Zero-Shift)", "MiniMax-H3 Video (50-blk)", "LTX-2.5 (22B Audio-Visual)", "Pika H3 Flex (6-step Video)", "MiniMax-H3-Image (Native 6s PDD)", "Krea 2 (13B Full-Weight)"],
+        "models": ["All Models", "MOSS-Image (5B)", "Ideogram 4.6 (9.3B Zero-Shift)", "Z-Image (6.15B Zero-Shift)", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "MiniMax-H3 Video (50-blk)", "LTX-2.5 (22B Audio-Visual)", "Pika H3 Flex (6-step Video)", "MiniMax-H3-Image (Native 6s PDD)", "Krea 2 (13B Full-Weight)"],
         "exp_classes": ["All Classes", "Speedup & Compression", "Unclamp & Truth Table", "Basins & 2D Depth", "Zero-Hook DeTangle", "Unseen OOD & Live Nodes"],
         "suites": suites,
         "speedup_rows": speedup_rows,

@@ -623,6 +623,11 @@ Re-running the exact same 20 completely unseen OOD prompts from `Exp 17` (`440` 
 
 * **Eyeball Verification:** `24/24` showcase frames (`exp44b_ltx25_ood6_showcase_s9601.jpg`) are cinema-grade with zero distortion; Pre-Cliff & 2D Depth cleanly shift Prague street perspective, blacksmith hammer strike & sparks, and ballet pirouette spin phase while simultaneously lifting `CLIP`, `DINOv2`, `lapRMS`, `tCos`, and `Audio SpecDiv`!
 
+### 3.49 `Exp 47` — 7th LIVE DiT Family (`Qwen-Image 2.1`, 32-Block Zero-Shift Single-Stream `int8_convrot`): Empirical Step-1 PR Atlas & Live `4×4` 2D Depth Basins
+
+* **Part A — Full 32-Block Empirical Step-1 Atlas (`8.2s`, `D=4096`):** `Qwen-Image 2.1` (`QwenImage21Transformer2DModel`, shared zero-shift global AdaLN) holds `4×4` Spatial PR flat (`~13.1`) from `B01..B28`, then **plunges vertically across `B29 → B31` (`13.2 → 8.8` spatial, `10.5 → 5.5` channel, `min_sp_pr` at `B31`)** while Spatial Std Norm explodes `3.6×` (`55 → 198`) — extending our late-block collapse law to a **7th LIVE DiT family**. Exported canonical `qwen21_early_spatial.basin.safetensors` (`B4/7/10`) and `qwen21_late_spatial.basin.safetensors` (`B22/25/28`).
+* **Part B — Live `1024×1024` Auto-Spread & `4×4` 2D Depth Grids (`4.35–4.77 s/img`):** `+ 2D Spatial Auto-Spread` lifts **`CLIP-ViT-L/14 29.97 → 30.09`**, **`PatD 52.63 → 55.46`**, and **`LumD 35.34 → 38.55 (+9.1%)`**, literally flipping the Pacific wooden pier left↔right on `beach s5004`, turning `beach s5001` from back-view to front-facing portrait, and rendering **`8/8` letter-perfect `OPEN 24H / FLAT WHITE $4.50` chalkboards**. Live `4×4` 2D Depth Grids (`32/32` spotless): `beach` `EarlyRow PatD 21.07 = 1.49× LateCol 14.11` (`LumD 5.21 = 1.51×`); `clockmaker` **`EarlyRow LumD 4.13 = 3.36× LateCol 1.23`**!
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
