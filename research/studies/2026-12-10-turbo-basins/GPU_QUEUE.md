@@ -247,3 +247,23 @@ Standing guardrails for every scheduled check-in:
       - **★ NEW B (`5s Quality Graft -> 21 MB LX8s R4` DeRoPE):** Pass 1 (`10.3s`, **`2.29×` faster** than Full Pika `23.6s`!) unleashes **`+51%` more slash motion (`4.91` vs `3.25`, `PkMot 9.94` vs `6.82`)**, heavily smearing Pass 1 (`bLap 14.0`); **`21 MB LX8s R4` Pass 2 DeRoPE snaps every single smeared frame crisp (`+16%` `bLap 16.2`, HIGHEST `tCos = 0.938`, HIGHEST `Keep = 0.926`!)** — overturning `MOTION_LAB.md`'s finding that LightX2V cannot be used inside DeRoPE!
       - **★ NEW C (Same-Seed Basins `c0` vs `c7`):** Opposite clockwise vs counter-clockwise cloak sweeps retain **`97%` spatial layout diversity (`PatD 44.69 -> 43.51`, `DINO 11.42 -> 7.97`)** while sharpening (`+7% / +4%`) and boosting `tCos` (`0.934 / 0.915`). *(Honest catch: `c0` DeRoPE added a faint background silhouette in the distant mist.)*
   - **Review UI Upgrade:** Shipped **Tab 2: `🎬 Temporal DeRoPE Video A/B (Synced Slow-Mo)`** in `review_deck.html` (`46` suites, `3,056` tiles + `34` verified MP4s, `missing=0`) backed by Range-capable `HTTP 206` `serve_review_deck.py` on `:8780` (`0.15×/0.25×/0.5×/1×` synced 2-up/3-up playback, `-1f/+1f` stepping, Loop Peak Burst, Oracle Heatmap presets, and audio switch).
+
+- [ ] **Q33 (`Exp 34`) — Temporal DeRoPE v2: Zero-Hook Pass-2 Speed Proof + Ultra-Fast 47-Block `HyperFlow 14B` Remapped-LoRA DeRoPE + First Native HD `1280×704` (`768p`) Temporal DeRoPE (`exp34_h3_derope_v2_zerohook_hyperflow_hd768p.py`):**
+  - Part A: Zero-hook `load_lora_for_models(pika_r4_B20_49)` Pass 2 speedup on `832×480 × 73f`.
+  - Part B: 47-block pruned `HyperFlow Flash 14B` DeRoPE + physically remapped (`B33+37+41`) `463 KB` zero-hook Basin `c0` vs `c7` DeRoPE survival.
+  - Part C: Native HD `1280×704` `73f` `swordswoman_cartwheel` DeRoPE showdown (`Full Pika` vs `21.4 MB Pika R4 M=0 -> 0-Hook P2` vs `5s 768p Graft` vs `35.6 MB 768p R4 All-50`).
+
+- [ ] **Q34 (`Exp 35`) — Ideogram 4.6 (`9.3B`) 20-Prompt Completely Unseen OOD Pareto (`440` Renders, `CLIP-ViT-L/14` + `DINOv2` 95% Bootstrap CIs, `exp35_ig46_ood20_clip_pareto.py`):**
+  - Exact same 20 unseen OOD prompts as `Exp 17` across 6 arms (`847 MB Full 4s`, `6.62 MB R1`, `5s Native Graft`, `5s Graft + 2D Spatial Basins`, `5s Graft + 397 KB 0-Hook LoRAs`, `12s Native Teacher`).
+
+- [ ] **Q35 (`Exp 36`) — MiniMax-H3-Image Native `4 MP` (`2048×2048`) 20-Prompt Completely Unseen OOD Pareto (`320` True `4 MP` Renders + True `1:1` 512px Stipple Audit, `exp36_h3img_4mp_ood20_clip_pareto.py`):**
+  - Exact same 20 unseen OOD prompts across 4 arms (`Native 4MP Base`, `4MP Basin SPATIAL s=1.6`, `4MP Basin BOTH s=1.6`, `463.2 KB Zero-Hook LoRAs ±2.5`).
+
+- [ ] **Q36 (`Exp 37`) — 7th-Family `LTX-2.5 22B` + H3 Style/Camera/AdaLN Spectral MI Atlas & Live H3 Video Style Coexistence (`MysticX_MMH3-V2` + `5s` Graft + Spatial Basins, `48` Clips, `exp37_ltx25_7fam_mi_and_h3_style_coexistence.py`):**
+  - Part A: Zero-sample GPU thin-QR MI across `LTX-2.5 22B` (`R450`), `LTX-2.3 22B` (`R384`), and 6 H3 adapters (`LightX2V`, `Pika`, `MysticX`, `360-Orbit`, `adaln_ctl_r375`, `adaln_on_r375`).
+  - Part B: Live H3 Video Style Coexistence + H3 Triple-Stack (`MysticX_MMH3-V2 @ 0.80` × 6 arms, `39f 832×480`).
+
+- [ ] **Q37 (`Exp 38`) — MiniMax-H3 Video 12-Prompt Completely Unseen OOD Pareto (`192` 39-Frame Clips, `CLIP-ViT-L/14` + `DINOv2` + `Motion` + `tCos` 95% Bootstrap CIs, `exp38_h3_video_ood12_pareto.py`):**
+  - 4 flagship H3 video arms (`1,866 MB Full LX4s`, `1,956 MB Full Pika`, `21.4 MB Pika R4 M=0 + Spatial Basin`, `5s Graft -> 21 MB LX8s R4 + Spatial Basin`) across 12 unseen video domains.
+
+- [ ] **Q38 (`Exp 39`) — 13B `Krea 2` 20-Prompt Unseen OOD Pareto (`400` Renders) + 4-Family Unseen-OOD Super-Pareto Publication Figure (`1,600` Renders Across MOSS + IG 4.6 + H3-Image `4 MP` + Krea 2, `exp39_krea2_ood20_clip_pareto_and_superplot.py`).**
