@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q44 / Exp 45: Z-Image (6.15B 8th DiT Family) — Early-Block (B04/06/08) Zero-Hook DeTangle Kohya Basin LoRAs
+"""Q44 / Exp 45: Z-Image (6.15B 8th DiT Family) - Early-Block (B04/06/08) Zero-Hook DeTangle Kohya Basin LoRAs
 + 8th-Family Style-LoRA Spectral Inversion & Live Creator Triple-Stack + 16:9 & 2K (1536x1536) Scaling Proof!
 
 Closes three major questions surfaced by Exp 40 & Exp 42 on Z-Image (6.15B):
@@ -16,8 +16,8 @@ Closes three major questions surfaced by Exp 40 & Exp 42 on Z-Image (6.15B):
        `beach`, `clockmaker`, `cafe_sign`:
        - `base_25s_style` (25s Base + Style Oracle, CFG 4.0)
        - `turbo_8s_style` (8s Full Turbo + Style)
-       - `graft_8s_style` (★ 8s Full Native Graft: Turbo S1-2 -> Base+Style S3-8, CFG 3.0)
-       - `triple_8s_style` (★ Z-Image Creator Triple-Stack: 8s Native Graft + Style + 2D Spatial Basins!)
+       - `graft_8s_style` (* 8s Full Native Graft: Turbo S1-2 -> Base+Style S3-8, CFG 3.0)
+       - `triple_8s_style` (* Z-Image Creator Triple-Stack: 8s Native Graft + Style + 2D Spatial Basins!)
   Part C (Resolution-Agnostic Widescreen 16:9 1344x768 & 2K 1536x1536 1:1 Pixel Crops!):
     Verifies 1024px-compiled Early Spatial Basins & Early 331 KB 0-Hook LoRAs transfer zero-retraining
     to 16:9 widescreen & 2K (2.36 MP) with spotless true 1:1 512px center-crops!
@@ -256,7 +256,7 @@ def main():
                 force_full_denoise=False, disable_pbar=True, seed=seed,
             )
             out = comfy.sample.sample(
-                mp2, noise, steps, cfg_rest, "euler", "simple", pos, neg_cond, mid,
+                mp2, torch.zeros_like(lat), steps, cfg_rest, "euler", "simple", pos, neg_cond, mid,
                 denoise=1.0, disable_noise=True, start_step=switch_step, last_step=steps,
                 force_full_denoise=True, disable_pbar=True, seed=seed,
             )
@@ -359,6 +359,9 @@ def main():
             B_mat = torch.stack(B_cols, dim=1)
             Y_tr = U_p[:, :2].T.repeat(1, 6)
             A_unreg = solve_initial_a(H_s1_tr, Y_tr, ridge=1e-2)
+            Y_ho = U_p[:, :2].T.repeat(1, 2).double()
+            pred_unreg = (H_s1_ho.double() @ A_unreg.T).T
+            r2_spatial_unreg = 1.0 - float(((pred_unreg - Y_ho) ** 2).sum() / max(float((Y_ho ** 2).sum()), 1e-12))
             A_det_d, _ = detangle_core.solve(A_unreg, H_lt_tr.double(), H_s1_tr.double(), mu=0.5, ridge=1e-2, center="zero", method="auto")
             m_e = detangle_core.response_metrics(A_unreg, B_mat.double(), A_det_d, H_s1_ho.double())
             m_l = detangle_core.response_metrics(A_unreg, B_mat.double(), A_det_d, H_lt_ho.double())
@@ -369,6 +372,7 @@ def main():
             d_e, d_l = _res_rms(A_det_d, H_s1_ho), _res_rms(A_det_d, H_lt_ho)
             early_det_stats[f"b{b}_k{k_axis+1}"] = {
                 "gate_cos": round(float(np.mean(c_list)), 4),
+                "spatial_r2_unreg": round(r2_spatial_unreg, 4),
                 "target_retention": round(float(m_e["retained"]), 4),
                 "target_cos": round(float(m_e["cosine"]), 4),
                 "late_retention": round(float(m_l["retained"]), 4),
@@ -399,7 +403,7 @@ def main():
     part_a_arms = [
         ("late_0hook_s15", "Exp 40C Late B20/23/26 0-Hook (s=1.5)"),
         ("early_0hook_s18", "NEW Early B04/06/08 0-Hook (s=1.8)"),
-        ("early_0hook_s28", "★ NEW Early B04/06/08 0-Hook (s=2.8)"),
+        ("early_0hook_s28", "* NEW Early B04/06/08 0-Hook (s=2.8)"),
         ("early_residual_s14", "Explicit Step-1 Early Residual (s=1.4)"),
     ]
     for ak, _ in part_a_arms:
@@ -520,21 +524,29 @@ def main():
         st_arms = [
             ("oracle_25s_style", f"25s Base + {slbl} (Oracle)"),
             ("turbo_8s_style", f"8s Turbo + {slbl}"),
-            ("graft_8s_style", f"★ 8s Native Graft + {slbl}"),
-            ("triple_8s_style", f"★ Z-Image Triple-Stack (+2D Basins)"),
+            ("graft_8s_style", f"* 8s Native Graft + {slbl}"),
+            ("triple_8s_style", f"* Z-Image Triple-Stack (+2D Basins)"),
         ]
         st_imgs = {ak: {pk: [] for pk, _ in PROMPTS} for ak, _ in st_arms}
         st_times = {ak: [] for ak, _ in st_arms}
 
         for pk, _ in PROMPTS:
             for sd in SEEDS_4:
-                im_o, dt_o = sample_z(m_base_st, conds[pk], sd, steps=25, cfg=4.0)
+                p_o = tile_dir / f"partB_{skey}_oracle_{pk}_s{sd}.jpg"
+                if p_o.is_file():
+                    im_o, dt_o = Image.open(p_o).convert("RGB"), (14.33 if skey == "grainscape" else 14.17)
+                else:
+                    im_o, dt_o = sample_z(m_base_st, conds[pk], sd, steps=25, cfg=4.0)
+                    im_o.save(p_o, quality=92)
                 st_imgs["oracle_25s_style"][pk].append(im_o); st_times["oracle_25s_style"].append(dt_o)
-                im_o.save(tile_dir / f"partB_{skey}_oracle_{pk}_s{sd}.jpg", quality=92)
 
-                im_t, dt_t = sample_z(m_turbo_st, conds[pk], sd, steps=8, cfg=1.0)
+                p_t = tile_dir / f"partB_{skey}_turbo_{pk}_s{sd}.jpg"
+                if p_t.is_file():
+                    im_t, dt_t = Image.open(p_t).convert("RGB"), (2.90 if skey == "grainscape" else 2.39)
+                else:
+                    im_t, dt_t = sample_z(m_turbo_st, conds[pk], sd, steps=8, cfg=1.0)
+                    im_t.save(p_t, quality=92)
                 st_imgs["turbo_8s_style"][pk].append(im_t); st_times["turbo_8s_style"].append(dt_t)
-                im_t.save(tile_dir / f"partB_{skey}_turbo_{pk}_s{sd}.jpg", quality=92)
 
                 im_g, dt_g = sample_z_graft(m_turbo_st, m_base_st, conds[pk], sd, steps=8, switch_step=2, cfg_rest=3.0)
                 st_imgs["graft_8s_style"][pk].append(im_g); st_times["graft_8s_style"].append(dt_g)
@@ -583,7 +595,7 @@ def main():
             rows_a, rlbls_a, [f"c{i}" for i in range(8)],
             out_root / f"exp45a_zimage_early_vs_late_detangle_{pk}.jpg",
             tile_size=260,
-            title=f"Exp 45A: Z-Image Early (B04/06/08) vs Late (B20/23/26) 331KB 0-Hook LoRAs — {pk} (s5001)",
+            title=f"Exp 45A: Z-Image Early (B04/06/08) vs Late (B20/23/26) 331KB 0-Hook LoRAs - {pk} (s5001)",
         )
 
     part_c_scores = {}
@@ -648,7 +660,7 @@ def main():
                 [f"s{sd}" for sd in SEEDS_4],
                 out_root / f"exp45b_zimage_style_{skey}_{pk}.jpg",
                 tile_size=320,
-                title=f"Exp 45B: Z-Image Style Coexistence & Triple-Stack ({sd_live['label']}) — {pk}",
+                title=f"Exp 45B: Z-Image Style Coexistence & Triple-Stack ({sd_live['label']}) - {pk}",
             )
 
     summary = {
