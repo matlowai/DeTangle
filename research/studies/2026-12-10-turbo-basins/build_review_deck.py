@@ -1502,6 +1502,67 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "lora_397kb",
         })
 
+    # ==================== EXP 33: H3 TEMPORAL DE-ROPE x TURBO UNCLAMP / GRAFT / BASINS ====================
+    e33_sum = load_json_safe(out_root / "exp33_h3_temporal_derope/exp33_summary.json")
+    derope_video_data = None
+    if e33_sum and "prompts" in e33_sum:
+        derope_video_data = e33_sum
+        e33_arms_meta = [
+            ("pika_full_6s",     "Normal Pika Full 6s (1,956 MB)",   "baseline"),
+            ("lx4s_full_4s",     "Normal LightX2V 4s (1,866 MB)",    "baseline"),
+            ("base_25s",         "Base 25s Reference (0 MB)",        "reference"),
+            ("pika_r4_unclamp",  "NEW A: 21MB Pika R4 M=0 (91×)",    "winner"),
+            ("graft5s_lx8r4",    "NEW B: 5s Graft -> 21MB LX8s R4",  "winner"),
+            ("pika_r4_basin_c0", "NEW C: 21MB Pika R4 + Basin c0",   "winner"),
+            ("pika_r4_basin_c7", "NEW C: 21MB Pika R4 + Basin c7",   "winner"),
+        ]
+        e33_suite_arms, e33_imgs = [], {}
+        for ak, lbl, grp in e33_arms_meta:
+            sw = e33_sum["prompts"]["swordswoman_cartwheel"]["arms"][ak]
+            kn = e33_sum["prompts"]["knight_sword_arc"]["arms"][ak]
+            for mode_k, mode_lbl, mgrp in (("normal", "Normal Video (P1)", "baseline" if grp != "reference" else "reference"), ("derope", "DeRoPE (P1+P2)", grp)):
+                arm_id = f"{ak}__{mode_k}"
+                sw_m, kn_m = sw[mode_k], kn[mode_k]
+                sec_avg = round(((sw["p1_s"] if mode_k == "normal" else sw["total_s"]) + (kn["p1_s"] if mode_k == "normal" else kn["total_s"])) / 2.0, 1)
+                e33_suite_arms.append({
+                    "arm": arm_id,
+                    "label": f"{lbl} · {mode_lbl}",
+                    "group": mgrp,
+                    "desc": f"{sw['size_mb']:.1f} MB | {sec_avg:.1f}s avg | SW bLap {sw_m['burst_lapRMS']:.1f}, KN bLap {kn_m['burst_lapRMS']:.1f} | tCos {(sw_m['tCos']+kn_m['tCos'])/2:.3f}",
+                    "sec": sec_avg,
+                    "sw_blap": sw_m["burst_lapRMS"],
+                    "kn_blap": kn_m["burst_lapRMS"],
+                    "mot": round((sw_m["motion_L1"] + kn_m["motion_L1"]) / 2.0, 2),
+                    "tcos": round((sw_m["tCos"] + kn_m["tCos"]) / 2.0, 3),
+                })
+        for pk in ("swordswoman_cartwheel", "knight_sword_arc"):
+            e33_imgs[pk] = {}
+            for ak, _, _ in e33_arms_meta:
+                for mode_k in ("normal", "derope"):
+                    arm_id = f"{ak}__{mode_k}"
+                    e33_imgs[pk][arm_id] = {
+                        ck: f"exp33_h3_temporal_derope/tiles/{pk}_{ak}_{mode_k}_{ck}.jpg"
+                        for ck in ("peak", "f18", "f36", "f52", "f66")
+                    }
+        suites.insert(0, {
+            "id": "h3_exp33_temporal_derope",
+            "model": "MiniMax-H3 Video (50-blk)",
+            "exp_class": "Basins & 2D Depth",
+            "title": "Exp 33 · Temporal DeRoPE × Turbo Unclamp, 5s Graft & Spatial Basins (Peak-Burst Wipe!)",
+            "subtitle": "Real Motion Lab DeRoPE (H3JerkOracle->TimeSmear->H3DeropeSigmas->ExactRecover, 832×480, 73f): 21.4 MB Pika R4 M=0 hits TOP burst sharpness 20.2 (+16%), 5s Graft cures LX4s melt (tCos 0.938!), and same-seed Basins survive DeRoPE (1.17× DINO!). Open the 🎬 Video A/B tab to play synced slow-mo!",
+            "aspect": "16/9",
+            "cols": [{"id": "peak", "label": "Peak Burst"}, {"id": "f18", "label": "f18"}, {"id": "f36", "label": "f36"}, {"id": "f52", "label": "f52"}, {"id": "f66", "label": "f66"}],
+            "prompts": [
+                {"id": "swordswoman_cartwheel", "name": "Battle-Mage Swordswoman Cartwheel (Anime, s20260813)", "sheet": "exp33_h3_temporal_derope/exp33_burst_compare_swordswoman_cartwheel.jpg"},
+                {"id": "knight_sword_arc", "name": "Armored Knight Spinning Slash (35mm, s6001)", "sheet": "exp33_h3_temporal_derope/exp33_burst_compare_knight_sword_arc.jpg"},
+            ],
+            "metric_cols": [["sec", "s/clip ↓", 1, True], ["sw_blap", "SW BurstLap ↑", 1, False], ["kn_blap", "KN BurstLap ↑", 1, False], ["mot", "Motion ↑", 2, False], ["tcos", "tCos ↑", 3, False]],
+            "arms": e33_suite_arms,
+            "images": e33_imgs,
+            "default_a": "pika_full_6s__derope",
+            "default_b": "pika_r4_unclamp__derope",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -1550,6 +1611,10 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp33_burst_sw", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 33 · Temporal DeRoPE Peak-Burst Showdown (Swordswoman Cartwheel: 21MB Pika R4 Hits Top 20.2 Lap!)", "exp33_h3_temporal_derope/exp33_burst_compare_swordswoman_cartwheel.jpg", "21.4 MB Pika R4 M=0 (91x smaller!) hits top burst sharpness 20.2 (+16%) beating 1.96 GB Full Pika (18.7) & Base 25s (14.4); 5s Graft cures Full LX4s anatomy melt (top tCos 0.928)!"),
+        ("exp33_basin_sw", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 33 · Same-Seed Spatial Basin Steering + DeRoPE Survival (Cartwheel: DINO 12.5→14.6, 1.17×!)", "exp33_h3_temporal_derope/exp33_basin_survival_swordswoman_cartwheel.jpg", "Same seed s20260813: c0 (back view, inverted cartwheel) vs c7 (front view, horizontal ring) BOTH sharpen cleanly through DeRoPE while amplifying DINO separation 1.17x!"),
+        ("exp33_burst_kn", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 33 · Temporal DeRoPE Peak-Burst Showdown (Knight Slash: 5s Graft +16% Un-Smear, Top tCos 0.938!)", "exp33_h3_temporal_derope/exp33_burst_compare_knight_sword_arc.jpg", "5s Graft Pass 1 (10.3s, 2.29x faster than Pika!) unleashes +51% more slash motion; 21 MB LX8s R4 DeRoPE snaps every smeared frame sharp (+16% bLap, top tCos 0.938, Keep 0.926)!"),
+        ("exp33_basin_kn", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 33 · Same-Seed Spatial Basin Steering + DeRoPE Survival (Knight Slash: 97% PatD Survival!)", "exp33_h3_temporal_derope/exp33_basin_survival_knight_sword_arc.jpg", "Same seed s6001: c0 (clockwise right-to-left cloak sweep) vs c7 (counter-clockwise opposite slash) retain 97% spatial layout diversity (PatD 44.7->43.5) across DeRoPE!"),
         ("q31_h3img_4mp_live", "MiniMax-H3-Image (Native 6s PDD)", "Unseen OOD & Live Nodes", "Q31 · Live Shipped 6th Workflow Proof (H3-Image Native 4MP 2048×2048, Spatial Basins s=1.6!)", "q15_workflow_smoke/h3_img_4mp.jpg", "Rendered live end-to-end by dials_h3_image_4mp_9mp_basins_api.json (3.4s 6-step diffusion, 21.0s cold): spotless 35mm Pacific beach portrait with zero halftone stippling!"),
         ("exp31a1_vb_bch", "Ideogram 4.6 (9.3B Zero-Shift)", "Basins & 2D Depth", "Exp 31A1 · IG 4.6 Triple-Stack: 5s Graft + Vintage R32 + 2D Spatial Basins (2.49s, +56% LumD!)", "exp31_ig46_triple_stack_2k/exp31a1_vb_triple_seeds_beach.jpg", "0.06s overhead, +56% LumD (43.12), PatD 49.49 > 12s Oracle, flips beach s5002 cliff & pier with ZERO Vintage style dilution (vsOracle 12.21)!"),
         ("exp31b_16x9", "Ideogram 4.6 (9.3B Zero-Shift)", "Basins & 2D Depth", "Exp 31B · IG 4.6 Widescreen 16:9 (1344×768, 2.5s) Pier Flip & 397 KB 0-Hook LoRAs!", "exp31_ig46_triple_stack_2k/exp31b_ig46_16x9_1344x768_full.jpg", "1024px-compiled 4x4 spatial basin flips the wooden pier all the way across a 16:9 cinema frame (PatD 46.27) with zero retraining!"),
@@ -1652,6 +1717,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
         "suites": suites,
         "speedup_rows": speedup_rows,
         "atlas_rows": atlas_rows,
+        "derope_video": derope_video_data,
     }
 
 
@@ -1781,6 +1847,25 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--pick)}
 .lb.on{display:flex}
 .lb img{max-width:95vw;max-height:86vh;object-fit:contain;border-radius:6px}
 .lb .lbc{color:var(--ink);margin-top:10px;font-size:13px;max-width:1100px;text-align:center}
+
+/* Synced Temporal DeRoPE Video A/B Player */
+.vgrid{display:grid;gap:8px;background:#07080a;padding:8px;border-radius:8px;border:1px solid var(--grid)}
+.vgrid.cols2{grid-template-columns:1fr 1fr}
+.vgrid.cols3{grid-template-columns:1fr 1fr 1fr}
+@media(max-width:1100px){.vgrid.cols3{grid-template-columns:1fr}}
+.vcard{position:relative;background:#000;border:1px solid var(--grid);border-radius:7px;overflow:hidden}
+.vcard video{width:100%;height:auto;display:block;background:#000}
+.vcard .vtag{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 9px;background:var(--bg2);border-bottom:1px solid var(--grid);font-size:12px;font-weight:600}
+.vcard .vtag.va{border-left:3px solid var(--pick);color:var(--pick)}
+.vcard .vtag.vb{border-left:3px solid var(--sat);color:#7cc0ff}
+.vcard .vtag.vc{border-left:3px solid var(--ref);color:#6be39b}
+.vcard .vtag select{max-width:74%;font-size:12px;padding:3px 6px}
+.vcard .vmeta{padding:5px 9px;background:var(--bg3);font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums;border-top:1px solid var(--grid)}
+.vpresets{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.vpresets button{font-size:12px;padding:4px 10px;border-radius:14px}
+.vpresets button.on{background:rgba(242,201,76,.16);border-color:var(--pick);color:var(--pick);font-weight:600}
+.vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;background:var(--bg3);border:1px solid var(--grid);border-radius:8px;margin-top:8px}
+.vbar input[type=range]{flex:1;min-width:180px}
 </style>
 </head>
 <body>
@@ -1796,9 +1881,10 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--pick)}
 
 <nav class="navtabs" id="navtabs">
   <button class="on" data-tab="t-ab">1. Multi-Model A/B Explorer (<span id="n-suites"></span> Suites)</button>
-  <button data-tab="t-speed">2. ⚡ Speedup &amp; Compression Benchmarks</button>
-  <button data-tab="t-atlas">3. 📊 All Full Sheets, Temporal Strips &amp; 6-Family MI (<span id="n-atlas"></span>)</button>
-  <button data-tab="t-picks">4. ★ Starred Picks (<span id="n-stars">0</span>)</button>
+  <button data-tab="t-derope">2. 🎬 Temporal DeRoPE Video A/B (Synced Slow-Mo!)</button>
+  <button data-tab="t-speed">3. ⚡ Speedup &amp; Compression Benchmarks</button>
+  <button data-tab="t-atlas">4. 📊 All Full Sheets, Temporal Strips &amp; 6-Family MI (<span id="n-atlas"></span>)</button>
+  <button data-tab="t-picks">5. ★ Starred Picks (<span id="n-stars">0</span>)</button>
 </nav>
 
 <main>
@@ -1862,7 +1948,77 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--pick)}
   <div class="grid" id="ab-grid"></div>
 </section>
 
-<!-- ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ==================== -->
+<!-- ==================== TAB 2: SYNCED TEMPORAL DE-ROPE VIDEO A/B PLAYER ==================== -->
+<section class="tabpane" id="t-derope">
+  <div class="picker-bar">
+    <label>Scene <select id="dr-prompt">
+      <option value="swordswoman_cartwheel">1. Battle-Mage Swordswoman Cartwheel (2D Anime, s20260813 · 73f 24fps)</option>
+      <option value="knight_sword_arc">2. Armored Knight Spinning Sword Slash (35mm Live-Action, s6001 · 73f 24fps)</option>
+    </select></label>
+    <span class="seg" id="dr-layout">
+      <button class="on" data-cols="3">3-Up (Normal | Normal DeRoPE | NEW Goods)</button>
+      <button data-cols="2">2-Up (A vs B)</button>
+    </span>
+    <span class="small" id="dr-basin-badge"></span>
+    <div class="vpresets" id="dr-presets">
+      <button class="on" data-p="pika3">★ 3-Way: Pika Normal | Pika DeRoPE | NEW 21MB Pika R4 DeRoPE (91×)</button>
+      <button data-p="graft3">★ 3-Way: LX4s Normal | LX4s DeRoPE (Melts!) | NEW 5s Graft → LX8s R4 DeRoPE</button>
+      <button data-p="base3">★ 3-Way: Base 25s DeRoPE (200–240s) | Pika Full DeRoPE | NEW 21MB Pika R4 DeRoPE</button>
+      <button data-p="basins2">★ Same-Seed Basins: Basin c0 DeRoPE vs Basin c7 DeRoPE (Same Seed!)</button>
+      <button data-p="graft2">Before → After: NEW 5s Graft Normal vs NEW 5s Graft DeRoPE (+16% Un-Smear!)</button>
+      <button data-p="pikar42">Before → After: NEW 21MB Pika R4 Normal vs DeRoPE (Top 20.2 Lap!)</button>
+      <button data-p="oracle3">Oracle Heatmaps: Pika Full vs NEW 21MB Pika R4 vs NEW 5s Graft</button>
+    </div>
+  </div>
+
+  <div class="h2h">
+    <div class="vgrid cols3" id="dr-grid">
+      <div class="vcard" id="dr-card-a">
+        <div class="vtag va"><span>A</span><select id="dr-sel-a"></select></div>
+        <video id="dr-vid-a" playsinline loop muted preload="auto"></video>
+        <div class="vmeta" id="dr-meta-a"></div>
+      </div>
+      <div class="vcard" id="dr-card-b">
+        <div class="vtag vb"><span>B</span><select id="dr-sel-b"></select></div>
+        <video id="dr-vid-b" playsinline loop muted preload="auto"></video>
+        <div class="vmeta" id="dr-meta-b"></div>
+      </div>
+      <div class="vcard" id="dr-card-c">
+        <div class="vtag vc"><span>C</span><select id="dr-sel-c"></select></div>
+        <video id="dr-vid-c" playsinline loop muted preload="auto"></video>
+        <div class="vmeta" id="dr-meta-c"></div>
+      </div>
+    </div>
+
+    <div class="vbar">
+      <button id="dr-play" class="on">▶ Play All (Space)</button>
+      <button id="dr-prevf" title="Step back 1 frame (←)">−1f</button>
+      <button id="dr-nextf" title="Step forward 1 frame (→)">+1f</button>
+      <input type="range" id="dr-scrub" min="0" max="72" step="1" value="0">
+      <span class="small" style="min-width:92px;font-variant-numeric:tabular-nums"><b id="dr-flbl">f00 / 72</b> (<span id="dr-tlbl">0.00s</span>)</span>
+      <span class="seg" id="dr-speed">
+        <button data-r="0.15">0.15×</button>
+        <button data-r="0.25">0.25×</button>
+        <button class="on" data-r="0.5">0.5×</button>
+        <button data-r="1.0">1.0×</button>
+      </span>
+      <label class="small" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="dr-loopburst"> Loop Peak Burst</label>
+      <label class="small">Audio <select id="dr-audio">
+        <option value="none">Muted</option>
+        <option value="a">Pane A</option>
+        <option value="b">Pane B</option>
+        <option value="c">Pane C</option>
+      </select></label>
+    </div>
+  </div>
+
+  <h2>Exp 33 Quantitative Comparison (Click any row to load Normal vs DeRoPE into A &amp; B!)</h2>
+  <div style="overflow-x:auto"><table id="dr-tbl"><thead>
+    <tr><th>Arm</th><th>Size</th><th>P1 s ↓</th><th>P2 s ↓</th><th>Total s ↓</th><th>Dilated f</th><th>Mot ↑</th><th>Peak Burst Lap (N→D)</th><th>Full Lap (N→D)</th><th>tCos (N→D)</th><th>Keep ↑</th></tr>
+  </thead><tbody></tbody></table></div>
+</section>
+
+<!-- ==================== TAB 3: SPEEDUP & COMPRESSION BENCHMARKS ==================== -->
 <section class="tabpane" id="t-speed">
   <h2>Cross-Architecture Compression &amp; Live Speedup Table (Click header to sort · Click any row to open its A/B Wipe Suite!)</h2>
   <div style="overflow-x:auto"><table id="sp-tbl"><thead></thead><tbody></tbody></table></div>
@@ -2195,6 +2351,178 @@ function renderAtlasGrid(){
   $$("#at-grid [data-sk]").forEach(b => b.onclick = () => toggleStar(b.dataset.sk));
 }
 
+// ==================== TAB 2: SYNCED TEMPORAL DE-ROPE VIDEO A/B PLAYER ====================
+const DR = M.derope_video;
+const drVids = [$("#dr-vid-a"), $("#dr-vid-b"), $("#dr-vid-c")];
+const drSels = [$("#dr-sel-a"), $("#dr-sel-b"), $("#dr-sel-c")];
+const drMetas = [$("#dr-meta-a"), $("#dr-meta-b"), $("#dr-meta-c")];
+let drPrompt = "swordswoman_cartwheel", drCols = 3, drRate = 0.5, drPlaying = false;
+let drBurstLo = 1.2, drBurstHi = 2.6;
+
+function drClipOptions(pk){
+  if(!DR || !DR.prompts || !DR.prompts[pk]) return [];
+  const arms = DR.prompts[pk].arms;
+  const order = ["pika_full_6s","lx4s_full_4s","base_25s","pika_r4_unclamp","graft5s_lx8r4","pika_r4_basin_c0","pika_r4_basin_c7"];
+  const opts = [];
+  order.forEach(ak => {
+    const e = arms[ak]; if(!e) return;
+    opts.push({id:`${ak}:normal`, label:`${e.label} · Normal Video (${e.p1_s}s)`, src:e.normal_mp4, meta:`Normal P1: ${e.p1_s}s | ${e.size_mb} MB | bLap ${e.normal.burst_lapRMS} | mot ${e.normal.motion_L1} | tCos ${e.normal.tCos}`, peak:e.peak_frame});
+    opts.push({id:`${ak}:derope`, label:`${e.label} · DeRoPE (${e.total_s}s, ${e.burst_lap_gain_pct>=0?'+':''}${e.burst_lap_gain_pct}%)`, src:e.derope_mp4, meta:`DeRoPE: ${e.total_s}s (${e.dilated_frames}f) | bLap ${e.normal.burst_lapRMS}→${e.derope.burst_lapRMS} (${e.burst_lap_gain_pct>=0?'+':''}${e.burst_lap_gain_pct}%) | tCos ${e.derope.tCos} | Keep ${e.choreo_cos_p1_p2}`, peak:e.peak_frame});
+    if(e.oracle_mp4){
+      opts.push({id:`${ak}:oracle`, label:`${e.label} · Oracle Heatmap`, src:e.oracle_mp4, meta:`H3JerkOracle Heatmap overlay (${e.dilated_frames}f dilated, ${e.dilation_ratio}×)`, peak:e.peak_frame});
+    }
+  });
+  return opts;
+}
+
+function drApplyAudio(){
+  const mode = $("#dr-audio").value;
+  drVids.forEach((v, i) => { v.muted = !((mode==="a"&&i===0)||(mode==="b"&&i===1)||(mode==="c"&&i===2)); });
+}
+
+function drLoadClips(ids){
+  const opts = drClipOptions(drPrompt);
+  const byId = Object.fromEntries(opts.map(o => [o.id, o]));
+  const wasPlaying = drPlaying;
+  drPauseAll();
+  const peaks = [];
+  drSels.forEach((sel, i) => {
+    const pick = ids[i] && byId[ids[i]] ? ids[i] : (opts[i] ? opts[i].id : "");
+    sel.value = pick;
+    const o = byId[pick];
+    if(o){
+      if(drVids[i].getAttribute("src") !== o.src){ drVids[i].src = o.src; drVids[i].load(); }
+      drVids[i].playbackRate = drRate;
+      drMetas[i].textContent = o.meta;
+      if(i < drCols) peaks.push(o.peak || 36);
+    }
+  });
+  const mp = peaks.length ? peaks.reduce((a,b)=>a+b,0)/peaks.length : 36;
+  drBurstLo = Math.max(0, (mp - 10) / 24.0);
+  drBurstHi = Math.min(72/24.0, (mp + 14) / 24.0);
+  drApplyAudio();
+  drSeekAll(0);
+  if(wasPlaying) drPlayAll();
+}
+
+function drActiveVids(){ return drVids.slice(0, drCols); }
+function drSeekAll(sec){
+  const t = Math.max(0, Math.min(72/24.0, sec));
+  drActiveVids().forEach(v => { try{ v.currentTime = t; }catch(e){} });
+  const fi = Math.round(t * 24);
+  $("#dr-scrub").value = fi;
+  $("#dr-flbl").textContent = `f${String(fi).padStart(2,"0")} / 72`;
+  $("#dr-tlbl").textContent = `${t.toFixed(2)}s`;
+}
+function drPlayAll(){
+  drPlaying = true;
+  $("#dr-play").textContent = "⏸ Pause All (Space)";
+  const t0 = drVids[0].currentTime || 0;
+  drActiveVids().forEach(v => { v.playbackRate = drRate; try{ v.currentTime = t0; }catch(e){} v.play().catch(()=>{}); });
+}
+function drPauseAll(){
+  drPlaying = false;
+  $("#dr-play").textContent = "▶ Play All (Space)";
+  drVids.forEach(v => v.pause());
+}
+
+function drApplyPreset(pKey){
+  $$("#dr-presets button").forEach(b => b.classList.toggle("on", b.dataset.p===pKey));
+  const map = {
+    pika3:   [3, ["pika_full_6s:normal", "pika_full_6s:derope", "pika_r4_unclamp:derope"]],
+    graft3:  [3, ["lx4s_full_4s:normal", "lx4s_full_4s:derope", "graft5s_lx8r4:derope"]],
+    base3:   [3, ["base_25s:derope", "pika_full_6s:derope", "pika_r4_unclamp:derope"]],
+    basins2: [2, ["pika_r4_basin_c0:derope", "pika_r4_basin_c7:derope", "pika_r4_unclamp:derope"]],
+    graft2:  [2, ["graft5s_lx8r4:normal", "graft5s_lx8r4:derope", "lx4s_full_4s:derope"]],
+    pikar42: [2, ["pika_r4_unclamp:normal", "pika_r4_unclamp:derope", "pika_full_6s:derope"]],
+    oracle3: [3, ["pika_full_6s:oracle", "pika_r4_unclamp:oracle", "graft5s_lx8r4:oracle"]],
+  };
+  const [cols, ids] = map[pKey] || map.pika3;
+  drSetCols(cols);
+  drLoadClips(ids);
+}
+
+function drSetCols(n){
+  drCols = n;
+  $("#dr-grid").classList.toggle("cols2", n===2);
+  $("#dr-grid").classList.toggle("cols3", n===3);
+  $("#dr-card-c").style.display = n===3 ? "" : "none";
+  $$("#dr-layout button").forEach(b => b.classList.toggle("on", +b.dataset.cols===n));
+}
+
+function drPopulatePrompt(){
+  if(!DR || !DR.prompts) return;
+  const opts = drClipOptions(drPrompt);
+  drSels.forEach(sel => {
+    const prev = sel.value;
+    sel.innerHTML = "";
+    opts.forEach(o => sel.add(new Option(o.label, o.id)));
+    if(prev) sel.value = prev;
+  });
+  const bs = DR.prompts[drPrompt].basin_survival;
+  $("#dr-basin-badge").innerHTML = `Same-Seed Basin c0↔c7 DeRoPE Survival: <b>DINO ${bs.c0_vs_c7_dino_before_derope} → ${bs.c0_vs_c7_dino_after_derope} (${bs.retention_ratio}×)</b> · <b>PatD ${bs.c0_vs_c7_patd_before_derope} → ${bs.c0_vs_c7_patd_after_derope}</b>`;
+
+  const arms = DR.prompts[drPrompt].arms;
+  const order = ["base_25s","pika_full_6s","lx4s_full_4s","pika_r4_unclamp","graft5s_lx8r4","pika_r4_basin_c0","pika_r4_basin_c7"];
+  $("#dr-tbl tbody").innerHTML = order.map(ak => {
+    const e = arms[ak]; const n = e.normal, d = e.derope;
+    const cls = ak.startsWith("pika_r4") || ak.startsWith("graft") ? "winner" : (ak==="base_25s"?"reference":"baseline");
+    const gainCol = e.burst_lap_gain_pct >= 0 ? "color:var(--ref);font-weight:600" : "color:var(--warn)";
+    return `<tr data-ak="${ak}">
+      <td><span class="chip ${cls}">${e.label}</span></td>
+      <td>${e.size_mb.toFixed(1)} MB</td>
+      <td>${e.p1_s.toFixed(1)}s</td>
+      <td>${e.p2_s.toFixed(1)}s</td>
+      <td><b>${e.total_s.toFixed(1)}s</b></td>
+      <td>${e.dilated_frames}f (${e.dilation_ratio}×)</td>
+      <td>${n.motion_L1.toFixed(2)}</td>
+      <td>${n.burst_lapRMS.toFixed(1)} → <b>${d.burst_lapRMS.toFixed(1)}</b> <span style="${gainCol}">(${e.burst_lap_gain_pct>=0?'+':''}${e.burst_lap_gain_pct}%)</span></td>
+      <td>${n.full_lapRMS.toFixed(1)} → ${d.full_lapRMS.toFixed(1)}</td>
+      <td>${n.tCos.toFixed(3)} → <b>${d.tCos.toFixed(3)}</b></td>
+      <td>${e.choreo_cos_p1_p2.toFixed(3)}</td>
+    </tr>`;
+  }).join("");
+  $$("#dr-tbl tbody tr").forEach(tr => tr.onclick = () => {
+    const ak = tr.dataset.ak;
+    drSetCols(2);
+    drLoadClips([`${ak}:normal`, `${ak}:derope`, drSels[2].value]);
+  });
+}
+
+if(DR){
+  $("#dr-prompt").onchange = e => { drPrompt = e.target.value; drPopulatePrompt(); const onP = $("#dr-presets button.on"); drApplyPreset(onP ? onP.dataset.p : "pika3"); };
+  $$("#dr-layout button").forEach(b => b.onclick = () => drSetCols(+b.dataset.cols));
+  $$("#dr-presets button").forEach(b => b.onclick = () => drApplyPreset(b.dataset.p));
+  drSels.forEach((sel, i) => sel.onchange = () => { const ids = drSels.map(s=>s.value); drLoadClips(ids); });
+  $("#dr-play").onclick = () => drPlaying ? drPauseAll() : drPlayAll();
+  $("#dr-prevf").onclick = () => { drPauseAll(); drSeekAll((drVids[0].currentTime||0) - 1/24); };
+  $("#dr-nextf").onclick = () => { drPauseAll(); drSeekAll((drVids[0].currentTime||0) + 1/24); };
+  $("#dr-scrub").oninput = e => { drPauseAll(); drSeekAll((+e.target.value)/24.0); };
+  $$("#dr-speed button").forEach(b => b.onclick = () => {
+    drRate = +b.dataset.r;
+    $$("#dr-speed button").forEach(x => x.classList.toggle("on", x===b));
+    drVids.forEach(v => v.playbackRate = drRate);
+  });
+  $("#dr-audio").onchange = drApplyAudio;
+  drVids[0].addEventListener("timeupdate", () => {
+    if(!drPlaying) return;
+    let t = drVids[0].currentTime || 0;
+    if($("#dr-loopburst").checked && (t < drBurstLo || t > drBurstHi)){
+      t = drBurstLo;
+      drActiveVids().forEach(v => { try{ v.currentTime = t; }catch(e){} });
+    } else {
+      // Gentle drift lock for B & C against A
+      drActiveVids().slice(1).forEach(v => { if(Math.abs((v.currentTime||0) - t) > 0.08){ try{ v.currentTime = t; }catch(e){} } });
+    }
+    const fi = Math.min(72, Math.round(t * 24));
+    $("#dr-scrub").value = fi;
+    $("#dr-flbl").textContent = `f${String(fi).padStart(2,"0")} / 72`;
+    $("#dr-tlbl").textContent = `${t.toFixed(2)}s`;
+  });
+  drPopulatePrompt();
+  drApplyPreset("pika3");
+}
+
 // ==================== TAB 4: PICKS ====================
 function renderPicks(){
   const lines = [];
@@ -2280,6 +2608,10 @@ document.addEventListener("keydown", e => {
     else if(e.key==="+" || e.key==="=") abStage.zoomBy(0.5);
     else if(e.key==="-") abStage.zoomBy(-0.5);
     else if(e.key==="0") abStage.resetZoom();
+  } else if(activeTab==="t-derope"){
+    if(e.key===" "){ e.preventDefault(); $("#dr-play").click(); }
+    else if(e.key==="ArrowLeft"){ e.preventDefault(); $("#dr-prevf").click(); }
+    else if(e.key==="ArrowRight"){ e.preventDefault(); $("#dr-nextf").click(); }
   } else if(activeTab==="t-atlas"){
     if(e.key==="f") $("#at-swap").click();
     else if(e.key==="w"){ const o=["sbs","wipe","blink"]; atStage.setMode(o[(o.indexOf(atStage.st.mode)+1)%3]); }
@@ -2318,12 +2650,22 @@ def main():
         total_imgs += 1
         if not (out_root / a["src"]).is_file():
             missing.append(a["src"])
+    total_vids = 0
+    if manifest.get("derope_video"):
+        for pk, pdata in manifest["derope_video"]["prompts"].items():
+            for ak, adata in pdata["arms"].items():
+                for vk in ("normal_mp4", "derope_mp4", "oracle_mp4"):
+                    rel = adata.get(vk, "")
+                    if rel:
+                        total_vids += 1
+                        if not (out_root / rel).is_file():
+                            missing.append(rel)
 
     print(
         f"Built {dst} ({dst.stat().st_size/1024:.1f} KB): "
         f"{len(manifest['suites'])} interactive A/B suites across {len(manifest['models'])-1} models, "
         f"{len(manifest['speedup_rows'])} speedup rows, {len(manifest['atlas_rows'])} full sheets/MI plots, "
-        f"{total_imgs} verified image tiles | missing={len(missing)}"
+        f"{total_imgs} verified image tiles + {total_vids} synced MP4 videos | missing={len(missing)}"
     )
     assert not missing, f"Missing referenced files: {missing[:10]}"
 

@@ -70,3 +70,18 @@ Consolidated quantitative tables across all **32 experiments (`Exp 0`–`Exp 31`
 | **IG 4.6 Creator Triple-Stack** (`Exp 31A1`) | `5s Graft + Style + 2D Spatial Basins` | **`2.49–2.54 s`** (`+0.01–0.06s`) | Vintage `LumD +56%` (`43.12`, `vsOracle 12.21` zero dilution!); Realism `PatD 50.27` | `16/16` spotless renders (`0` dups on BOTH Vintage & Realism!) |
 | **IG 4.6 `16:9` & `2K`** (`Exp 31B`) | `1024px` Early Spatial (`s=1.2`) & `397 KB` LoRAs | `2.5s` (`16:9`) / `6.4–6.9s` (`2K`) | `16:9 PatD 46.27`; `2K DINO 17.80, PatD 43.16` | `20/20` spotless; flips pier across `16:9`; `10/10` razor-sharp `2K` `1:1` crops |
 | **H3-Image `4 MP` & `9.44 MP`** (`Exp 26, 28D`) | `18.4s` Native-4MP Basin, **`space="spatial"` (`s=1.6`)** | `3.55 s` (`4 MP`) / **`8.3 s` (`9.44 MP`)** | `4 MP`: `2.87×` DINO vs Video Basin; **`9.44 MP`: `DINO 30.23, PatD 63.60, LumD 97.56`** | Dropping `basis_ch` kills **100%** of `c0` stippling (`1:1 lap 102.7 → 14.5`); museum-grade linen & hair! |
+
+---
+
+## Table 6: MiniMax-H3 Temporal DeRoPE × Turbo Unclamp, `5s` Quality Graft & Spatial Basins (`Exp 33`, `832×480`, `73f` 24fps)
+
+Real `ComfyUI-MAINodes` Motion Lab pipeline (`H3JerkOracle` → `H3TimeSmear` + `H3AudioSmear` → `H3V2VInit` → `H3DeropeSigmas` → `H3ExactRecover` + `H3AudioRecover`) across 2 bursty prompts (`swordswoman_cartwheel` `s20260813` & `knight_sword_arc` `s6001`):
+
+| Arm | Size | Pass 1 (`s`) | Total DeRoPE (`s`) | Cartwheel BurstLap (`N → D`) | Knight BurstLap (`N → D`) | `tCos` (`SW / KN`) | Key Takeaway |
+|---|---:|---:|---:|---:|---:|---:|---|
+| `Base 25s` Reference | `0 MB` | `42.7 / 44.8` | `200.7 / 240.8` | `14.0 → 14.4` (`+3%`) | `13.6 → 15.9` (`+16%`) | `0.875 / 0.905` | Gold-standard reference (`3–4 min` per 3s clip) |
+| `Normal Pika Full 6s` | `1,956 MB` | `23.7 / 23.6` | `55.1 / 56.0` | `16.7 → 18.7` (`+12%`) | `23.2 → 27.0` (`+16%`) | `0.857 / 0.932` | Shipped Motion Lab standard (`mot 4.74 / 3.25`) |
+| `Normal LightX2V 4s` | `1,866 MB` | `10.1 / 8.7` | `43.6 / 39.6` | `14.9 → 17.1` (`+15%`) | `15.2 → 17.0` (`+12%`) | `0.898 / 0.934` | Reproduces `MOTION_LAB.md` melt on anime limbs |
+| **★ NEW A: `21.4 MB` Pika R4 `M=0`** | **`21.4 MB` (`91×`)** | **`16.9 / 16.2`** | `64.0 / 64.1` | **`17.4 → 20.2` (`+16%`)** | `21.7 → 23.5` (`+8%`) | `0.859 / 0.917` | **`1.4×` faster P1, `+24%` anime motion, TOP BurstLap `20.2` & FullLap `21.1`!** |
+| **★ NEW B: `5s` Graft → `21 MB` LX8s R4** | **`25.3 MB` (`74×`)** | **`11.4 / 10.3`** | `73.4 / 68.8` | `16.3 → 15.6` (`-4%`) | **`14.0 → 16.2` (`+16%`)** | **`0.928 / 0.938`** | **`2.2×` faster P1, cures LX4s melt, `+51%` knight slash motion, TOP `tCos` & `Keep 0.92`!** |
+| **★ NEW C: Same-Seed Basins `c0` / `c7`** | **`28.0 MB`** | **`12.0–14.5`** | **`52.0–71.5`** | `16.4→18.3` / `17.0→18.2` | `23.9→25.6` / `22.3→23.2` | `0.905 / 0.934` | **Same-seed `c0↔c7` basins survive DeRoPE (`1.17×` DINO cartwheel, `97%` PatD knight)!** |

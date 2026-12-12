@@ -228,3 +228,22 @@ Standing guardrails for every scheduled check-in:
     - Added 6th example workflow pair (`examples/dials/dials_h3_image_4mp_9mp_basins.json` + `_api.json`) and wrote publication-ready [PAPER_SUMMARY_TABLES.md](PAPER_SUMMARY_TABLES.md) consolidating all `32` experiments (`Exp 0`–`Exp 31`).
   - **Live End-to-End GPU Proof (`6/6` Shipped Workflows PASS!):**
     - Executed `dials_h3_image_4mp_9mp_basins_api.json` live end-to-end via `q15_verify_shipped_workflows.py --only h3_img_4mp` on GPU 1: **`[PASS] h3_img_4mp (2048×2048) in 21.0s` cold (`3.4s` 6-step `4 MP` diffusion, `1.76 it/s`, `mean=125.3, std=70.6`)**. Eyeball-verified spotless 35mm Pacific beach portrait (crisp windswept hair, linen sundress folds, hands/feet, rolling turquoise surf, weathered wooden pier & glowing amber sea stacks, zero halftone stippling!). Built unified `6/6` verification card `q15_all6_workflows_verified.jpg`.
+
+---
+
+## Phase 6 Queue — Temporal DeRoPE × Turbo Unclamp / Quality Graft / Basins A/B Showdown
+
+- [x] **Q32 (`Exp 33`) — MiniMax-H3 Temporal DeRoPE × Turbo Unclamp, `5s` Quality Graft & Spatial Basins A/B Showdown (`832×480`, `73` Frames, Real Motion Lab `H3JerkOracle` + `H3TimeSmear` + `H3AudioSmear` + `H3V2VInit` + `H3DeropeSigmas` + `H3ExactRecover` + Synced 3-Way Video A/B Player in `review_deck.html`):** *(COMPLETED & EYEBALL-VERIFIED!)*
+  - **2 Bursty High-Jerk Prompts (`28` H.264+AAC MP4s + `6` Oracle Heatmaps + Peak-Burst Contact Sheets):**
+    - **`swordswoman_cartwheel` (Motion Lab iconic anime cartwheel, `s20260813`):**
+      - `Base 25s` Reference: `P1 42.7s + P2 157.9s = 200.7s` (`226f`, `BurstLap 14.0 -> 14.4`, `tCos 0.875`).
+      - `1,956 MB` Full Pika 6s (Shipped Standard): `P1 23.7s + P2 31.4s = 55.1s` (`209f`, `mot 4.74`, `BurstLap 16.7 -> 18.7, +12%`, `tCos 0.857`).
+      - `1,866 MB` Full LightX2V 4s: `43.6s` (`260f`) — **reproduces `MOTION_LAB.md`'s failure**: melts torso/legs into smeary anatomical mush on `Burst +2/+4/+6` even after DeRoPE!
+      - **★ NEW A (`21.4 MB` Pruned Pika R4 `B20–49`, `91×` smaller, `M=0 g=2` Pass 1 → `21.4 MB` Pika R4 Pass 2):** Pass 1 runs **`1.40×` faster (`16.9s` vs `23.7s`)** with **`+24%` more motion (`5.86` vs `4.74`)** and DeRoPE hits the **HIGHEST Burst Sharpness (`20.2`, `+16%`) & Full-Clip Sharpness (`21.1`) of ALL 7 ARMS**, rendering razor-sharp cel linework & 4 crisp golden swords!
+      - **★ NEW B (`5s Quality Graft`: `3.91 MB R1 M=0` → `21 MB LX8s R4` Pass 1 → `21 MB LX8s R4` Pass 2, `74×` smaller):** Pass 1 runs **`2.09×` faster than Full Pika (`11.4s`)**, completely **cures Full LightX2V's anatomy melt**, and hits the **HIGHEST Temporal Coherence (`tCos = 0.928`)** & **HIGHEST Choreography Keep (`0.916`)**!
+      - **★ NEW C (Same-Seed Spatial Basins `c0` vs `c7` + DeRoPE Survival):** On the exact same seed `s20260813`, `c0` (back view, high inverted cartwheel) vs `c7` (front view, horizontal ring) BOTH sharpen cleanly through DeRoPE (`+12% / +7% bLap`, `c7` finishes full DeRoPE in **`52.0s` — faster than `1.96 GB` Full Pika `55.1s`**!) while **amplifying basin separation `1.17×` (`DINO 12.47 -> 14.58`, `PatD 45.54 -> 44.18`)**!
+    - **`knight_sword_arc` (35mm live-action spinning overhead slash, `s6001`):**
+      - `Base 25s` Reference: `240.8s` (`BurstLap 13.6 -> 15.9, +16%`).
+      - **★ NEW B (`5s Quality Graft -> 21 MB LX8s R4` DeRoPE):** Pass 1 (`10.3s`, **`2.29×` faster** than Full Pika `23.6s`!) unleashes **`+51%` more slash motion (`4.91` vs `3.25`, `PkMot 9.94` vs `6.82`)**, heavily smearing Pass 1 (`bLap 14.0`); **`21 MB LX8s R4` Pass 2 DeRoPE snaps every single smeared frame crisp (`+16%` `bLap 16.2`, HIGHEST `tCos = 0.938`, HIGHEST `Keep = 0.926`!)** — overturning `MOTION_LAB.md`'s finding that LightX2V cannot be used inside DeRoPE!
+      - **★ NEW C (Same-Seed Basins `c0` vs `c7`):** Opposite clockwise vs counter-clockwise cloak sweeps retain **`97%` spatial layout diversity (`PatD 44.69 -> 43.51`, `DINO 11.42 -> 7.97`)** while sharpening (`+7% / +4%`) and boosting `tCos` (`0.934 / 0.915`). *(Honest catch: `c0` DeRoPE added a faint background silhouette in the distant mist.)*
+  - **Review UI Upgrade:** Shipped **Tab 2: `🎬 Temporal DeRoPE Video A/B (Synced Slow-Mo)`** in `review_deck.html` (`46` suites, `3,056` tiles + `34` verified MP4s, `missing=0`) backed by Range-capable `HTTP 206` `serve_review_deck.py` on `:8780` (`0.15×/0.25×/0.5×/1×` synced 2-up/3-up playback, `-1f/+1f` stepping, Loop Peak Burst, Oracle Heatmap presets, and audio switch).
