@@ -38,6 +38,7 @@ WORKFLOWS = [
     ("zimage_4s", "dials_zimage_2d_spatial_basins_api.json", "Z-Image 6.15B 4s + 2D Spatial Basins (1.19s!)"),
     ("ltx25_av", "dials_ltx25_joint_av_basins_api.json", "LTX-2.5 22B 49f Joint AV Basins (Video + Audio)"),
     ("qwen21_2d", "dials_qwen21_2d_spatial_basins_api.json", "Qwen-Image 2.1 32-Blk Zero-Shift + 2D Spatial Basins"),
+    ("flux2_klein", "dials_flux2_klein_hybrid_2d_basins_api.json", "FLUX.2-Klein-9B Hybrid Double+Single 2D Spatial Basins"),
 ]
 
 
