@@ -185,44 +185,45 @@ def main():
         ]:
             tag = f"partA_{pk}_{ck}"
             print(f"\n--- Running {tag} (1280x704 x 73f) ---")
-            init_lat, actual_len = _empty_av_latent(1280, 704, 73)
-            p1_lat, t1 = run_sampler(mp1, conds_vid[pk], init_lat, pinfo["seed_p1"], "euler", s1_4s)
-            mm.unload_all_models()
-            mm.soft_empty_cache()
-            p1_imgs_t, u8_p1, p1_aud = decode_av(p1_lat)
-            e33.write_mp4(u8_p1, p1_aud, vid_dir / f"{tag}_normal.mp4", fps=24)
+            with torch.no_grad():
+                init_lat, actual_len = _empty_av_latent(1280, 704, 73)
+                p1_lat, t1 = run_sampler(mp1, conds_vid[pk], init_lat, pinfo["seed_p1"], "euler", s1_4s)
+                mm.unload_all_models()
+                mm.soft_empty_cache()
+                p1_imgs_t, u8_p1, p1_aud = decode_av(p1_lat)
+                e33.write_mp4(u8_p1, p1_aud, vid_dir / f"{tag}_normal.mp4", fps=24)
 
-            hold_map, _, _, _, _, _ = n_oracle.read(
-                samples=p1_lat, length=actual_len, q=0.75, d_max=4, ramp=True, preset="custom", bridge=8,
-            )
-            smeared_imgs, hold_used, dil_f, _ = n_smear.smear(
-                images=p1_imgs_t, dilation=4, hold_map=hold_map, expand_to_end=True,
-            )
-            smeared_aud = n_asmear.smear(audio=p1_aud, hold_map=hold_used, fps=24)[0]
-            mm.unload_all_models()
-            mm.soft_empty_cache()
-            gc.collect()
-            dil_vlat = vae_enc_node.encode(vae=vvae, pixels=smeared_imgs)[0]
-            dil_alat = n_aud.VAEEncodeAudio.execute(audio=smeared_aud, vae=avae).result[0]
-            v2v_lat = n_v2v.build(
-                samples=dil_vlat, audio_latent=dil_alat,
-                audio_mode="follow the original performance (0.5)", audio_strength=0.5,
-            )[0]
-            del smeared_imgs, smeared_aud, dil_vlat, dil_alat
-            mm.unload_all_models()
-            mm.soft_empty_cache()
-            p2_lat, t2 = run_sampler(m_pika_r4_0hook, conds_vid[pk], v2v_lat, pinfo["seed_p2"], "lcm", s2_pika)
-            mm.unload_all_models()
-            mm.soft_empty_cache()
-            p2_dil_t, _, p2_dil_aud = decode_av(p2_lat)
-            rec_imgs_t = n_recover.recover(images=p2_dil_t, hold_map=hold_used)[0]
-            rec_aud = n_arecover.recover(
-                audio=p2_dil_aud, hold_map=hold_used, fps=24,
-                reference=p1_aud, reference_mix=1.0,
-                audio_source="keep the original performance (safe default)",
-            )[0]
-            u8_p2 = (rec_imgs_t.detach().float().cpu().numpy() * 255.0).round().clip(0, 255).astype(np.uint8)
-            e33.write_mp4(u8_p2, rec_aud, vid_dir / f"{tag}_derope.mp4", fps=24)
+                hold_map, _, _, _, _, _ = n_oracle.read(
+                    samples=p1_lat, length=actual_len, q=0.75, d_max=4, ramp=True, preset="custom", bridge=8,
+                )
+                smeared_imgs, hold_used, dil_f, _ = n_smear.smear(
+                    images=p1_imgs_t, dilation=4, hold_map=hold_map, expand_to_end=True,
+                )
+                smeared_aud = n_asmear.smear(audio=p1_aud, hold_map=hold_used, fps=24)[0]
+                mm.unload_all_models()
+                mm.soft_empty_cache()
+                gc.collect()
+                dil_vlat = vae_enc_node.encode(vae=vvae, pixels=smeared_imgs)[0]
+                dil_alat = n_aud.VAEEncodeAudio.execute(audio=smeared_aud, vae=avae).result[0]
+                v2v_lat = n_v2v.build(
+                    samples=dil_vlat, audio_latent=dil_alat,
+                    audio_mode="follow the original performance (0.5)", audio_strength=0.5,
+                )[0]
+                del smeared_imgs, smeared_aud, dil_vlat, dil_alat
+                mm.unload_all_models()
+                mm.soft_empty_cache()
+                p2_lat, t2 = run_sampler(m_pika_r4_0hook, conds_vid[pk], v2v_lat, pinfo["seed_p2"], "lcm", s2_pika)
+                mm.unload_all_models()
+                mm.soft_empty_cache()
+                p2_dil_t, _, p2_dil_aud = decode_av(p2_lat)
+                rec_imgs_t = n_recover.recover(images=p2_dil_t, hold_map=hold_used)[0]
+                rec_aud = n_arecover.recover(
+                    audio=p2_dil_aud, hold_map=hold_used, fps=24,
+                    reference=p1_aud, reference_mix=1.0,
+                    audio_source="keep the original performance (safe default)",
+                )[0]
+                u8_p2 = (rec_imgs_t.detach().float().cpu().numpy() * 255.0).round().clip(0, 255).astype(np.uint8)
+                e33.write_mp4(u8_p2, rec_aud, vid_dir / f"{tag}_derope.mp4", fps=24)
 
             print(f"  [{tag}] P1={t1:.1f}s | P2={t2:.1f}s ({dil_f}f) | Total={t1+t2:.1f}s")
             part_a_hd[pk]["arms"][ck] = {
