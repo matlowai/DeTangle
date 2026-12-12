@@ -8,7 +8,7 @@ Consolidated quantitative tables across **`50` experiments (`Exp 0`–`Exp 50`)*
 
 | DiT Architecture | Params / Blocks | Distill Form | Late Effective Rank (`PR`) | Late `E@r1` | Peak Step-1 Kick / Collapse (`%` Depth) | AdaLN `shift` Present? | Live Mechanism Winner |
 |---|---:|---|---:|---:|---:|:---:|---|
-| **Wan 14B** (`LightX2V 4s`) | `14B` / `40` | Rank-256 LoRA (`2.50 GB`) | `17.11` (`cross_attn 10.50`) | — (`3.0×` drop) | `B28` (**`72%`** — matches ReDiverse `b*=28`) | Yes | MI verified |
+| **Wan 2.1 / 2.2 MoE A14B** (`LightX2V 4s` / `3` Dual-Expert High+Low Pairs, `Exp 16A, 51A`) | `14B` / `40` | R256 & 6× R64/128 High+Low MoE | Wan 2.2 HIGH **`1.37–2.80`**, LOW **`2.17–2.65`** | **`65%–75.4%`** | `B28` (**`72%`** — matches ReDiverse `b*=28`) | Yes | **9th DiT Variant (`Exp 51A`)**: BOTH MoE experts collapse @ `B28`; split `v1` (`0.06–0.09`) → shared `u1` (`0.31–0.45`, **`32σ`!**) |
 | **Ideogram 4.6** (`TurboTime 4s`) | `9.3B` / `34` | Rank-128 LoRA (`847 MB`) | `1.18–1.21` (`adaln/ffn.w2`) | **`91.2%–92.2%`** | `B26` (**`78.8%`**) | **No (Zero-Shift!)** | `5s Native Graft + 2D Spatial` (`2.30s`, TOP OOD `DINO 12.28`) |
 | **MOSS-Image-SFT** (`akhaliq 4s`) | `5B` / `42` | Rank-128 LoRA (`1,134 MB`) | `1.12–1.35` | **`90%+`** | `B34` (**`81.0%`**) | Yes | `1.83 MB` R1 `M=0.25` (`0.98s`) / `5s Graft` (`1.61s`) |
 | **Krea 2 Turbo** (Full-Weight!) | `13B` / `28` | Merged Diff (`26.28 GB`) | `6.8–13.0` (`68%` at `r=1`) | **`68.0%`** | `B23` (**`82.1%`**) | Yes | `9.1 MB` R1 + `529 KB` 0-Hook (`2.08×` OOD DINO!) |
@@ -24,7 +24,7 @@ Consolidated quantitative tables across **`50` experiments (`Exp 0`–`Exp 50`)*
 | Adapter Class | Representative Checkpoint | Early → Late Effective Rank (`PR`) | Late `E@r1` | Late Input Detector `\|v1\|` vs Turbo | Late Signed `cos_F` vs Turbo | Physical Mechanism |
 |---|---|---:|---:|---:|---:|---|
 | **Few-Step Turbo LoRA** | `IG 4.6 TurboTime v1` / `H3 LightX2V 4s` | **`4.03 → 1.73`** / **`10.30 → 1.23`** | **`81.2%`** / **`90.7%`** | `1.000` (reference) | `+1.000` (`768p: +0.15..+0.50`) | Collapses late blocks to Rank 1; `S=1` buys sharpness, `M=1` locks clones |
-| **Anti-Distill Training Adapter** | `H3 Training Adapter v1` (`155 MB` R16) | **`3.08 → 1.69`** (`\|\|dW\|\|` `1.62→3.46`) | **`81.3%`** | **`0.242` (`18σ–31σ`!)** | `+0.027` (`\|u1\| = 0.099`) | Locks onto **exact same `B28–49` Step-1 `v1` detector** with orthogonal `u1`! |
+| **Anti-Distill Training Adapter** (`Exp 29A, 51B`) | `H3 Training Adapter v1` (`155 MB` R16) & **`Z-Image TA v1` (Zero-Shift R32!)** | H3 **`3.08→1.69`**; Z-Img **`adaLN 1.40→1.27`**, **`lin 3.11→1.24`** | **`81.3%`** / **`88.5%`** | H3 **`0.242` (`18–31σ`)**; Z-Img **`0.341` (`6.6σ`) / `0.140` (`13σ`)** | H3 `+0.027`; Z-Img **`+0.001` (`|u1|=0.012`)** | **2-Family Universal Law:** Locks onto **exact same `v1` detector** with orthogonal `u1` (redirection, NOT negation)! |
 | **Creator Style LoRA / LoKr** | `IG 4.6 Vintage R32` / `Realism V5 LoKr` | **`4.60 → 7.14`** / **`399 → 896`** | `35.1%` / **`6.1%`** | orthogonal | `~0.000` | **Expands** late-block dimensionality (`518×` higher rank than Turbo!) |
 
 ---

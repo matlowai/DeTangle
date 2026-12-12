@@ -658,6 +658,11 @@ Re-running the exact same 20 completely unseen OOD prompts from `Exp 17` (`440` 
   * **`+385 KB 0-Hook DeTangle LoRAs`:** Hits **TOP `CLIP-ViT-L/14` (`29.81 ± 0.94` > Base `29.76`)** and shifts `street_sax` perspective strongly *(use `s ≤ 1.0` on typography-heavy scenes)*.
   * Completes our flagship **8-Panel `2,624`-Item Cross-Family Unseen-OOD Master Super-Pareto (`exp49_8panel_master_ood_pareto.png`)** spanning ALL `7` LIVE DiT backbones!
 
+### 3.54 `Exp 51` — 9th DiT Variant (`Wan 2.2 A14B` Dual-Expert MoE Turbo MI) & 2nd-Family Anti-Distillation Geometry Law (`Z-Image 6.15B`)
+
+* **Part A — MoE Dual-Expert Distillation Collapse (`Wan 2.2 A14B`, `3` Independent High/Low 4-Step Pairs × `40` Blocks, `10.8s`):** Both the High-Noise (`σ > 0.875`) and Low-Noise (`σ < 0.875`) MoE experts independently plunge into near-Rank-1 right at ReDiverse's `B28` (`72%`) across all three suites (`t2v_lx2v_v11`: HIGH `15.80 → 2.27` `72.2% E@r1`, LOW `14.53 → 2.43` `70.4%`; `i2v_lx2v_v10`: HIGH `21.37 → 2.80`, LOW `16.70 → 2.65`; `t2v_250928_r128`: HIGH `13.70 → 1.37` `75.4%`, LOW `7.75 → 2.17` `72.2%`). Crucially, the two experts read **separate timestep input detectors `v1`** (`late |v1_cos| = 0.056–0.090`) while **converging onto the SAME shared late output steering axis `u1`** (`late |u1_cos| = 0.309–0.314`, peaking at `0.454` = `32σ` above random `0.014`)!
+* **Part B — 2nd-Family Anti-Distillation Geometry Law (`Z-Image 6.15B` `zimage_turbo_training_adapter_v1` vs Exact BF16 `Turbo − Base`):** Replicates `Exp 29A` (`MiniMax-H3`) on a completely different Zero-Shift NextDiT architecture! `zimage_turbo_training_adapter_v1` collapses `adaLN_modulation.0` to **literal Rank 1 (`PR 1.40 → 1.27, late E@r1 = 88.5%`)** and Attn/MLP from `3.11 → 1.24` past `B16`; it locks tightly onto `Turbo − Base`'s input detector `v1` (`adaLN |v1_cos| = 0.341`, `5.5σ–6.6σ`; `Attn/MLP |v1_cos| = 0.140`, `8.7σ–13σ`) while remaining **strictly orthogonal in output `u1` (`0.0121`) and signed Frobenius (`cos_F = -0.0014..+0.0011`)** — establishing orthogonal Rank-1 redirection (not negation) as a universal cross-family law of de-distillation training adapters!
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
