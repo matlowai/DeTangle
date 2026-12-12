@@ -35,6 +35,9 @@ WORKFLOWS = [
     ("krea2", "dials_krea2_turbo_unclamp_micro_basins_api.json", "13B Krea 2 (31 MB R4 M=0.25 + Dual Basins)"),
     ("ig46", "dials_ig46_native_graft_5s_basins_api.json", "Ideogram 4.6 5s Native Graft (26.5 MB R4 -> Native + Dual Basins)"),
     ("h3_img_4mp", "dials_h3_image_4mp_9mp_basins_api.json", "MiniMax-H3-Image Native 4MP/9.44MP (Spatial Basins s=1.6)"),
+    ("zimage_4s", "dials_zimage_2d_spatial_basins_api.json", "Z-Image 6.15B 4s + 2D Spatial Basins (1.19s!)"),
+    ("ltx25_av", "dials_ltx25_joint_av_basins_api.json", "LTX-2.5 22B 49f Joint AV Basins (Video + Audio)"),
+    ("qwen21_2d", "dials_qwen21_2d_spatial_basins_api.json", "Qwen-Image 2.1 32-Blk Zero-Shift + 2D Spatial Basins"),
 ]
 
 
@@ -60,9 +63,13 @@ def build_node_registry(comfy_root: Path, dials_nodes):
     import comfy_extras.nodes_custom_sampler as n_cs
     import comfy_extras.nodes_audio as n_aud
     import comfy_extras.nodes_video as n_vid
+    import comfy_extras.nodes_model_advanced as n_adv
+    import comfy_extras.nodes_lt as n_lt
+    import comfy_extras.nodes_lt_audio as n_lta
+    import comfy_extras.nodes_qwen as n_qwen
 
     reg = dict(core_nodes.NODE_CLASS_MAPPINGS)
-    for mod in (n_flux, n_sd3, n_h3, n_ig4, n_cs, n_aud, n_vid):
+    for mod in (n_flux, n_sd3, n_h3, n_ig4, n_cs, n_aud, n_vid, n_adv, n_lt, n_lta, n_qwen):
         for attr in dir(mod):
             obj = getattr(mod, attr)
             if isinstance(obj, type) and hasattr(obj, "define_schema"):
@@ -113,6 +120,8 @@ def execute_api_graph(api_graph: dict, registry: dict, out_dir: Path, tag: str):
         if cls_name == "SaveImage":
             imgs = kwargs["images"]  # [B, H, W, C] float 0..1
             arr = (imgs[0].detach().float().cpu().numpy() * 255.0).round().clip(0, 255).astype(np.uint8)
+            if arr.ndim == 3 and arr.shape[-1] == 4:
+                arr = arr[..., :3]
             im = Image.fromarray(arr)
             im.save(out_dir / f"{tag}.jpg", quality=92)
             saved_preview = im
