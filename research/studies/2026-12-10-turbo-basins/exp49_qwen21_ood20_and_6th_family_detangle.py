@@ -185,9 +185,11 @@ def main():
         def _mk_mlp(bi):
             def _hk(_mod, inp, _out):
                 h = inp[0][0].detach().float()  # [L_tot, 12288]
-                # 1024px latent for Qwen-Image 2.1: H_lat=W_lat=32 -> 1024 tokens (or 64x64=4096); take exact tail hw!
+                # Skip Qwen-Image 2.1 prefix_cache text-only pass (L < hw); record only image tokens!
                 hw = cal_conds["beach"][2][-2] * cal_conds["beach"][2][-1]
-                img_h = h[-hw:] if h.shape[0] >= hw else h
+                if h.shape[0] < hw:
+                    return
+                img_h = h[-hw:]
                 pooled = spatial_pool_4x4(img_h).cpu()
                 (cap_H_s1 if cur_step[0] == 0 else cap_H_lt)[bi].append(pooled)
             return _hk
