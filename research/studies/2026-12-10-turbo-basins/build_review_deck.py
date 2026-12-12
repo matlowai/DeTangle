@@ -2133,6 +2133,92 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
                 "default_b": "r0",
             })
 
+    # Exp 45: Z-Image Early vs Late 0-Hook (Sandwich RMSNorm Discovery) + Style Coexistence & Triple-Stack + 16:9 / 2K!
+    e45_sum = load_json_safe(out_root / "exp45_zimage_early_detangle_style_2k/exp45_summary.json")
+    if e45_sum and (out_root / "exp45_zimage_early_detangle_style_2k/tiles/partB_ink_hatching_triple_beach_s5001.jpg").is_file():
+        e45b_meta = [
+            ("oracle_25s_style", "25s Base + Style (Oracle, 14.2s)", "reference"),
+            ("turbo_8s_style", "8s Turbo + Style (2.4–2.9s, crushed style)", "baseline"),
+            ("graft_8s_style", "★ 8s Native Graft + Style (4.2–4.5s, -21–24% drift!)", "winner"),
+            ("triple_8s_style", "★ Z-Image Triple-Stack (+2D Basins, 3.9s, +81% DINO!)", "winner"),
+        ]
+        e45b_arms, e45b_imgs = [], {}
+        st_ink = e45_sum.get("part_b_style_coexistence", {}).get("ink_hatching", {})
+        for ak, lbl, grp in e45b_meta:
+            r = st_ink.get(ak, {})
+            e45b_arms.append({
+                "arm": ak, "label": lbl, "group": grp,
+                "desc": f"{r.get('s_per_img',0):.2f}s | CLIP {r.get('clip_score',0):.2f} | DINO {r.get('dino_div',0):.2f} | LumD {r.get('lum_div',0):.1f} | vsOracle {r.get('vs_oracle',0):.1f}",
+                "speed": r.get("s_per_img", 0), "clip": r.get("clip_score", 0), "dino": r.get("dino_div", 0), "vso": r.get("vs_oracle", 0),
+            })
+        e45b_prompts = []
+        fk_map = {"oracle_25s_style": "oracle", "turbo_8s_style": "turbo", "graft_8s_style": "graft", "triple_8s_style": "triple"}
+        for skey, slbl in (("ink_hatching", "1NK H4TCH1NG"), ("grainscape", "Grainscape Film")):
+            for pk, pn in (("beach", "Sunset Beach"), ("clockmaker", "Clockmaker"), ("cafe_sign", "Cafe Sign")):
+                pid = f"{skey}__{pk}"
+                e45b_imgs[pid] = {}
+                for ak, _, _ in e45b_meta:
+                    e45b_imgs[pid][ak] = {f"s{sd}": f"exp45_zimage_early_detangle_style_2k/tiles/partB_{skey}_{fk_map[ak]}_{pk}_s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
+                e45b_prompts.append({"id": pid, "name": f"{slbl} · {pn}", "sheet": f"exp45_zimage_early_detangle_style_2k/exp45b_zimage_style_{skey}_{pk}.jpg"})
+        suites.append({
+            "id": "zimage_exp45b_style_triple_stack",
+            "model": "Z-Image (6.15B Zero-Shift)",
+            "exp_class": "Basins & 2D Depth",
+            "title": "Exp 45B · ★ Z-Image Style Coexistence & Creator Triple-Stack (1NK H4TCH1NG & Grainscape @ 0.85!)",
+            "subtitle": "On 1NK H4TCH1NG, 8s Native Graft cuts style drift -20.6% (vsOra 36.8->29.2) & hits TOP CLIP 30.60, while Z-Image Triple-Stack (+2D Basins, 3.94s, 3.6× faster than 25s Oracle) explodes DINO +80.6% (12.0->21.7) & LumD +50.6%!",
+            "aspect": "1/1",
+            "col_label": "Seed",
+            "cols": [{"id": f"s{sd}", "label": f"Seed {sd}"} for sd in (5001, 5002, 5003, 5004)],
+            "prompts": e45b_prompts,
+            "metric_cols": [["speed","s/img ↓",2,True],["clip","CLIP ↑",2,False],["dino","DINO ↑",2,False],["vso","vsOracle ↓",1,True]],
+            "arms": e45b_arms,
+            "images": e45b_imgs,
+            "default_a": "triple_8s_style",
+            "default_b": "turbo_8s_style",
+        })
+
+        e45c_meta = [
+            ("base_8s", "Z-Image Turbo 8s Base (5.8s @ 2K)", "baseline"),
+            ("early_res_c0", "★ 1024px Early Spatial c0 (---, LumD 43.8 @ 2K!)", "winner"),
+            ("early_res_c7", "★ 1024px Early Spatial c7 (+++, spotless 1:1!)", "winner"),
+            ("early_0hook_c0", "331KB Early 0-Hook c0 (-2.5, RMSNorm clamped)", "control"),
+            ("early_0hook_c7", "331KB Early 0-Hook c7 (+2.5, RMSNorm clamped)", "control"),
+        ]
+        e45c_arms, e45c_imgs = [], {}
+        r2k = e45_sum.get("part_c_resolution_scaling", {}).get("2k_1536x1536", {})
+        for ak, lbl, grp in e45c_meta:
+            e45c_arms.append({
+                "arm": ak, "label": lbl, "group": grp,
+                "desc": f"2K 1:1 CropLap {r2k.get('crop_lap_1to1',{}).get(ak,0):.1f}",
+                "lap": r2k.get("crop_lap_1to1", {}).get(ak, 0),
+            })
+        for pk, pn in (("beach", "Sunset Beach Woman"), ("clockmaker", "Clockmaker")):
+            e45c_imgs[pk] = {}
+            for ak, _, _ in e45c_meta:
+                e45c_imgs[pk][ak] = {
+                    "w16x9": f"exp45_zimage_early_detangle_style_2k/tiles/partC_16x9_1344x768_{ak}_{pk}.jpg",
+                    "sq2k": f"exp45_zimage_early_detangle_style_2k/tiles/partC_2k_1536x1536_{ak}_{pk}.jpg",
+                }
+        suites.append({
+            "id": "zimage_exp45c_16x9_2k",
+            "model": "Z-Image (6.15B Zero-Shift)",
+            "exp_class": "Basins & 2D Depth",
+            "title": "Exp 45C · Z-Image Zero-Shot 16:9 (1344×768) & 2K (1536×1536) Resolution-Agnostic Basins",
+            "subtitle": "1024px Early Spatial Basins transfer cleanly to 16:9 (2.5s, LumD 24.7) & 2K (5.8s, LumD 43.8, PatD 51.6) with 100% photographic 1:1 detail; early w2 0-Hook LoRAs expose NextDiT post-MLP ffn_norm2 RMSNorm self-clamping!",
+            "aspect": "1/1",
+            "col_label": "Resolution",
+            "cols": [{"id": "w16x9", "label": "16:9 (1344×768)"}, {"id": "sq2k", "label": "2K (1536×1536)"}],
+            "prompts": [
+                {"id": "beach", "name": "89-Word Sunset Beach Woman (s5001)", "sheet": "exp45_zimage_early_detangle_style_2k/exp45c_zimage_2k_1to1_crops.jpg"},
+                {"id": "clockmaker", "name": "65-Word Clockmaker (s5001)", "sheet": "exp45_zimage_early_detangle_style_2k/exp45c_zimage_2k_1to1_crops.jpg"},
+            ],
+            "metric_cols": [["lap","2K 1:1 Lap",1,False]],
+            "arms": e45c_arms,
+            "images": e45c_imgs,
+            "default_a": "early_res_c0",
+            "default_b": "early_res_c7",
+        })
+
     # Exp 47: 7th LIVE DiT Family — Qwen-Image 2.1 (32-Block Zero-Shift Single-Stream int8_convrot)
     e47_sum = load_json_safe(out_root / "exp47_qwen21_live_basins/exp47_summary.json")
     if e47_sum and (out_root / "exp47_qwen21_live_basins/tiles/seed_qwen21_base_beach_s5001.jpg").is_file():
@@ -2266,6 +2352,13 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp48_all9_wf", "All 7 LIVE DiT Families", "Unseen OOD & Live Nodes", "Exp 48 · ★ ALL 9/9 Shipped ComfyUI Workflows Verified Live Across 7 DiT Families (PASS!)", "q15_workflow_smoke/q15_all9_workflows_verified.jpg", "Every single shipped workflow executed live end-to-end on GPU 1: MOSS 4s/5s, H3 Video, 13B Krea 2, IG 4.6, H3-Image 4MP, Z-Image 4s (1.09s!), LTX-2.5 22B Joint AV, & Qwen-Image 2.1!"),
+        ("exp48_7panel", "All 7 LIVE DiT Families", "Unseen OOD & Live Nodes", "Exp 48 · ★ 7-Panel 2,384-Item Cross-Family Unseen OOD Master Super-Pareto (95% Bootstrap CIs)", "exp48_phase9_workflows_and_pareto/exp48_7panel_master_ood_pareto.png", "All 7 LIVE DiT Backbones on one figure: MOSS 5B, IG 4.6, H3-Image 4MP, 13B Krea 2, 6B Z-Image, H3 39f Video, & LTX-2.5 22B 49f AV!"),
+        ("exp45a_zi_bch", "Z-Image (6.15B Zero-Shift)", "Zero-Hook DeTangle", "Exp 45A · NextDiT Sandwich-RMSNorm Proof (Early 0-Hook vs Explicit Residual — Beach)", "exp45_zimage_early_detangle_style_2k/exp45a_zimage_early_vs_late_detangle_beach.jpg", "Early B04/06/08 w2 LoRAs hit spatial R²=0.96 & 11.1x silencing yet saturate live (DINO 0.8) due to NextDiT post-MLP ffn_norm2 RMSNorm self-clamping, while explicit Step-1 residual hits DINO 8.43 & LumD 30.5!"),
+        ("exp45b_zi_mi", "Z-Image (6.15B Zero-Shift)", "8-Family MI", "Exp 45B-1 · 8th DiT Family Z-Image 3-Style-LoRA Spectral MI Atlas (PR 3.4–4.4 → 1.6–2.0!)", "exp45_zimage_early_detangle_style_2k/exp45b_zimage_style_spectral_mi.png", "All 3 Z-Image style LoRAs (Grainscape, 1NK H4TCH1NG, Storybook) collapse late (Late E@r1 77.8%–84.4%) above Turbo adaLN 46.0%!"),
+        ("exp45b_zi_ink", "Z-Image (6.15B Zero-Shift)", "Basins & 2D Depth", "Exp 45B · ★ Z-Image Style Coexistence & Triple-Stack (1NK H4TCH1NG @ 0.85, Cafe Sign)", "exp45_zimage_early_detangle_style_2k/exp45b_zimage_style_ink_hatching_cafe_sign.jpg", "8s Native Graft cuts style drift -20.6% (vsOra 36.8->29.2) & hits TOP CLIP 30.60; Triple-Stack (+2D Basins, 3.94s) explodes DINO +80.6% & LumD +50.6%!"),
+        ("exp45b_zi_grn", "Z-Image (6.15B Zero-Shift)", "Basins & 2D Depth", "Exp 45B · ★ Z-Image Style Coexistence & Triple-Stack (Grainscape Film @ 0.85, Beach)", "exp45_zimage_early_detangle_style_2k/exp45b_zimage_style_grainscape_beach.jpg", "8s Graft & Triple-Stack (3.87s) cut vsOracle -23.5% (58.7->44.9/46.1), beat over-baked Oracle CLIP by +3.15, & lift DINO +25% & LumD +25.7%!"),
+        ("exp45c_zi_2k", "Z-Image (6.15B Zero-Shift)", "Basins & 2D Depth", "Exp 45C · Z-Image Zero-Shot 2K (1536×1536) True 1:1 512px Crops (Spotless!)", "exp45_zimage_early_detangle_style_2k/exp45c_zimage_2k_1to1_crops.jpg", "1024px Early Spatial Basins transfer zero-shot to 2K (5.8s, LumD 43.8, PatD 51.6) with 100% photographic 1:1 sharpness!"),
         ("exp46a_hd_sw", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 46A · ★ Native HD 1280×704 (768p) Same-Seed Spatial Basins × DeRoPE — Swordswoman (+22.3% bLap, 1.04× PatD!)", "exp46_hd768p_basins_and_9mp_s125/exp46a_hd768p_basins_derope_swordswoman_cartwheel.jpg", "Same seed (s20260813) at native HD 768p: c0 holds twin-blade stance (+22.3% bLap, tCos 0.932) while c7 executes an inverted high-kick flip (+19.2% bLap, tCos 0.923; PatD survival 38.33->39.99 = 1.043x)!"),
         ("exp46a_hd_kn", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 46A · ★ Native HD 1280×704 (768p) Same-Seed Spatial Basins × DeRoPE — Knight Slash (0.94× DINO, 1.08× PatD!)", "exp46_hd768p_basins_and_9mp_s125/exp46a_hd768p_basins_derope_knight_sword_arc.jpg", "Same seed (s6001) at native HD 768p: c0 (+11.6% bLap, tCos 0.853->0.901) vs c7 opposite crimson-cloak sweep (+15.6% bLap, tCos 0.858->0.918; DINO survival 0.941x, PatD 1.083x)!"),
         ("exp46b_9mp_f", "MiniMax-H3-Image (Native 6s PDD)", "Unseen OOD & Live Nodes", "Exp 46B · ★ Calibrated 9.44 MP (3072×3072) Unseen-6 SPATIAL Sweet Spot (s=1.20 vs s=1.40)", "exp46_hd768p_basins_and_9mp_s125/exp46b_h3img_9mp_s12_s14_full.jpg", "SPATIAL s=1.20 swings all 6 unseen 9.44 MP scenes massively (DINO 20.73, PatD 60.76, LumD 96.51) in 8.05s with letter-perfect BOULANGERIE 1924!"),
