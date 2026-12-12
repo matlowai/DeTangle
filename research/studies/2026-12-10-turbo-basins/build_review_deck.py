@@ -1661,6 +1661,48 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "graft5s_lx8r4_basin",
         })
 
+    # ==================== EXP 39: 13B KREA 2 20-PROMPT UNSEEN OOD PARETO ====================
+    e39_sum = load_json_safe(out_root / "exp39_krea2_ood20_pareto/exp39_summary.json")
+    if e39_sum and (out_root / "exp39_krea2_ood20_pareto/images").is_dir():
+        e39_meta = [
+            ("krea2_full_26GB", "26.3 GB Full Turbo (int8)", "baseline"),
+            ("krea2_r1_9MB", "9.1 MB Extracted R1 (2,888×)", "winner"),
+            ("krea2_r4_31MB_M025", "31.0 MB R4 M=0.25 (847×)", "winner"),
+            ("krea2_r4_M025_2dbasin", "31.0 MB R4 M=0.25 + 2D Basins", "winner"),
+            ("krea2_r1_detangle529", "★ 9.1 MB R1 + 529KB 0-Hook LoRAs (2.08× DINO!)", "winner"),
+        ]
+        e39_arms, e39_imgs = [], {}
+        for ak, lbl, grp in e39_meta:
+            r = e39_sum.get(ak, {})
+            e39_arms.append({
+                "arm": ak, "label": lbl, "group": grp,
+                "desc": f"{r.get('sec_per_img',0):.2f}s | CLIP {r.get('clip_score',0):.2f} | DINO {r.get('dino_div',0):.2f} | PatD {r.get('patch_div',0):.1f} | LumD {r.get('lum_div',0):.1f}",
+                "clip": r.get("clip_score", 0), "dino": r.get("dino_div", 0),
+                "pat": r.get("patch_div", 0), "lum": r.get("lum_div", 0), "lap": r.get("lap_rms", 0),
+            })
+        for pk, _ in UNSEEN_PROMPTS:
+            e39_imgs[pk] = {}
+            for ak, _, _ in e39_meta:
+                e39_imgs[pk][ak] = {
+                    f"s{sd}": f"exp39_krea2_ood20_pareto/images/{ak}__{pk}__s{sd}.jpg"
+                    for sd in (9101, 9102, 9103, 9104)
+                }
+        suites.insert(3, {
+            "id": "krea2_exp39_ood20",
+            "model": "Krea 2 (13B Full-Weight)",
+            "exp_class": "Unseen OOD & Live Nodes",
+            "title": "Exp 39 · 13B Krea 2 20 Completely Unseen OOD Prompts Pareto (400 Renders, 2.08× DINO!)",
+            "subtitle": "9.1 MB R1 (2,888× smaller) lifts DINO +82% (10.08->18.33); +529 KB Zero-Hook DeTangle LoRAs (3.16s, 0 hooks!) MORE THAN DOUBLES DINO (20.93, 2.08×!) with zero extra CLIP cost & letter-perfect BOULANGERIE 1924!",
+            "aspect": "1/1",
+            "cols": [{"id": "s9101", "label": "s9101"}, {"id": "s9102", "label": "s9102"}, {"id": "s9103", "label": "s9103"}, {"id": "s9104", "label": "s9104"}],
+            "prompts": [{"id": pk, "name": pn, "sheet": "exp39_krea2_ood20_pareto/exp39_krea2_unseen6_showcase_s9101.jpg"} for pk, pn in UNSEEN_PROMPTS],
+            "metric_cols": [["clip", "CLIP ↑", 2, False], ["dino", "DINO ↑", 2, False], ["pat", "PatD ↑", 1, False], ["lum", "LumD ↑", 1, False], ["lap", "Lap ↑", 1, False]],
+            "arms": e39_arms,
+            "images": e39_imgs,
+            "default_a": "krea2_full_26GB",
+            "default_b": "krea2_r1_detangle529",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -1709,6 +1751,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp39_show", "Krea 2 (13B Full-Weight)", "Unseen OOD & Live Nodes", "Exp 39 · 13B Krea 2 6 Unseen OOD Prompts Eyeball Showcase (9.1 MB R1 + 529KB 0-Hook = 2.08× DINO!)", "exp39_krea2_ood20_pareto/exp39_krea2_unseen6_showcase_s9101.jpg", "400 OOD renders: 9.1 MB R1 (2,888x smaller!) lifts DINO +82% (18.33), +529 KB 0-Hook LoRAs hits 20.93 (2.08x!) at 3.16s, and 31 MB R4 M=0.25 lifts LumD +40% (54.26)!"),
         ("exp38_pareto", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 38 · MiniMax-H3 Video 12-Prompt Unseen OOD Pareto (192 39f Clips, 95% Bootstrap CI!)", "exp38_h3_video_ood12_pareto/exp38_h3_video_ood12_pareto.png", "5s Graft -> 21 MB LX8s R4 + Spatial Basin (77x smaller!) beats 1.96 GB Full Pika on CLIP (28.21), DINO (+14%), sharpness (15.48) & +28% motion; 21 MB Pika R4 M=0 hits +44% DINO (23.44)!"),
         ("exp38_show", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 38 · MiniMax-H3 Video 6 Unseen OOD Prompts Eyeball Showcase (Seed s9601)", "exp38_h3_video_ood12_pareto/exp38_h3_video_ood6_showcase_s9601.jpg", "Cinema-grade Prague violinist, blacksmith forge, emerald surfer, Highlands steam viaduct, desert rally & sunlit ballerina across all 4 arms."),
         ("exp37a_mi", "All 5 Families", "6-Family MI", "Exp 37A · 7th DiT Family (LTX-2.5 22B R450: 6.7× Late Collapse!) + H3 Spectral Inversion MI", "exp37_ltx25_mi_and_h3_style/exp37a_ltx25_7fam_and_h3_inversion_mi.png", "LTX-2.5 22B plunges 6.69x (PR 118->17.6 across B28-47, 7/7 DiT families!); MysticX Style expands at B49 (PR 6.0) & pablodawson 360-Orbit peaks at mid-block B20 (40.8%)!"),

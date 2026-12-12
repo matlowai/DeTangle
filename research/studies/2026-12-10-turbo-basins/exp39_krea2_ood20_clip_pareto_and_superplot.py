@@ -58,10 +58,13 @@ def plot_4family_super_pareto(out_root: Path, krea_summary: dict):
     """Build a 2x2 publication Super-Pareto across MOSS (Exp 17), IG 4.6 (Exp 35), H3-Image 4MP (Exp 36), and Krea 2 (Exp 39)."""
     def load_s(rel):
         p = out_root / rel
-        return json.loads(p.read_text()) if p.is_file() else None
+        if not p.is_file():
+            return None
+        d = json.loads(p.read_text())
+        return d.get("summary", d)
 
     panels = [
-        ("MOSS-Image 5B (Exp 17, 440 renders)", load_s("exp17_unseen20_clip_pareto/exp17_summary.json"), [
+        ("MOSS-Image 5B (Exp 17, 440 renders)", load_s("exp17_unseen20_clip_pareto/exp17_metrics.json"), [
             ("full_1134MB", "1.13 GB Full 4s", "#94a3b8", "o", 95),
             ("micro_1.8MB_M025", "1.83 MB R1 M=0.25", "#facc15", "*", 220),
             ("graft_5s_M025", "5s Quality Graft", "#34d399", "*", 220),

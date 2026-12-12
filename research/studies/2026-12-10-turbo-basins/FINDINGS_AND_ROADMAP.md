@@ -530,6 +530,18 @@ Re-running the exact same 20 completely unseen OOD prompts from `Exp 17` (`440` 
 
 * **Eyeball Verification:** `5s Graft -> 21 MB LX8s R4 + Spatial Basin` (`77×` smaller than Pika) dominates `1,956 MB` Full Pika across CLIP alignment, DINO diversity, PatchLayout, sharpness (`15.48` vs `14.76`), and motion (`+28%`) across all 12 unseen video domains (`prague_violinist`, `forge_blacksmith`, `surfer_wave`, `steam_viaduct`, `desert_rally`, `ballet_pirouette`), while `21.4 MB` Pika R4 `M=0` + Spatial Basin pushes raw cross-seed video diversity `+44%` past Full Pika.
 
+### 3.41 `Exp 39` — 13B `Krea 2` 20-Prompt Completely Unseen OOD Pareto (`400` Renders, `CLIP-ViT-L/14` + `DINOv2` 95% CIs)
+
+| 13B Krea 2 Arm (`20` Unseen OOD Prompts, `400` Renders) | `s/img` | `CLIP-L/14` ↑ | `DINOv2 Div` ↑ | `PatchLayout` ↑ | `LumStruct` ↑ | `lapRMS` ↑ |
+|---|---:|---:|---:|---:|---:|---:|
+| `26.3 GB` Full Turbo (`int8_convrot`) | `1.69` | `30.26 ± 1.35` | `10.08 ± 2.96` | `43.20` | `38.65` | `18.54` |
+| `9.1 MB` Extracted R1 (`2,888×` smaller, 0 retrain!) | `3.19` | `29.72 ± 1.17` | **`18.33 ± 4.97`** (`+82%`!) | `50.43` | `45.40` | `17.00` |
+| `31.0 MB` R4 `M=0.25` (`847×` smaller) | `3.45` | `29.66 ± 1.27` | `17.15 ± 4.60` (`+70%`) | `51.78` | **`54.26`** (`+40%`!) | **`18.21`** |
+| `31.0 MB` R4 `M=0.25` + `2D Basins` | `3.45` | `29.40 ± 1.14` | `17.12 ± 4.01` | **`51.87`** | `53.45` | `17.99` |
+| **★ `9.1 MB` R1 + `529 KB` 0-Hook DeTangle LoRAs** | **`3.16`** | **`29.72 ± 1.03`** | **`20.93 ± 5.58`** (**`2.08×`!**) | **`51.87`** | `47.02` | `16.61` |
+
+* **Eyeball Verification:** All 5 arms render crisp unseen scenes and letter-perfect `BOULANGERIE 1924` window gold lettering. **`9.1 MB` R1 + `529 KB` Zero-Hook DeTangle LoRAs** (`3.16 s/img`, 0 hooks!) more than doubles cross-seed `DINOv2` diversity (`+108%`) over `26.3 GB` Full Turbo with zero CLIP drop relative to R1 alone (`29.72`), while **`31.0 MB` R4 `M=0.25`** lifts `LumStruct` **`+40%`** at matching Full Turbo sharpness (`18.21` vs `18.54`).
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
