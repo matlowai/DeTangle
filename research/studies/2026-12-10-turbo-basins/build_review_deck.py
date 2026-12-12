@@ -1530,6 +1530,16 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
                     "arms": {k: dict(v) for k, v in pc.items()},
                     "basin_survival": None,
                 }
+        # Merge Exp 41A Calibrated HyperFlow 14B (s=0.8 / 1.1) Remapped 463 KB LoRAs (0 grain!)
+        e41_sum = load_json_safe(out_root / "exp41_hyperflow_cal_and_9mp_unseen6/exp41_summary.json")
+        if e41_sum:
+            for pk in ("swordswoman_cartwheel", "knight_sword_arc"):
+                p41 = e41_sum.get("part_a_hyperflow_cal", {}).get(pk, {}).get("arms", {})
+                for ck in ("hf_s08_c0", "hf_s08_c7", "hf_s11_c0", "hf_s11_c7"):
+                    if ck in p41:
+                        e = dict(p41[ck])
+                        e["size_mb"] = 1.4
+                        derope_video_data["prompts"][pk]["arms"][ck] = e
         e33_arms_meta = [
             ("pika_full_6s",     "Normal Pika Full 6s (1,956 MB)",   "baseline"),
             ("lx4s_full_4s",     "Normal LightX2V 4s (1,866 MB)",    "baseline"),
@@ -1770,6 +1780,211 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "h3img_4mp_detangle463kb",
         })
 
+    # ==================== PHASE 7: EXP 40 (Z-IMAGE 8TH FAMILY), EXP 41B (9.44 MP UNSEEN-6), EXP 42 (Z-IMAGE OOD20), EXP 43 (LTX-2.5 22B AV!) ====================
+    e40_sum = load_json_safe(out_root / "exp40_zimage_8th_family/exp40_summary.json")
+    if e40_sum and (out_root / "exp40_zimage_8th_family/images").is_dir():
+        e40b_meta = [
+            ("zimage_base_25s", "25s Base Teacher (CFG 4.0, 15.6s)", "reference", 15.55),
+            ("zimage_turbo_full_8s", "12.3 GB Full Turbo (8s, 2.63s)", "baseline", 2.63),
+            ("zimage_turbo_full_4s", "12.3 GB Full Turbo (4s Stress, 1.32s!)", "baseline", 1.32),
+            ("zimage_graft_full_8s", "★ 8s Full Native Graft (Turbo S1-2->Base, TOP CLIP 30.57!)", "winner", 4.70),
+            ("zimage_graft_r4_8s", "8s Graft (R4 S1-2->Base CFG 2.5)", "control", 11.66),
+            ("zimage_base_8s_nolora", "Base Alone (8s CFG 1 Control)", "control", 2.47),
+            ("zimage_ext_r1_8s", "29.8 MB Ext R1 (Falsified: PR>800!)", "control", 3.06),
+            ("zimage_ext_r4_8s", "45.4 MB Ext R4 (Falsified: PR>800!)", "control", 2.47),
+            ("zimage_ext_r16_8s", "107.6 MB Ext R16 (Falsified: PR>800!)", "control", 2.49),
+        ]
+        e40b_arms, e40b_imgs = [], {"beach": {}, "clockmaker": {}, "cafe_sign": {}}
+        pb40 = e40_sum.get("part_b_live", {})
+        for ak, lbl, grp, sp in e40b_meta:
+            r = pb40.get(ak, {})
+            e40b_arms.append({
+                "arm": ak, "label": lbl, "group": grp,
+                "desc": f"{sp:.2f}s | CLIP {r.get('clip_score',0):.2f} | DINO {r.get('dino_div',0):.2f} | PatD {r.get('patch_div',0):.1f} | vsTea {r.get('vs_teacher',0):.1f}",
+                "speed": sp, "clip": r.get("clip_score", 0), "dino": r.get("dino_div", 0),
+                "pat": r.get("patch_div", 0), "lum": r.get("lum_div", 0), "vstea": r.get("vs_teacher", 0),
+            })
+            for p in ("beach", "clockmaker", "cafe_sign"):
+                e40b_imgs[p][ak] = {f"s{sd}": f"exp40_zimage_8th_family/images/{ak}__{p}__s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
+        suites.insert(5, {
+            "id": "zimage_exp40b_9arm",
+            "model": "Z-Image (6.15B Zero-Shift)",
+            "exp_class": "Speedup & Compression",
+            "title": "Exp 40B · 8th Family Z-Image (6.15B) 9-Arm Showdown, PR>800 Falsification & 8s Native Graft!",
+            "subtitle": "Predictive MI Boundary confirmed: PR>800 qkv/mlp falsifies naive R1/R4/R16 extraction (static), while 8s Full Native Graft (4.70s, 3.3× faster than Base) hits TOP CLIP (30.57 > 25s Base 30.01) & +36% DINO!",
+            "aspect": "1/1",
+            "col_label": "Seed",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (5001, 5002, 5003, 5004)],
+            "prompts": [
+                {"id": "beach", "name": "89-Word Sunset Beach Woman", "sheet": "exp40_zimage_8th_family/exp40b_zimage_beach_compare.jpg"},
+                {"id": "clockmaker", "name": "65-Word Clockmaker", "sheet": "exp40_zimage_8th_family/exp40b_zimage_clockmaker_compare.jpg"},
+                {"id": "cafe_sign", "name": "OPEN 24H / FLAT WHITE $4.50 Cafe Sign", "sheet": "exp40_zimage_8th_family/exp40b_zimage_cafe_sign_compare.jpg"},
+            ],
+            "metric_cols": [["speed","s/img ↓",2,True],["clip","CLIP ↑",2,False],["dino","DINO ↑",2,False],["pat","PatD ↑",1,False],["lum","LumD ↑",1,False],["vstea","vsTea ↓",1,True]],
+            "arms": e40b_arms,
+            "images": e40b_imgs,
+            "default_a": "zimage_graft_full_8s",
+            "default_b": "zimage_turbo_full_8s",
+        })
+
+        # Exp 40C: 4x4 2D Depth Grid (Early B4/6/8 x Late B20/23/26)
+        g40 = e40_sum.get("part_c_2d_grid", {})
+        if (out_root / "exp40_zimage_8th_family/grids/zimage_2d_beach_c0_c0.jpg").is_file():
+            e40g_arms, e40g_imgs = [], {"beach": {}, "clockmaker": {}}
+            for rk, rlbl, grp in [
+                ("c0", "Early B4/6/8 c0 (---) · Low Pier / Tighter Framing", "basin"),
+                ("c2", "Early B4/6/8 c2 (-+-) · Mid Horizon / Shifted Pose", "basin"),
+                ("c6", "Early B4/6/8 c6 (-++) · Elevated Pier / Open Desk", "winner"),
+                ("c7", "★ Early B4/6/8 c7 (+++) · Wide Shoreline / Re-angled Room", "winner"),
+            ]:
+                mb, mc = g40.get("beach", {}), g40.get("clockmaker", {})
+                e40g_arms.append(_arm(
+                    rk, rlbl, grp, "32/32 spotless 2D orthogonal grid: EarlyRow LumD 2.18x–2.36x LateCol!",
+                    dino=round(0.5 * (mb.get("dino_div", 0) + mc.get("dino_div", 0)), 2),
+                    pat=round(0.5 * (mb.get("early_row_pat", 0) + mc.get("early_row_pat", 0)), 2),
+                    lum=round(0.5 * (mb.get("early_row_lum", 0) + mc.get("early_row_lum", 0)), 2),
+                    lap=round(0.5 * (mb.get("lap_rms", 0) + mc.get("lap_rms", 0)), 2),
+                ))
+                for p in ("beach", "clockmaker"):
+                    e40g_imgs[p][rk] = {ck: f"exp40_zimage_8th_family/grids/zimage_2d_{p}_{rk}_{ck}.jpg" for ck in ("c0", "c1", "c3", "c7")}
+            suites.append({
+                "id": "zimage_exp40c_2d_grid",
+                "model": "Z-Image (6.15B Zero-Shift)",
+                "exp_class": "Basins & 2D Depth",
+                "title": "Exp 40C · Z-Image (6.15B) Live 4×4 2D Orthogonal Depth Grid (Early B4/6/8 × Late B20/23/26)",
+                "subtitle": "32/32 spotless frames with 0 anatomy defects: Beach EarlyRow LumD 20.09 (2.18× LateCol 9.21), Clockmaker EarlyRow LumD 15.53 (2.36× LateCol 6.59)!",
+                "aspect": "1/1",
+                "col_label": "Late Style Col",
+                "cols": [{"id": "c0", "label": "Late c0 (---)"}, {"id": "c1", "label": "Late c1 (+--)"}, {"id": "c3", "label": "Late c3 (++-)"}, {"id": "c7", "label": "Late c7 (+++)"}],
+                "prompts": [
+                    {"id": "beach", "name": "89-Word Sunset Beach Woman (2D Grid)", "sheet": "exp40_zimage_8th_family/exp40c_zimage_2d_grid_beach.jpg"},
+                    {"id": "clockmaker", "name": "65-Word Clockmaker (2D Grid)", "sheet": "exp40_zimage_8th_family/exp40c_zimage_2d_grid_clockmaker.jpg"},
+                ],
+                "metric_cols": [["dino","16-DINO ↑",2,False],["pat","RowPatD ↑",1,False],["lum","RowLumD ↑",1,False],["lap","Sharp ↑",1,False]],
+                "arms": e40g_arms,
+                "images": e40g_imgs,
+                "default_a": "c7",
+                "default_b": "c0",
+            })
+
+    e42_sum = load_json_safe(out_root / "exp42_zimage_ood20_pareto/exp42_summary.json")
+    if e42_sum and (out_root / "exp42_zimage_ood20_pareto/images").is_dir():
+        e42_meta = [
+            ("zimage_full_12GB_8s", "12.3 GB Full Turbo (8s, 2.43s)", "baseline"),
+            ("zimage_full_12GB_4s", "12.3 GB Full Turbo (4s, 1.18s)", "baseline"),
+            ("zimage_4s_2d_spatial", "★ 4s Turbo + 2D Spatial Basins (1.19s — Beats 8s Full on ALL!)", "winner"),
+            ("zimage_full_2d_spatial", "★ 8s Turbo + 2D Spatial Basins (2.37s — +34% LumD!)", "winner"),
+            ("zimage_full_detangle0h", "8s Turbo + 331KB 0-Hook DeTangle (TOP CLIP 29.39!)", "winner"),
+        ]
+        e42_arms, e42_imgs = [], {}
+        for ak, lbl, grp in e42_meta:
+            r = e42_sum.get(ak, {})
+            e42_arms.append({
+                "arm": ak, "label": lbl, "group": grp,
+                "desc": f"{r.get('sec_per_img',0):.2f}s | CLIP {r.get('clip_score',0):.2f}±{r.get('clip_score_ci95',0):.2f} | DINO {r.get('dino_div',0):.2f} | LumD {r.get('lum_div',0):.1f} | lap {r.get('lap_rms',0):.2f}",
+                "speed": r.get("sec_per_img", 0), "clip": r.get("clip_score", 0), "dino": r.get("dino_div", 0),
+                "pat": r.get("patch_div", 0), "lum": r.get("lum_div", 0), "lap": r.get("lap_rms", 0),
+            })
+        for pk, _ in UNSEEN_PROMPTS:
+            e42_imgs[pk] = {
+                ak: {f"s{sd}": f"exp42_zimage_ood20_pareto/images/{ak}__{pk}__s{sd}.jpg" for sd in (9101, 9102, 9103, 9104)}
+                for ak, _, _ in e42_meta
+            }
+        suites.insert(2, {
+            "id": "zimage_exp42_ood20",
+            "model": "Z-Image (6.15B Zero-Shift)",
+            "exp_class": "Unseen OOD & Live Nodes",
+            "title": "Exp 42 · 6B Z-Image 20 Completely Unseen OOD Prompts Pareto (400 Renders — 4s+2D Beats 8s Full!)",
+            "subtitle": "4s Turbo + 2D Spatial Basins (1.19 s/img, 2.04× faster!) beats 8s Full (2.43s) on CLIP (29.38), DINO (8.63), PatD (41.8), LumD (+17.4% / +34% vs 4s) & TOP lapRMS (24.00); 8s + 2D Spatial hits LumD 49.64 (+34%)!",
+            "aspect": "1/1",
+            "col_label": "Seed (OOD)",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (9101, 9102, 9103, 9104)],
+            "prompts": [{"id": pk, "name": pn, "sheet": "exp42_zimage_ood20_pareto/exp42_6panel_master_ood_pareto.png"} for pk, pn in UNSEEN_PROMPTS],
+            "metric_cols": [["speed","s/img ↓",2,True],["clip","CLIP ↑",2,False],["dino","DINO ↑",2,False],["pat","PatD ↑",1,False],["lum","LumD ↑",1,False],["lap","Lap ↑",2,False]],
+            "arms": e42_arms,
+            "images": e42_imgs,
+            "default_a": "zimage_4s_2d_spatial",
+            "default_b": "zimage_full_12GB_8s",
+        })
+
+    # Exp 41B: Native 9.44 MP (3072x3072) 6-Prompt Unseen OOD Ultra-HD Gallery + True 1:1 512px Crops
+    e41b_sum = load_json_safe(out_root / "exp41_hyperflow_cal_and_9mp_unseen6/exp41_summary.json").get("part_b_h3img_9mp_unseen6", {})
+    if e41b_sum and (out_root / "exp41_hyperflow_cal_and_9mp_unseen6/h3img_9mp_1024").is_dir():
+        unseen6_meta = [UNSEEN_PROMPTS[i] for i in (0, 3, 8, 11, 14, 19)]
+        e41b_meta = [
+            ("base_9mp", "Native 9.44 MP Base (8.3s)", "baseline"),
+            ("spatial_s16_c0", "4MP SPATIAL s=1.6 c0 (---, mild c0 grain)", "control"),
+            ("spatial_s16_c7", "★ 4MP SPATIAL s=1.6 c7 (+++, ultra-clean 17.3 lap!)", "winner"),
+            ("lora463_s25_c0", "★ 463KB 0-Hook LoRA c0 (-2.5, 100% spotless 1:1!)", "winner"),
+            ("lora463_s25_c7", "★ 463KB 0-Hook LoRA c7 (+2.5, 100% spotless 1:1!)", "winner"),
+        ]
+        e41b_arms, e41b_imgs = [], {}
+        a41 = e41b_sum.get("arms", {})
+        for ak, lbl, grp in e41b_meta:
+            r = a41.get(ak, {})
+            e41b_arms.append({
+                "arm": ak, "label": lbl, "group": grp,
+                "desc": f"{r.get('steady_s',8.3):.1f}s @ 3072×3072 | Mean 1:1 CropLap {r.get('mean_crop_lap',0):.1f} (Max {r.get('max_crop_lap',0):.1f})",
+                "speed": r.get("steady_s", 8.3), "clap": r.get("mean_crop_lap", 0), "mlap": r.get("max_crop_lap", 0),
+            })
+        e41b_prompts = []
+        for pk, pn in unseen6_meta:
+            e41b_imgs[pk] = {}
+            for ak, _, _ in e41b_meta:
+                e41b_imgs[pk][ak] = {
+                    "full": f"exp41_hyperflow_cal_and_9mp_unseen6/h3img_9mp_1024/{ak}__{pk}__s9101.jpg",
+                    "crop1to1": f"exp41_hyperflow_cal_and_9mp_unseen6/h3img_9mp_crops_1to1/{ak}__{pk}__s9101_crop512.jpg",
+                }
+            e41b_prompts.append({"id": pk, "name": f"{pn} (9.44 MP)", "sheet": "exp41_hyperflow_cal_and_9mp_unseen6/exp41b_h3img_9mp_unseen6_1to1_crops.jpg"})
+        suites.append({
+            "id": "h3img_exp41b_9mp_unseen6",
+            "model": "MiniMax-H3-Image (Native 6s PDD)",
+            "exp_class": "Unseen OOD & Live Nodes",
+            "title": "Exp 41B · Native 9.44 MP (3072×3072) 6 Unseen OOD Ultra-HD + True 1:1 Crops (8.3 s/img!)",
+            "subtitle": "SPATIAL s=1.6 swings unseen 9.44 MP framing massively (DINO 26.97, PatD 63.47, LumD 108.06; c7 ultra-clean 17.3 lap); 463 KB 0-Hook LoRAs (±2.5) are 100% spotless 1:1 across ALL 6 unseen scenes (20.96–26.72 vs Base 24.73)!",
+            "aspect": "1/1",
+            "col_label": "View",
+            "cols": [{"id": "full", "label": "Full 9.44 MP"}, {"id": "crop1to1", "label": "True 1:1 512px Crop"}],
+            "prompts": e41b_prompts,
+            "metric_cols": [["speed","s/img ↓",1,True],["clap","1:1 MeanLap",1,True],["mlap","1:1 MaxLap",1,True]],
+            "arms": e41b_arms,
+            "images": e41b_imgs,
+            "default_a": "lora463_s25_c7",
+            "default_b": "spatial_s16_c7",
+        })
+
+    # Exp 43B: Live 7th-Family LTX-2.5 22B (48-Block AV DiT) Auto-Spread (Sliced 1560x720 sheets!)
+    e43_sum = load_json_safe(out_root / "exp43_ltx25_22b_live_basins/exp43_summary.json")
+    if e43_sum and (out_root / "exp43_ltx25_22b_live_basins/exp43b_ltx25_seeds_knight_vid.jpg").is_file():
+        a43 = e43_sum.get("part_b_autospread", {})
+        e43_arms = [
+            _arm("ltx25_base", "LTX-2.5 22B Distilled Base (8s, 2.93s/clip)", "baseline",
+                 "Stock LTX-2.5 22B 48-block Audio-Visual DiT (49f 768x512, tCos 0.956).",
+                 speed=a43.get("ltx25_base", {}).get("s_per_clip"),
+                 dino=a43.get("ltx25_base", {}).get("per_prompt", {}).get("knight_vid", {}).get("dino_div"),
+                 pat=a43.get("ltx25_base", {}).get("per_prompt", {}).get("knight_vid", {}).get("patch_div"),
+                 lum=a43.get("ltx25_base", {}).get("per_prompt", {}).get("knight_vid", {}).get("lum_div"),
+                 mot=a43.get("ltx25_base", {}).get("motion_L1"), tcos=a43.get("ltx25_base", {}).get("tCos")),
+            _arm("ltx25_spatial_s18", "★ + B32/36/40 Spatial Auto-Spread (2.99s/clip)", "winner",
+                 "Empirical B26 vertical PR cliff discovered! +0.06s overhead lifts Knight DINO 10.83->11.50, PatD 59.6->62.0, LumD +8.3% (43.5->47.1) at tCos 0.952!",
+                 speed=a43.get("ltx25_spatial_s18", {}).get("s_per_clip"),
+                 dino=a43.get("ltx25_spatial_s18", {}).get("per_prompt", {}).get("knight_vid", {}).get("dino_div"),
+                 pat=a43.get("ltx25_spatial_s18", {}).get("per_prompt", {}).get("knight_vid", {}).get("patch_div"),
+                 lum=a43.get("ltx25_spatial_s18", {}).get("per_prompt", {}).get("knight_vid", {}).get("lum_div"),
+                 mot=a43.get("ltx25_spatial_s18", {}).get("motion_L1"), tcos=a43.get("ltx25_spatial_s18", {}).get("tCos")),
+        ]
+        suites.append(build_sliced_suite(
+            out_root, "ltx25_exp43b_seeds", "LTX-2.5 (22B Audio-Visual)", "Basins & 2D Depth",
+            "Exp 43B · Live 7th-Family LTX-2.5 22B (48-Block AV DiT) 49f Auto-Spread (2.99 s/clip!)",
+            "Empirical 48-block atlas pins primary Video Spatial PR cliff at B25→B26 (13.35→8.88, right at Exp 37A's B28 collapse onset!); B32/36/40 Auto-Spread lifts Knight PatD & LumD +8.3% at 2.99s & tCos 0.952!",
+            "16/9", "Seed", s6,
+            [["speed","s/clip ↓",2,True],["dino","Knt-DINO ↑",2,False],["pat","Knt-PatD ↑",1,False],["lum","Knt-LumD ↑",1,False],["mot","Motion ↑",2,False],["tcos","tCos ↑",3,False]],
+            e43_arms,
+            [("knight_vid", "Weathered Knight Forest (LTX-2.5 22B AV, 49f)", "exp43_ltx25_22b_live_basins/exp43b_ltx25_seeds_knight_vid.jpg", 240, 56, 320, 320),
+             ("clockmaker_vid", "Swiss Clockmaker + Cat (LTX-2.5 22B AV, 49f)", "exp43_ltx25_22b_live_basins/exp43b_ltx25_seeds_clockmaker_vid.jpg", 240, 56, 320, 320)],
+            default_a="ltx25_spatial_s18", default_b="ltx25_base",
+        ))
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -1808,17 +2023,41 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
         {"model": "Krea 2 (13B Full-Weight)", "arm": "31.0 MB Extracted R4 + M=0.25 -> Basin", "suite": "krea2_exp13_synergy_seeds",
          "orig_mb": 26280.0, "new_mb": 31.0, "comp_x": 847.7, "orig_s": 3.90, "new_s": 3.90, "speed_x": 1.00,
          "metric_note": "848× smaller + LumD +184% vs 26 GB full (opens sunlit side window on clockmaker s5004)"},
-        {"model": "DeTangle Zero-Hook LoRAs (4 Families!)", "arm": "265 KB MOSS / 463 KB H3 / 529 KB Krea 2 / 397 KB IG 4.6", "suite": "ig46_exp22c_detangle",
-         "orig_mb": 6.58, "new_mb": 0.40, "comp_x": 16.5, "orig_s": 2.81, "new_s": 2.81, "speed_x": 1.00,
-         "metric_note": "0 activation hooks! Self-gates 10.3× (MOSS), 53.6× (H3), 17.2× (Krea 2), 37.9× / SNR 80.4× (IG 4.6)!"},
-        {"model": "Wan 14B & Qwen-Image (5th & 6th Families MI)", "arm": "Zero-Sample MI: Wan R256 (2.5 GB) & Qwen 60-blk (1.7 GB)", "suite": "", "atlas_id": "exp16a_5fam",
+        {"model": "DeTangle Zero-Hook LoRAs (5 Families!)", "arm": "265 KB MOSS / 463 KB H3 / 529 KB Krea 2 / 397 KB IG 4.6 / 331 KB Z-Image", "suite": "ig46_exp22c_detangle",
+         "orig_mb": 6.58, "new_mb": 0.33, "comp_x": 19.9, "orig_s": 2.49, "new_s": 2.49, "speed_x": 1.00,
+         "metric_note": "0 activation hooks! Self-gates 10.3× (MOSS), 53.6× (H3), 17.2× (Krea 2), 37.9× / SNR 80.4× (IG 4.6), 9.3× / SNR 25.6× (Z-Image TOP CLIP 29.39)!"},
+        {"model": "Z-Image (6.15B Zero-Shift)", "arm": "★ 4s Turbo + 2D Spatial Basins (20 OOD, 400 imgs!)", "suite": "zimage_exp42_ood20",
+         "orig_mb": 12300.0, "new_mb": 12300.0, "comp_x": 1.0, "orig_s": 2.43, "new_s": 1.19, "speed_x": 2.04,
+         "metric_note": "2.04× faster than 8s Full while BEATING 8s Full on CLIP (29.38), DINO (8.63), PatD (41.8), LumD (+34% vs 4s) & TOP lapRMS (24.00)!"},
+        {"model": "Z-Image (6.15B Zero-Shift)", "arm": "★ 8s Full Native Graft (Turbo S1-2 -> Pure Base S3-8)", "suite": "zimage_exp40b_9arm",
+         "orig_mb": 12300.0, "new_mb": 12300.0, "comp_x": 1.0, "orig_s": 15.55, "new_s": 4.70, "speed_x": 3.31,
+         "metric_note": "3.31× faster than 25s Base Teacher while hitting HIGHEST CLIP of all 9 arms (30.57 > 25s Base 30.01) & +36% DINO over 8s Turbo!"},
+        {"model": "LTX-2.5 (22B Audio-Visual)", "arm": "Live 48-Block AV Spatial Basin Auto-Spread (49f)", "suite": "ltx25_exp43b_seeds",
+         "orig_mb": 22000.0, "new_mb": 22000.0, "comp_x": 1.0, "orig_s": 2.93, "new_s": 2.99, "speed_x": 0.98,
+         "metric_note": "Empirical B26 vertical PR cliff (13.35→8.88) matches Exp 37A B28; +8.3% Knight LumD & +47% 8c motion at 2.99s/clip (tCos 0.958)!"},
+        {"model": "Wan 14B & Qwen-Image (8-Family MI Law)", "arm": "Zero-Sample MI: Wan R256 (2.5 GB) & Qwen 60-blk (1.7 GB)", "suite": "", "atlas_id": "exp16a_5fam",
          "orig_mb": 2498.0, "new_mb": 16.0, "comp_x": 156.0, "orig_s": 0.0, "new_s": 0.0, "speed_x": 1.00,
-         "metric_note": "Click to open MI plot! 6-Family ~80% Depth Law: Wan 72%, IG4.6 79%, MOSS 81%, Krea2 82%, Qwen 86%, H3 88%."},
+         "metric_note": "Click to open MI plot! 8-Family Collapse Law: Wan 72%, IG4.6 79%, MOSS 81%, Krea2 82%, Qwen 86%, H3 88%, LTX-2.5 B26-47, Z-Image B28 (97%)."},
     ]
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
-        ("exp39_super4", "All 5 Families", "Unseen OOD & Live Nodes", "★ 4-Family Unseen 20-Prompt OOD Super-Pareto (1,600 Renders: MOSS + IG 4.6 + H3 4MP + 13B Krea 2!)", "exp39_krea2_ood20_pareto/exp39_4family_ood20_super_pareto.png", "Publication centerpiece (95% bootstrap CIs): massive DINOv2 diversity gains across ALL 4 independent DiT families on a flat/rising CLIP-ViT-L/14 line!"),
+        ("exp42_master6", "All 8 Families", "Unseen OOD & Live Nodes", "★ SIX-PANEL Master Unseen OOD Super-Pareto (2,192 Renders & Clips Across 6 Backbones, 95% CI!)", "exp42_zimage_ood20_pareto/exp42_6panel_master_ood_pareto.png", "Publication centerpiece (95% bootstrap CIs): MOSS 5B + IG 4.6 9.3B + H3-Image 4MP + 13B Krea 2 + 6B Z-Image + MiniMax-H3 39f Video — 2,192 unseen evaluations!"),
+        ("exp42_z_show", "Z-Image (6.15B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 42 · 6B Z-Image 6 Unseen OOD Prompts Showcase (4s+2D Beats 8s Full at 1.19s!)", "exp42_zimage_ood20_pareto/exp42_zimage_unseen6_showcase_s9101.jpg", "30/30 crisp 35mm unseen renders with letter-perfect BOULANGERIE 1924 across all 5 arms; 4s+2D Spatial (1.19s) beats 8s Full (2.43s) on EVERY metric!"),
+        ("exp43a_atlas", "LTX-2.5 (22B Audio-Visual)", "8-Family MI", "Exp 43A · Live 7th-Family LTX-2.5 22B (48-Block AV DiT) Empirical Step-1 PR Atlas (B26 Cliff!)", "exp43_ltx25_22b_live_basins/exp43a_ltx25_48block_empirical_pr_atlas.png", "Video 4x4 Spatial PR plunges vertically at B25->B26 (13.35->8.88) right at Exp 37A's B28 collapse onset; both Video & Audio std explode across B42-47!"),
+        ("exp43b_knt_tmp", "LTX-2.5 (22B Audio-Visual)", "Basins & 2D Depth", "Exp 43B · LTX-2.5 22B 49f Temporal Proof (Knight Sword Raise, 2.99s/clip, tCos 0.958!)", "exp43_ltx25_22b_live_basins/exp43b_ltx25_temporal_knight_vid.jpg", "Cinema-grade 49f AV video at 2.99s/clip: smooth sword raise across f00->f48 with +47% motion on locked-seed 8-corners."),
+        ("exp43b_clk_tmp", "LTX-2.5 (22B Audio-Visual)", "Basins & 2D Depth", "Exp 43B · LTX-2.5 22B 49f Temporal Proof (Clockmaker & Tabby Cat, tCos 0.958)", "exp43_ltx25_22b_live_basins/exp43b_ltx25_temporal_clockmaker_vid.jpg", "Smooth gear-inspection animation with sleeping tabby cat & warm brass lamps across 49 frames (2.93-3.00s/clip)."),
+        ("exp41a_hf_sw", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 41A · ★ Calibrated HyperFlow 14B (s=0.8 / 1.1) DeRoPE — Swordswoman Inverted Cartwheel (+20%, tCos 0.945!)", "exp41_hyperflow_cal_and_9mp_unseen6/exp41a_hyperflow_cal_derope_swordswoman_cartwheel.jpg", "Eliminates 100% of Exp 34B's s=2.0 grain! c7 executes a complete inverted cartwheel under the Torii gate in 50.5s (faster than Full Pika 55.1s!) with +20.0% BurstLap & tCos 0.945!"),
+        ("exp41a_hf_kn", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 41A · ★ Calibrated HyperFlow 14B (s=0.8 / 1.1) DeRoPE — Knight Slash (1.10× DINO Survival!)", "exp41_hyperflow_cal_and_9mp_unseen6/exp41a_hyperflow_cal_derope_knight_sword_arc.jpg", "c0 (s=0.8) wide sunlit pine clearing (mot 7.33, tCos 0.938), c7 (s=0.8) emerald-gold sunbeams (+18.8% bLap), s=1.1 DINO survival 17.07->18.76 (1.10x)!"),
+        ("exp41b_9mp_full", "MiniMax-H3-Image (Native 6s PDD)", "Unseen OOD & Live Nodes", "Exp 41B · ★ Native 9.44 MP (3072×3072) 6 Unseen OOD Prompts Full Gallery (8.3 s/img!)", "exp41_hyperflow_cal_and_9mp_unseen6/exp41b_h3img_9mp_unseen6_full.jpg", "SPATIAL s=1.6 swings framing massively (DINO 26.97, PatD 63.47, LumD 108.06) across sax, BOULANGERIE 1924, greenhouse, glassblower, fox & vinyl loft!"),
+        ("exp41b_9mp_crops", "MiniMax-H3-Image (Native 6s PDD)", "Unseen OOD & Live Nodes", "Exp 41B · ★ Native 9.44 MP True 1:1 512px Center-Crops (463KB 0-Hook = 100% Spotless!)", "exp41_hyperflow_cal_and_9mp_unseen6/exp41b_h3img_9mp_unseen6_1to1_crops.jpg", "463.2 KB Zero-Hook LoRAs (±2.5) are 100% spotless 1:1 across all 6 unseen 9.44 MP scenes (20.96–26.72 vs Base 24.73); SPATIAL c7 is ultra-clean (17.34), c0 shows mild grain (51.73)."),
+        ("exp40a_mi", "Z-Image (6.15B Zero-Shift)", "8-Family MI", "Exp 40A · 8th Family Z-Image (6.15B) Exact BF16−BF16 MI & Predictive Boundary Proof!", "exp40_zimage_8th_family/exp40a_zimage_8th_family_mi.png", "adaLN_modulation collapses to PR=4.92 (B28 E@r1=83%, 71.9% scale share!) while qkv/w1/w2/w3 stay full-rank (PR 889–1,676), predicting naive extraction failure before rendering 1 image!"),
+        ("exp40b_cafe", "Z-Image (6.15B Zero-Shift)", "Speedup & Compression", "Exp 40B · Z-Image 9-Arm Typography Showdown (8s Native Graft Hits TOP CLIP 30.57!)", "exp40_zimage_8th_family/exp40b_zimage_cafe_sign_compare.jpg", "Falsifies R1/R4/R16 on PR>800 checkpoints; 8s Full Native Graft (4.70s, 3.3x faster than 25s Base) hits TOP CLIP 30.57 & +36% DINO with crisp OPEN 24H / FLAT WHITE $4.50!"),
+        ("exp40c_atlas", "Z-Image (6.15B Zero-Shift)", "8-Family MI", "Exp 40C · Z-Image 30-Block Empirical PR & Counterfactual Suppression Atlas (γ ≈ 1.0 B03–29!)", "exp40_zimage_8th_family/exp40c_zimage_30block_pr_atlas.png", "Literal ~100% base-variance cancellation (γ_sp ≈ 0.95–1.00, γ_ch ≈ 0.95–1.02) starting right at Block 3 across all remaining blocks!"),
+        ("exp40c_2d_bch", "Z-Image (6.15B Zero-Shift)", "Basins & 2D Depth", "Exp 40C · Z-Image 4×4 2D Orthogonal Depth Grid (Beach — EarlyRow 2.18× LateCol!)", "exp40_zimage_8th_family/exp40c_zimage_2d_grid_beach.jpg", "16/16 spotless beach portraits swinging pier elevation & walking gaze across Early B4/6/8 rows with zero anatomy defects."),
+        ("exp40c_2d_clk", "Z-Image (6.15B Zero-Shift)", "Basins & 2D Depth", "Exp 40C · Z-Image 4×4 2D Orthogonal Depth Grid (Clockmaker — EarlyRow 2.36× LateCol!)", "exp40_zimage_8th_family/exp40c_zimage_2d_grid_clockmaker.jpg", "16/16 crisp studio portraits: Early rows shift camera framing while Late cols modulate warm<->cool studio lighting."),
+        ("exp40c_det_clk", "Z-Image (6.15B Zero-Shift)", "Zero-Hook DeTangle", "Exp 40C · 5th-Family 331.1 KB Zero-Hook DeTangle Kohya Basin LoRAs (SNR -> 25.6×!)", "exp40_zimage_8th_family/exp40c_zimage_detangle_8corners_clockmaker.jpg", "5th zero-hook DiT family! 5.8x–9.3x late-step silencing (target_cos 0.997–0.999) and 16/16 spotless frames in vanilla load_lora_for_models!"),
+        ("exp39_super4", "All 8 Families", "Unseen OOD & Live Nodes", "4-Family Unseen 20-Prompt OOD Super-Pareto (1,600 Renders: MOSS + IG 4.6 + H3 4MP + 13B Krea 2)", "exp39_krea2_ood20_pareto/exp39_4family_ood20_super_pareto.png", "Earlier 4-family predecessor to our 6-panel 2,192-item master Pareto (95% bootstrap CIs)."),
         ("exp36_pareto", "MiniMax-H3-Image (Native 6s PDD)", "Unseen OOD & Live Nodes", "Exp 36 · Native 4MP H3-Image 20-Prompt Unseen OOD Pareto & 1:1 Stipple Audit (320 True 4MP Renders!)", "exp36_h3img_4mp_ood20_pareto/exp36_h3img_4mp_ood20_pareto.png", "463KB 0-Hook LoRAs hit TOP CLIP (29.37) at exact Base 1:1 cleanliness (37.4 vs 37.2); SPATIAL-ONLY hits +31.5% LumD at 0.00s overhead; BOTH spikes 1:1 stipple 2.01x!"),
         ("exp36_crops", "MiniMax-H3-Image (Native 6s PDD)", "Unseen OOD & Live Nodes", "Exp 36 · Native 4MP True 1:1 512px Center-Crops Across 6 Unseen OOD Prompts (Zero-Stipple Proof!)", "exp36_h3img_4mp_ood20_pareto/exp36_h3img_4mp_unseen6_1to1_crops_s9101.jpg", "Row 3 (BOTH) shows basis_ch stippling on unseen croissants/glass/vinyl; Row 4 (463KB 0-Hook LoRAs) is velvety-clean 1:1 with head-turning fox & TOP CLIP 29.37!"),
         ("exp36_show", "MiniMax-H3-Image (Native 6s PDD)", "Unseen OOD & Live Nodes", "Exp 36 · Native 4MP H3-Image Six Unseen OOD Prompts Showcase (Seed s9101)", "exp36_h3img_4mp_ood20_pareto/exp36_h3img_4mp_unseen6_showcase_s9101.jpg", "Native 2048x2048 unseen OOD street sax, BOULANGERIE 1924, greenhouse botanist, glassblower sparks, snowy red fox & vinyl loft."),
@@ -1935,7 +2174,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             atlas_rows.append({"id": aid, "model": mdl, "exp_class": cls, "title": title, "src": rel, "desc": desc})
 
     return {
-        "models": ["All Models", "MOSS-Image (5B)", "Ideogram 4.6 (9.3B Zero-Shift)", "MiniMax-H3 Video (50-blk)", "Pika H3 Flex (6-step Video)", "MiniMax-H3-Image (Native 6s PDD)", "Krea 2 (13B Full-Weight)"],
+        "models": ["All Models", "MOSS-Image (5B)", "Ideogram 4.6 (9.3B Zero-Shift)", "Z-Image (6.15B Zero-Shift)", "MiniMax-H3 Video (50-blk)", "LTX-2.5 (22B Audio-Visual)", "Pika H3 Flex (6-step Video)", "MiniMax-H3-Image (Native 6s PDD)", "Krea 2 (13B Full-Weight)"],
         "exp_classes": ["All Classes", "Speedup & Compression", "Unclamp & Truth Table", "Basins & 2D Depth", "Zero-Hook DeTangle", "Unseen OOD & Live Nodes"],
         "suites": suites,
         "speedup_rows": speedup_rows,
@@ -2095,7 +2334,7 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--pick)}
 <header>
   <div>
     <h1>Turbo Unclamp &amp; Micro-LoRA Basins — All-Models Interactive A/B Deck</h1>
-    <p class="lede">Browse <b>every model</b> (MOSS-Image, Ideogram 4.6, MiniMax-H3 Video, Pika H3 Flex, MiniMax-H3-Image 4MP, 13B Krea 2, Wan 14B, Qwen-Image) &amp; <b>every experiment class</b> (Speedups, Truth Tables, Basins, 2D Depth, Zero-Hook DeTangle, Unseen OOD).</p>
+    <p class="lede">Browse <b>every model</b> (MOSS-Image, Ideogram 4.6, Z-Image 6.15B, MiniMax-H3 Video, LTX-2.5 22B AV, Pika H3 Flex, MiniMax-H3-Image 4MP/9.44MP, 13B Krea 2, Wan 14B, Qwen-Image) &amp; <b>every experiment class</b> (Speedups, Truth Tables, Basins, 2D Depth, Zero-Hook DeTangle, Unseen OOD).</p>
   </div>
   <div class="small">
     <span class="kbd">f</span> swap · <span class="kbd">w</span> wipe/sbs/blink · <span class="kbd">space</span> blink · <span class="kbd">1-8</span> seed/corner · <span class="kbd">←/→</span> prompt · <span class="kbd">+/-/0</span> zoom
@@ -2106,7 +2345,7 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--pick)}
   <button class="on" data-tab="t-ab">1. Multi-Model A/B Explorer (<span id="n-suites"></span> Suites)</button>
   <button data-tab="t-derope">2. 🎬 Temporal DeRoPE Video A/B (Synced Slow-Mo!)</button>
   <button data-tab="t-speed">3. ⚡ Speedup &amp; Compression Benchmarks</button>
-  <button data-tab="t-atlas">4. 📊 All Full Sheets, Temporal Strips &amp; 6-Family MI (<span id="n-atlas"></span>)</button>
+  <button data-tab="t-atlas">4. 📊 All Full Sheets, Temporal Strips &amp; 8-Family MI (<span id="n-atlas"></span>)</button>
   <button data-tab="t-picks">5. ★ Starred Picks (<span id="n-stars">0</span>)</button>
 </nav>
 
@@ -2188,6 +2427,7 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--pick)}
       <button class="on" data-p="pika3">★ 3-Way: Pika Normal | Pika DeRoPE | NEW 21MB Pika R4 DeRoPE (91×)</button>
       <button data-p="graft3">★ 3-Way: LX4s Normal | LX4s DeRoPE (Melts!) | NEW 5s Graft → LX8s R4 DeRoPE</button>
       <button data-p="hf3">★ 3-Way: HyperFlow 14B (44–55s!) | Full Pika DeRoPE | NEW 21MB 0-Hook P2</button>
+      <button data-p="hfcal">★ Calibrated HyperFlow (s=0.8): Base | c0 Slam | c7 Inverted Cartwheel (+20%, tCos 0.945!)</button>
       <button data-p="hd768">★ NATIVE HD 768p: Full Pika | 21MB Pika R4 (+31%) | 35.6MB 768p R4 Inverted Cartwheel!</button>
       <button data-p="base3">3-Way: Base 25s DeRoPE (200–240s) | Pika Full DeRoPE | NEW 21MB Pika R4 DeRoPE</button>
       <button data-p="basins2">★ Same-Seed Basins: Basin c0 DeRoPE vs Basin c7 DeRoPE (Same Seed!)</button>
@@ -2587,7 +2827,7 @@ let drBurstLo = 1.2, drBurstHi = 2.6;
 function drClipOptions(pk){
   if(!DR || !DR.prompts || !DR.prompts[pk]) return [];
   const arms = DR.prompts[pk].arms;
-  const pref = ["pika_full_6s","lx4s_full_4s","base_25s","pika_r4_unclamp","pika_r4_0hook_p2","graft5s_lx8r4","pika_r4_basin_c0","pika_r4_basin_c7","hf_base","hf_remap_c0","hf_remap_c7","hd_pika_full","hd_pika_r4_0hook","hd_graft5s_pika0h","hd_768p_r4_all50"];
+  const pref = ["pika_full_6s","lx4s_full_4s","base_25s","pika_r4_unclamp","pika_r4_0hook_p2","graft5s_lx8r4","pika_r4_basin_c0","pika_r4_basin_c7","hf_base","hf_s08_c0","hf_s08_c7","hf_s11_c0","hf_s11_c7","hf_remap_c0","hf_remap_c7","hd_pika_full","hd_pika_r4_0hook","hd_graft5s_pika0h","hd_768p_r4_all50"];
   const order = pref.filter(k => k in arms).concat(Object.keys(arms).filter(k => !pref.includes(k)));
   const opts = [];
   order.forEach(ak => {
@@ -2663,6 +2903,7 @@ function drApplyPreset(pKey){
     pika3:   [3, ["pika_full_6s:normal", "pika_full_6s:derope", "pika_r4_unclamp:derope"]],
     graft3:  [3, ["lx4s_full_4s:normal", "lx4s_full_4s:derope", "graft5s_lx8r4:derope"]],
     hf3:     [3, ["hf_base:derope", "pika_full_6s:derope", "pika_r4_0hook_p2:derope"]],
+    hfcal:   [3, ["hf_base:derope", "hf_s08_c0:derope", "hf_s08_c7:derope"]],
     hd768:   [3, ["hd_pika_full:derope", "hd_pika_r4_0hook:derope", "hd_768p_r4_all50:derope"]],
     base3:   [3, ["base_25s:derope", "pika_full_6s:derope", "pika_r4_unclamp:derope"]],
     basins2: [2, ["pika_r4_basin_c0:derope", "pika_r4_basin_c7:derope", "pika_r4_unclamp:derope"]],

@@ -1,10 +1,10 @@
-# Turbo Unclamp & Micro-LoRA Basins — Publication Summary Tables (`Exp 0`–`Exp 39`)
+# Turbo Unclamp & Micro-LoRA Basins — Publication Summary Tables (`Exp 0`–`Exp 43`)
 
-Consolidated quantitative tables across **`39` experiments (`Exp 0`–`Exp 39`)**, **7 independent DiT architectures**, **4 zero-hook DeTangle families**, **4 MiniMax-H3 distillation paradigms**, and **3 spectral adapter regimes** (Turbo vs Style vs Anti-Distillation Training Adapter). Every value is computed directly from saved `exp*_metrics.json` / `exp*_summary.json` artifacts and eyeball-verified on rendered contact sheets and `1:1` pixel crops.
+Consolidated quantitative tables across **`44` experiments (`Exp 0`–`Exp 43`)**, **8 independent DiT architectures** (completing the `Shift vs Zero-Shift` × `LoRA vs Full-Weight` 2×2 factorial!), **5 zero-hook DeTangle families**, **4 MiniMax-H3 distillation paradigms**, and **3 spectral adapter regimes** (Turbo vs Style vs Anti-Distillation Training Adapter). Every value is computed directly from saved `exp*_metrics.json` / `exp*_summary.json` artifacts and eyeball-verified on rendered contact sheets and `1:1` pixel crops.
 
 ---
 
-## Table 1 — Universal Seven-Family Distillation Collapse Law (`Exp 4A, 6, 9, 16A, 18A, 37A`)
+## Table 1 — Universal Eight-Family Distillation Collapse Law & Predictive MI Boundary (`Exp 4A, 6, 9, 16A, 18A, 37A, 40A, 43A`)
 
 | DiT Architecture | Params / Blocks | Distill Form | Late Effective Rank (`PR`) | Late `E@r1` | Peak Step-1 Kick / Collapse (`%` Depth) | AdaLN `shift` Present? | Live Mechanism Winner |
 |---|---:|---|---:|---:|---:|:---:|---|
@@ -12,9 +12,10 @@ Consolidated quantitative tables across **`39` experiments (`Exp 0`–`Exp 39`)*
 | **Ideogram 4.6** (`TurboTime 4s`) | `9.3B` / `34` | Rank-128 LoRA (`847 MB`) | `1.18–1.21` (`adaln/ffn.w2`) | **`91.2%–92.2%`** | `B26` (**`78.8%`**) | **No (Zero-Shift!)** | `5s Native Graft + 2D Spatial` (`2.30s`, TOP OOD `DINO 12.28`) |
 | **MOSS-Image-SFT** (`akhaliq 4s`) | `5B` / `42` | Rank-128 LoRA (`1,134 MB`) | `1.12–1.35` | **`90%+`** | `B34` (**`81.0%`**) | Yes | `1.83 MB` R1 `M=0.25` (`0.98s`) / `5s Graft` (`1.61s`) |
 | **Krea 2 Turbo** (Full-Weight!) | `13B` / `28` | Merged Diff (`26.28 GB`) | `6.8–13.0` (`68%` at `r=1`) | **`68.0%`** | `B23` (**`82.1%`**) | Yes | `9.1 MB` R1 + `529 KB` 0-Hook (`2.08×` OOD DINO!) |
-| **Qwen-Image** (`Lightning 4s`) | `20B` / `60` | Rank-64 MMDiT (`1,699 MB`) | **`1.27`** (`8s: 1.91`) | **`90.5%`** | `B51` (**`86.4%`**; `7.5×` img>txt) | Yes | MI verified |
+| **Qwen-Image** (`Lightning 4s`) | `20B` / `60` | Rank-64 MMDiT (`1,699 MB`) | **`1.27`** (`8s: 1.91`) | **`90.5%`** | `B51` (**`86.4%`**; `7.5×` img>txt) | Yes | MI verified (`Qwen-Image 2.1` live in `Exp 47`) |
 | **MiniMax-H3** (`LightX2V 4s`) | `22B` / `50` | Rank-128 LoRA (`1,866 MB`) | **`1.00–1.23`** (`B28–49`) | **`90.7%`** | `B43–44` (**`88.0%`** — matches ReDiverse `B45`) | Yes | `5s Graft -> 21 MB LX8s R4 + Basin` (`4.51s`, beats Full Pika!) |
-| **LTX-2.5 / 2.3 AV** (`R450 / R384`) | `22B` / `48` | Rank-450/384 AV LoRA | `117.8 → 17.6` (**`6.69×` plunge!**) | — (`B28–47` drop) | `B28→B47` (**`58%–98%`**; Audio `B35–46`) | Yes | 7th-family MI verified (`Exp 37A`) |
+| **LTX-2.5 / 2.3 AV** (`R450 / R384`) | `22B` / `48` | Rank-450/384 AV LoRA | `117.8 → 17.6` (**`6.69×` plunge!**) | Empirical **`B26`** cliff! | `B26–28→B47` (**`56%–98%`**; Audio `B42–47`) | Yes | Live 49f AV basins (`2.99s/clip`, `tCos 0.958`, `Exp 43`) |
+| **Z-Image Turbo** (Full-Weight Zero-Shift!) | `6.15B` / `30` | Merged Diff (`12.3 GB`) | `adaLN 4.92`; **`qkv/mlp 889–1,676`** (Boundary!) | `adaLN 46%` (**`B28 83%`**) | `B28` (**`96.7%`**, `71.9%` scale; emp. `γ≈1 B03–29`) | **No (Zero-Shift!)** | `4s Turbo + 2D Spatial` (`1.19s`, beats `8s` Full on ALL metrics!) / `8s Native Graft` (`4.70s`, TOP `CLIP 30.57`!) |
 
 ---
 
@@ -47,18 +48,19 @@ Consolidated quantitative tables across **`39` experiments (`Exp 0`–`Exp 39`)*
 
 ---
 
-## Table 4 — Zero-Hook Closed-Form DeTangle Kohya Basin LoRAs (4 DiT Families + 4 H3 Paradigms!) (`Exp 7, 10, 14, 22C, 25C, 28, 30`)
+## Table 4 — Zero-Hook Closed-Form DeTangle Kohya Basin LoRAs (5 DiT Families + 4 H3 Paradigms!) (`Exp 7, 10, 14, 22C, 25C, 28, 30, 40C, 41B`)
 
 | Target Family / Paradigm | Exported File Size (`×3`) | Held-Out Step-1 `cos` | Late-Step Silencing (`SNR`) | Live 0-Hook Outcome (`load_lora_for_models`) |
 |---|---:|---:|---:|---|
 | **MOSS-Image (`5B`)** (`Exp 7`) | **`265 KB`** FP32 | `0.999` | **`10.3×`** quiet | Matches Step-1 hook; beats Residual sharpness; eliminates `OPEN 24H` ghosting |
-| **Krea 2 (`13B`)** (`Exp 14`) | **`529 KB`** FP32 | **`1.000`** | **`17.2×`** (`SNR 31.1×`) | `-41%` drift vs unreg; `91%` of `BasinRack` Clockmaker DINO (`16.71`), 0 hooks |
+| **Krea 2 (`13B`)** (`Exp 14, 39`) | **`529 KB`** FP32 | **`1.000`** | **`17.2×`** (`SNR 31.1×`) | **2.08× OOD DINO (`20.93` vs `10.08`)** on 20 unseen prompts (`3.16s`), 0 hooks |
 | **Ideogram 4.6 (`9.3B`)** (`Exp 22C, 31B`) | **`397 KB`** FP32 | **`1.000`** | **`9.2×–37.9×`** (`SNR 80.4×`) | Beats Residual on Clockmaker (`9.98 vs 9.63`), `0/8` beach dups; exact Base steady speed at `16:9` & `2K` (`6.36s`) |
+| **Z-Image (`6.15B` Zero-Shift)** (`Exp 40C, 42`) | **`331.1 KB`** FP32 | **`0.997–0.999`** | **`5.8×–9.3×`** (`SNR 25.6×`) | **5th zero-hook DiT family!** `16/16` spotless renders & **TOP OOD `CLIP 29.39`** (`Exp 42`); late blocks subtle → `Exp 45A` targets `B04/06/08`! |
 | **H3 Video — LightX2V 4s DMD** (`Exp 10`) | **`463 KB`** FP32 | `0.993` | **`53.6×`** quiet | Pixel-matches explicit Step-1 gating & fixes `-14%` unreg motion freeze |
 | **H3 Video — FastVideo VSA Data-Free 4s** (`Exp 25C`) | *same `463 KB`* (0-shot!) | — | *0 retraining* | **`32/32` clips**; beats explicit hooks (`DINO 19.29 vs 18.67`, `tCos 0.950 > 0.947` Base) |
-| **H3 Video — HyperFlow 14B (`47`-Blk Pruned)** (`Exp 30A`) | *same `463 KB`* (remapped `36→33,40→37,44→41`) | — | *0 retraining* | **Unmapped = frozen clones (`DINO 6.96, LumD 1.31`) → Remapped = `DINO 25.11` (`3.61×`), `LumD 23.19` (`17.7×`)** (`1.96×` > explicit hook `12.80`!) at **`3.79 s/clip`** |
+| **H3 Video — HyperFlow 14B (`47`-Blk Pruned)** (`Exp 30A, 41A`) | *same `463 KB`* (remapped `36→33,40→37,44→41`) | — | *0 retraining* | **Remapped = `DINO 25.11` (`3.61×`) @ `3.79s`**; calibrated `s=0.8/1.1` hits full inverted cartwheel DeRoPE **`+20.0%` bLap, `tCos 0.945` (`50.5s`)**! |
 | **H3 Video — FastH3 8-Step v2 Data-Free** (`Exp 30B`) | *same `463 KB`* (all 8 steps!) | — | *0 retraining* | Exact Base steady speed (`5.57s` vs `5.61s`), `DINO 20.76`, `PatD 58.59`, `tCos 0.931 > 0.927` |
-| **H3-Image Native `4 MP` / `9.44 MP`** (`Exp 28`) | **`463.2 KB`** (`gate_mlp`-cal.) | `0.970–0.993` | `4.1×–8.8×` (`SNR 6.78`) | At `±2.5`, flips wooden pier at **`9.44 MP`** (`PatD 41.43`, beats Video Hook!), spotless `1:1` crops, exact Base steady speed (`8.18s`) |
+| **H3-Image Native `4 MP` / `9.44 MP`** (`Exp 28, 36, 41B`) | **`463.2 KB`** (`gate_mlp`-cal.) | `0.970–0.993` | `4.1×–8.8×` (`SNR 6.78`) | **TOP 4MP OOD `CLIP 29.37`** (`1:1 lap 37.44` vs Base `37.16`) & **`100%` spotless `1:1` crops across ALL 6 unseen `9.44 MP` scenes (`8.3s`)**! |
 
 ---
 
@@ -89,15 +91,18 @@ Real `ComfyUI-MAINodes` Motion Lab pipeline (`H3JerkOracle` → `H3TimeSmear` + 
 | **★ Exp 34A: `21.4 MB` 0-Hook P2** | **`21.4 MB` (`91×`)** | `27.6 / 20.8` | `85.4 / 75.8` | **`17.4 → 20.4` (`+17.2%`)** | **`21.7 → 23.9` (`+10.0%`)** | `0.888 / 0.917` | `10.49 s/it` zero-hook P2; TOP `FullLap 21.1 / 24.5` (avoid patcher switches on `int8_convrot`) |
 | **★ Exp 34B: HyperFlow 14B (`47`-Blk)** | **`0 MB` (Pruned)** | **`8.3 / 8.0`** | **`55.4 / 44.3`** | `16.0 → 16.2` (`+1.5%`) | `12.4 → 13.2` (`+6.7%`) | **`0.933 / 0.935`** | **`5.4×` faster than Base 25s & faster than Full Pika (`44.3s`)!** (`s=2.0` LoRAs rescued `+41–59%` -> use `s=0.8–1.2`) |
 | **★ Exp 34C: Native HD `1280×704` (`768p`)** | `1,956 / 21.4 / 25.3 / 35.6 MB` | `39.0 / 39.6 / 37.8 / 35.3` | `172.6 / 221.8 / 178.3 / 209.3` | **`+20.8% / +30.9%! / +10.0% / +18.6%`** | *(73f HD anime)* | `0.889 / 0.888 / 0.909 / 0.918` | **`21.4 MB` Pika R4 hits `+30.9%` HD un-smear; `35.6 MB 768p R4` hits fastest P1 (`35.3s`), top mot (`7.21`) & ONLY true inverted cartwheel!** |
+| **★ Exp 41A: Calibrated HyperFlow `s=0.8 / 1.1` Remapped `463 KB` LoRAs** | **`1.4 MB` (0 hooks)** | **`8.5 / 8.5`** | **`50.5 / 50.5`** | **`c7: +20.0% / +18.8%`** | **`c7: +18.8% / +25.5%`** | **`0.945 / 0.938`** | **100% eliminates `s=2.0` grain! `c7` executes full inverted cartwheel under Torii gate faster than Full Pika (`50.5s`); `knight` `s=1.1` DINO survival `1.10×`!** |
 
 ---
 
-## Table 7 — Large-Scale Unseen OOD Pareto Benchmarks (`Exp 35, 36, 37B, 38, 39` — `1,400` New Unseen Renders/Clips + `Exp 17` = `1,840` Total, `CLIP-ViT-L/14` + `DINOv2` 95% CIs)
+## Table 7 — Six-Panel Master Unseen OOD Pareto Benchmarks (`Exp 17, 35, 36, 38, 39, 41B, 42, 43` — **`2,192`** Unseen OOD Renders & Video Clips + `9.44 MP` & `LTX-2.5` Live Basins, `CLIP-ViT-L/14` + `DINOv2` 95% CIs)
 
 | Family & Scale | Winner vs Baseline | `s/item` | `CLIP-L/14` ↑ | `DINOv2 Div` ↑ | `PatD` ↑ | `LumD` ↑ | Key Takeaway |
 |---|---|---:|---:|---:|---:|---:|---|
 | **Ideogram 4.6 (`9.3B`)**<br>(`20` OOD, `440` imgs, `Exp 35`) | `847 MB` Full 4s → **★ `5s Graft + 2D Spatial`** | `1.80` → **`2.30`** (`2.65×` vs 12s) | `29.12` → **`29.06`** (flat!) | `11.58` → **`12.28`** (TOP!) | `43.95` → **`46.06`** | `38.15` → **`45.04` (`+18%`)** | `vsTeacher -15%` (`11.40` Graft / `12.06` +Basin vs `13.40`); letter-perfect `BOULANGERIE 1924` |
-| **H3-Image Native `4 MP`**<br>(`20` OOD, `320` 4MP imgs, `Exp 36`) | `4 MP` Base → **★ `SPATIAL s=1.6`** / **★ `463 KB 0-Hook`** | `3.28` → **`3.28`** / **`3.49`** | `29.16` → `28.99` / **`29.37`** (TOP!) | `18.26` → **`20.72` (`+13.5%`)** / `19.01` | `54.65` → **`58.33`** / `55.34` | `62.31` → **`81.93` (`+31.5%`!)** | `BOTH` spikes `1:1` stipple **`2.01×` (`74.63`)** across 20 OOD prompts; `SPATIAL` cuts it (`51.37`) at `0.00s` overhead; `463 KB` 0-Hook hits **TOP CLIP + exact Base `1:1` cleanliness (`37.44` vs `37.16`)**! |
+| **H3-Image Native `4 MP` & `9.44 MP`**<br>(`20` OOD `4 MP` `320` imgs + `6` OOD `9.44 MP` `30` imgs, `Exp 36, 41B`) | `4 MP` Base → **★ `SPATIAL s=1.6`** / **★ `463 KB 0-Hook`** | `3.28` (`4 MP`) / **`8.3`** (`9.44 MP`) | `29.16` → `28.99` / **`29.37`** (TOP!) | `18.26` → **`20.72` (`+13.5%`)** (`9.44 MP c0↔c7: 26.97!`) | `54.65` → **`58.33`** (`9.44 MP: 63.47!`) | `62.31` → **`81.93` (`+31.5%`!)** (`9.44 MP: 108.06!`) | `BOTH` spikes `1:1` stipple **`2.01×` (`74.63`)**; `463 KB` 0-Hook hits **TOP CLIP + spotless `1:1` cleanliness at BOTH `4 MP` (`37.44` vs `37.16`) AND `9.44 MP` (`20.96–26.72` vs `24.73`)**! |
 | **H3 Video (`22B` 39f)**<br>(`12` OOD, `192` clips, `Exp 38`) | `1,956 MB` Full Pika → **★ `5s Graft -> 21 MB LX8s R4 + Basin`** (`77×`) | `4.10` → **`4.51`** | `28.05` → **`28.21`** | `16.33` → **`18.62` (`+14%`)** | `52.76` → **`55.62`** | `42.2` → `47.5` | **Dominates `1.96 GB` Pika on EVERY metric** (TOP `lap 15.48`, `+28%` motion `7.00`); `21 MB` Pika R4 hits `+44%` DINO (`23.44`)! |
 | **H3 Video Style Coexist.**<br>(`MysticX @ 0.80`, `48` clips, `Exp 37B`) | `1,866 MB` Full LX4s → **★ `H3 Triple-Stack (5s Graft+MysticX+Basin)`** | `4.59` (`4.44×` vs 25s) | — | `vsOracle` **`34.89 → 27.29 (-22%)`** | `63.6` | **`64.53`** (`+12%` vs Pika) | Beats Full Pika (`28.58`) with `+51%` motion (`7.75`) & smooth `tCos 0.929` |
 | **13B `Krea 2`**<br>(`20` OOD, `400` imgs, `Exp 39`) | `26.3 GB` Full Turbo → **★ `9.1 MB R1 + 529 KB 0-Hook`** (`2,888×`) | `1.69` → **`3.16`** (`0` hooks!) | `30.26` → **`29.72 ± 1.03`** | `10.08` → **`20.93` (`2.08×`!)** | `43.20` → **`51.87`** | `38.65` → **`47.02`** (`R4 M=0.25: 54.26, +40%!`) | **MORE THAN DOUBLES OOD DINO (`+108%`)** with `0` hooks & letter-perfect `BOULANGERIE 1924`! |
+| **6B `Z-Image` (Zero-Shift)**<br>(`20` OOD, `400` imgs, `Exp 42`) | `12.3 GB` Full 8s → **★ `4s + 2D Spatial`** / **★ `8s + 2D Spatial`** | `2.43` → **`1.19` (`2.04×`!)** / **`2.37`** | `29.28` → **`29.38`** / `29.26` (`0-Hook: 29.39`!) | `8.61` → **`8.63`** / **`9.23`** | `41.36` → **`41.81`** / **`44.37`** | `37.01` → **`43.45`** / **`49.64` (`+34%`!)** | **`4s + 2D Spatial` (`1.19s`) beats `8s` Full (`2.43s`) on EVERY SINGLE METRIC at HALF the runtime** (TOP `lap 24.00`); letter-perfect `BOULANGERIE 1924`! |
+| **22B `LTX-2.5` AV (49f)**<br>(`32` AV clips, `Exp 43`) | Distilled 8s Base → `+ B32/36/40 Spatial Basin` | `2.93` → **`2.99`** (`+0.06s`) | — | `knight: 10.83 → 11.50` (`8c clk: 13.05`) | `knight: 59.57 → 62.01` | `knight: 43.47 → 47.06` (`+8.3%`) | Empirical `B26` vertical PR cliff (`13.35→8.88`) matches `Exp 37A` `B28`; `tCos 0.958`, `+47%` 8c knight motion (`12.91` vs `8.79`)! |

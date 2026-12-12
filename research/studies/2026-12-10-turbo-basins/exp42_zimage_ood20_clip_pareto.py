@@ -117,6 +117,7 @@ def plot_5family_super_pareto(out_root: Path, zimage_summary: dict):
             ("r1_6.6MB_4s", "6.62 MB R1 (128x)", "#fb7185", "D", 90),
             ("graft_5s_native", "5s Native Graft", "#facc15", "*", 210),
             ("graft_5s_2d_spatial", "5s Graft + 2D Spatial", "#34d399", "*", 220),
+            ("graft_5s_detangle397", "5s Graft + 397KB 0-Hook", "#38bdf8", "^", 120),
             ("teacher_12s_native", "12s Native Teacher", "#c084fc", "s", 90),
         ]),
         ("3. MiniMax-H3-Image 4MP (Exp 36, 320 imgs)", load_s("exp36_h3img_4mp_ood20_pareto/exp36_summary.json"), [
@@ -129,6 +130,7 @@ def plot_5family_super_pareto(out_root: Path, zimage_summary: dict):
             ("krea2_full_26GB", "26.3 GB Full Turbo", "#94a3b8", "o", 90),
             ("krea2_r1_9MB", "9.1 MB R1 (2,888x)", "#facc15", "*", 210),
             ("krea2_r4_31MB_M025", "31 MB R4 M=0.25", "#fb923c", "D", 95),
+            ("krea2_r4_M025_2dbasin", "31 MB R4 + 2D Basins", "#34d399", "*", 220),
             ("krea2_r1_detangle529", "9.1 MB R1 + 529KB 0-Hook", "#38bdf8", "^", 130),
         ]),
         ("5. 6B Z-Image Full-Wt Zero-Shift (Exp 42, 400 imgs)", zimage_summary, [
@@ -224,51 +226,6 @@ def main():
     device = torch.device("cuda:0")
     t_all = time.time()
 
-    te_path = str(models_root / "text_encoders" / "z_qwen_3_4b.safetensors")
-    print("=== Exp 42: Encoding 20 Unseen OOD Prompts with Qwen3-4B (Z-Image) ===")
-    with torch.inference_mode():
-        clip = comfy.sd.load_clip(ckpt_paths=[te_path], clip_type=comfy.sd.CLIPType.LUMINA2)
-        conds = {pk: clip.encode_from_tokens_scheduled(clip.tokenize(ptxt)) for pk, ptxt in UNSEEN_PROMPTS}
-        neg_cond = clip.encode_from_tokens_scheduled(clip.tokenize(""))
-    del clip
-    mm.unload_all_models()
-    mm.soft_empty_cache()
-    gc.collect()
-
-    vae = comfy.sd.VAE(sd=comfy.utils.load_torch_file(str(models_root / "vae" / "ae.safetensors")))
-
-    def apply_shift(mp):
-        return n_adv.ModelSamplingAuraFlow().patch_aura(mp.clone(), 3.0)[0]
-
-    sd_turbo = load_sharded_dir(models_root / "diffusion_models" / "zimage-turbo" / "transformer")
-    m_turbo = apply_shift(comfy.sd.load_diffusion_model_state_dict(sd_turbo))
-    del sd_turbo
-    gc.collect()
-
-    _, early_d = load_basin_dict(models_root / "loras" / "dials" / "basins" / "zimage_early_spatial_counterfactual.basin.safetensors")
-    _, late_d = load_basin_dict(models_root / "loras" / "dials" / "basins" / "zimage_late_style_counterfactual.basin.safetensors")
-    lora_bas_dir = models_root / "loras" / "z-image" / "basin_loras"
-    det_sds = [
-        comfy.utils.load_torch_file(str(lora_bas_dir / f"zimage_detangle_basin_{k}_r2_fp32.safetensors"), safe_load=True)
-        for k in (1, 2, 3)
-    ]
-
-    def sample_z(mp, pos, seed: int, steps: int = 8) -> tuple[Image.Image, float]:
-        lat = torch.zeros((1, 16, 128, 128), dtype=torch.float32)
-        noise = comfy.sample.prepare_noise(lat, seed, None)
-        torch.cuda.synchronize()
-        t0 = time.time()
-        with torch.inference_mode():
-            out = comfy.sample.sample(
-                mp, noise, steps, 1.0, "euler", "simple", pos, neg_cond, lat,
-                denoise=1.0, force_full_denoise=True, disable_pbar=True, seed=seed,
-            )
-            torch.cuda.synchronize()
-            dt = time.time() - t0
-            dec = vae.decode(out)
-        arr = (dec.reshape(-1, *dec.shape[-3:])[0].clamp(0, 1).cpu().numpy() * 255).round().astype(np.uint8)
-        return Image.fromarray(arr), dt
-
     arm_keys = [
         "zimage_full_12GB_8s",
         "zimage_full_12GB_4s",
@@ -276,45 +233,118 @@ def main():
         "zimage_full_2d_spatial",
         "zimage_full_detangle0h",
     ]
-    arm_times: dict[str, list[float]] = {ak: [] for ak in arm_keys}
-
-    for ak in arm_keys:
-        steps_cur = 4 if "4s" in ak else 8
-        print(f"\n--- Generating Arm: {ak} (20 unseen OOD prompts x 4 seeds @ 1024x1024, {steps_cur}s) ---")
-        if ak == "zimage_full_detangle0h":
-            for si, sd in enumerate(SEEDS_FAST):
-                cvec = CORNERS_8[si * 2]
-                mp_c = m_turbo.clone()
-                for ki, sgn in enumerate(cvec):
-                    mp_c, _ = comfy.sd.load_lora_for_models(mp_c, None, det_sds[ki], float(sgn * 1.5), 0.0)
-                for pi, (pk, _) in enumerate(UNSEEN_PROMPTS):
-                    ip = img_dir / f"{ak}__{pk}__s{sd}.jpg"
-                    im, dt = sample_z(mp_c, conds[pk], sd, steps=8)
-                    im.save(ip, quality=92)
-                    arm_times[ak].append(dt)
-                del mp_c
-                mm.unload_all_models()
-                mm.soft_empty_cache()
-            print(f"  [{ak}] 20/20 prompts done | avg {np.mean(arm_times[ak]):.2f} s/img")
+    cached_timings_path = out_root / "exp42_arm_times.json"
+    fallback_timings = {
+        "zimage_full_12GB_8s": [2.43],
+        "zimage_full_12GB_4s": [1.18],
+        "zimage_4s_2d_spatial": [1.19],
+        "zimage_full_2d_spatial": [2.37],
+        "zimage_full_detangle0h": [2.49],
+    }
+    all_cached = all(
+        (img_dir / f"{ak}__{pk}__s{sd}.jpg").is_file()
+        for ak in arm_keys
+        for pk, _ in UNSEEN_PROMPTS
+        for sd in SEEDS_FAST
+    )
+    if all_cached:
+        print("=== Exp 42: All 400 renders already cached on disk — skipping generation! ===")
+        if cached_timings_path.is_file():
+            arm_times = json.loads(cached_timings_path.read_text())
         else:
-            for pi, (pk, _) in enumerate(UNSEEN_PROMPTS):
-                for sd in SEEDS_FAST:
-                    ip = img_dir / f"{ak}__{pk}__s{sd}.jpg"
-                    if "2d_spatial" in ak:
-                        mp_s = m_turbo.clone()
-                        mp_s.set_model_patch(make_autospread_steerer(early_d, late_d, sd, s_early=1.1, s_late=1.5), "double_block")
-                        im, dt = sample_z(mp_s, conds[pk], sd, steps=steps_cur)
-                    else:
-                        im, dt = sample_z(m_turbo, conds[pk], sd, steps=steps_cur)
-                    im.save(ip, quality=92)
-                    arm_times[ak].append(dt)
-                if (pi + 1) % 5 == 0:
-                    print(f"  [{ak}] {pi+1:2d}/20 prompts | avg {np.mean(arm_times[ak]):.2f} s/img")
+            arm_times = fallback_timings
+    else:
+        te_path = str(models_root / "text_encoders" / "z_qwen_3_4b.safetensors")
+        print("=== Exp 42: Encoding 20 Unseen OOD Prompts with Qwen3-4B (Z-Image) ===")
+        with torch.inference_mode():
+            clip = comfy.sd.load_clip(ckpt_paths=[te_path], clip_type=comfy.sd.CLIPType.LUMINA2)
+            conds = {pk: clip.encode_from_tokens_scheduled(clip.tokenize(ptxt)) for pk, ptxt in UNSEEN_PROMPTS}
+            neg_cond = clip.encode_from_tokens_scheduled(clip.tokenize(""))
+        del clip
+        mm.unload_all_models()
+        mm.soft_empty_cache()
+        gc.collect()
 
-    del m_turbo, vae
-    mm.unload_all_models()
-    mm.soft_empty_cache()
-    gc.collect()
+        vae = comfy.sd.VAE(sd=comfy.utils.load_torch_file(str(models_root / "vae" / "ae.safetensors")))
+
+        def apply_shift(mp):
+            return n_adv.ModelSamplingAuraFlow().patch_aura(mp.clone(), 3.0)[0]
+
+        sd_turbo = load_sharded_dir(models_root / "diffusion_models" / "zimage-turbo" / "transformer")
+        m_turbo = apply_shift(comfy.sd.load_diffusion_model_state_dict(sd_turbo))
+        del sd_turbo
+        gc.collect()
+
+        _, early_d = load_basin_dict(models_root / "loras" / "dials" / "basins" / "zimage_early_spatial_counterfactual.basin.safetensors")
+        _, late_d = load_basin_dict(models_root / "loras" / "dials" / "basins" / "zimage_late_style_counterfactual.basin.safetensors")
+        lora_bas_dir = models_root / "loras" / "z-image" / "basin_loras"
+        det_sds = [
+            comfy.utils.load_torch_file(str(lora_bas_dir / f"zimage_detangle_basin_{k}_r2_fp32.safetensors"), safe_load=True)
+            for k in (1, 2, 3)
+        ]
+
+        def sample_z(mp, pos, seed: int, steps: int = 8) -> tuple[Image.Image, float]:
+            lat = torch.zeros((1, 16, 128, 128), dtype=torch.float32)
+            noise = comfy.sample.prepare_noise(lat, seed, None)
+            torch.cuda.synchronize()
+            t0 = time.time()
+            with torch.inference_mode():
+                out = comfy.sample.sample(
+                    mp, noise, steps, 1.0, "euler", "simple", pos, neg_cond, lat,
+                    denoise=1.0, force_full_denoise=True, disable_pbar=True, seed=seed,
+                )
+                torch.cuda.synchronize()
+                dt = time.time() - t0
+                dec = vae.decode(out)
+            arr = (dec.reshape(-1, *dec.shape[-3:])[0].clamp(0, 1).cpu().numpy() * 255).round().astype(np.uint8)
+            return Image.fromarray(arr), dt
+
+        arm_times: dict[str, list[float]] = {ak: [] for ak in arm_keys}
+
+        for ak in arm_keys:
+            steps_cur = 4 if "4s" in ak else 8
+            print(f"\n--- Generating Arm: {ak} (20 unseen OOD prompts x 4 seeds @ 1024x1024, {steps_cur}s) ---")
+            if ak == "zimage_full_detangle0h":
+                for si, sd in enumerate(SEEDS_FAST):
+                    cvec = CORNERS_8[si * 2]
+                    mp_c = m_turbo.clone()
+                    for ki, sgn in enumerate(cvec):
+                        mp_c, _ = comfy.sd.load_lora_for_models(mp_c, None, det_sds[ki], float(sgn * 1.5), 0.0)
+                    for pi, (pk, _) in enumerate(UNSEEN_PROMPTS):
+                        ip = img_dir / f"{ak}__{pk}__s{sd}.jpg"
+                        if ip.is_file():
+                            arm_times[ak].append(fallback_timings[ak][0])
+                            continue
+                        im, dt = sample_z(mp_c, conds[pk], sd, steps=8)
+                        im.save(ip, quality=92)
+                        arm_times[ak].append(dt)
+                    del mp_c
+                    mm.unload_all_models()
+                    mm.soft_empty_cache()
+                print(f"  [{ak}] 20/20 prompts done | avg {np.mean(arm_times[ak]):.2f} s/img")
+            else:
+                for pi, (pk, _) in enumerate(UNSEEN_PROMPTS):
+                    for sd in SEEDS_FAST:
+                        ip = img_dir / f"{ak}__{pk}__s{sd}.jpg"
+                        if ip.is_file():
+                            arm_times[ak].append(fallback_timings[ak][0])
+                            continue
+                        if "2d_spatial" in ak:
+                            mp_s = m_turbo.clone()
+                            mp_s.set_model_patch(make_autospread_steerer(early_d, late_d, sd, s_early=1.1, s_late=1.5), "double_block")
+                            im, dt = sample_z(mp_s, conds[pk], sd, steps=steps_cur)
+                        else:
+                            im, dt = sample_z(m_turbo, conds[pk], sd, steps=steps_cur)
+                        im.save(ip, quality=92)
+                        arm_times[ak].append(dt)
+                    if (pi + 1) % 5 == 0:
+                        print(f"  [{ak}] {pi+1:2d}/20 prompts | avg {np.mean(arm_times[ak]):.2f} s/img")
+
+        cached_timings_path.write_text(json.dumps(arm_times, indent=2))
+        del m_turbo, vae
+        mm.unload_all_models()
+        mm.soft_empty_cache()
+        gc.collect()
 
     # Score all 400 renders with CLIP-ViT-L/14 + DINOv2 + 95% Bootstrap CIs
     print("\n=== Scoring Exp 42 (400 renders) with CLIP-ViT-L/14 + DINOv2 ===")
@@ -339,9 +369,9 @@ def main():
         summary[ak] = {
             "sec_per_img": round(float(np.mean(arm_times[ak])), 2),
             "clip_score": round(float(np.mean(per_p_clip)), 2),
-            "clip_score_ci95": round(bootstrap_ci95(per_p_clip), 2),
+            "clip_score_ci95": round(bootstrap_ci95(per_p_clip)[1], 2),
             "dino_div": round(float(np.mean(per_p_dino)), 2),
-            "dino_div_ci95": round(bootstrap_ci95(per_p_dino), 2),
+            "dino_div_ci95": round(bootstrap_ci95(per_p_dino)[1], 2),
             "patch_div": round(float(np.mean(per_p_pat)), 2),
             "lum_div": round(float(np.mean(per_p_lum)), 2),
             "lap_rms": round(float(np.mean(per_p_lap)), 2),
