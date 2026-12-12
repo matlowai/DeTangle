@@ -1540,6 +1540,21 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
                         e = dict(p41[ck])
                         e["size_mb"] = 1.4
                         derope_video_data["prompts"][pk]["arms"][ck] = e
+        # Merge Exp 46A Native HD 1280x704 (768p) Same-Seed Spatial Basins x Temporal DeRoPE (8 HD MP4s!)
+        e46_sum = load_json_safe(out_root / "exp46_hd768p_basins_and_9mp_s125/exp46_summary.json")
+        if e46_sum:
+            p46a = e46_sum.get("part_a_hd768p_basins", {})
+            sw46 = p46a.get("swordswoman_cartwheel", {})
+            if sw46.get("arms") and "swordswoman_hd768p" in derope_video_data["prompts"]:
+                for ck, cv in sw46["arms"].items():
+                    derope_video_data["prompts"]["swordswoman_hd768p"]["arms"][ck] = dict(cv)
+                derope_video_data["prompts"]["swordswoman_hd768p"]["basin_survival"] = sw46.get("basin_survival")
+            kn46 = p46a.get("knight_sword_arc", {})
+            if kn46.get("arms"):
+                derope_video_data["prompts"]["knight_hd768p"] = {
+                    "arms": {ck: dict(cv) for ck, cv in kn46["arms"].items()},
+                    "basin_survival": kn46.get("basin_survival"),
+                }
         e33_arms_meta = [
             ("pika_full_6s",     "Normal Pika Full 6s (1,956 MB)",   "baseline"),
             ("lx4s_full_4s",     "Normal LightX2V 4s (1,866 MB)",    "baseline"),
@@ -1953,6 +1968,52 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "spatial_s16_c7",
         })
 
+    # Exp 46B: Calibrated Native 9.44 MP (3072x3072) SPATIAL-ONLY Cleanliness Sweep (s=1.20 vs s=1.40) + True 1:1 Crops!
+    e46b_sum = load_json_safe(out_root / "exp46_hd768p_basins_and_9mp_s125/exp46_summary.json").get("part_b_9mp_calibrated", {})
+    if e46b_sum and (out_root / "exp46_hd768p_basins_and_9mp_s125/images_9mp").is_dir():
+        unseen6_meta = [UNSEEN_PROMPTS[i] for i in (0, 3, 8, 11, 14, 19)]
+        e46b_meta = [
+            ("base_9mp", "Native 9.44 MP Base (7.92s)", "baseline"),
+            ("spatial_s12_c0", "★ 4MP SPATIAL s=1.20 c0 (---, 0 stipple, LumD 96.5!)", "winner"),
+            ("spatial_s12_c7", "★ 4MP SPATIAL s=1.20 c7 (+++, ultra-clean 18.1 lap!)", "winner"),
+            ("spatial_s14_c0", "4MP SPATIAL s=1.40 c0 (---, LumD 100.8)", "control"),
+            ("spatial_s14_c7", "4MP SPATIAL s=1.40 c7 (+++, ultra-clean 17.0 lap!)", "winner"),
+        ]
+        e46b_arms, e46b_imgs = [], {}
+        a46 = e46b_sum.get("arms", {})
+        for ak, lbl, grp in e46b_meta:
+            r = a46.get(ak, {})
+            e46b_arms.append({
+                "arm": ak, "label": lbl, "group": grp,
+                "desc": f"{r.get('steady_s',8.0):.2f}s @ 3072×3072 | Mean 1:1 CropLap {r.get('mean_crop_lap',0):.1f} (Max {r.get('max_crop_lap',0):.1f})",
+                "speed": r.get("steady_s", 8.0), "clap": r.get("mean_crop_lap", 0), "mlap": r.get("max_crop_lap", 0),
+            })
+        e46b_prompts = []
+        for pk, pn in unseen6_meta:
+            e46b_imgs[pk] = {}
+            for ak, _, _ in e46b_meta:
+                e46b_imgs[pk][ak] = {
+                    "full": f"exp46_hd768p_basins_and_9mp_s125/images_9mp/{ak}__{pk}__1024.jpg",
+                    "crop1to1": f"exp46_hd768p_basins_and_9mp_s125/crops_9mp/{ak}__{pk}__1to1.jpg",
+                }
+            e46b_prompts.append({"id": pk, "name": f"{pn} (9.44 MP Calibrated)", "sheet": "exp46_hd768p_basins_and_9mp_s125/exp46b_h3img_9mp_s12_s14_1to1_crops.jpg"})
+        suites.append({
+            "id": "h3img_exp46b_9mp_calibrated",
+            "model": "MiniMax-H3-Image (Native 6s PDD)",
+            "exp_class": "Unseen OOD & Live Nodes",
+            "title": "Exp 46B · ★ Calibrated 9.44 MP (3072×3072) SPATIAL-ONLY Sweet Spot (s=1.20 vs s=1.40, 0 Stipple!)",
+            "subtitle": "SPATIAL s=1.20 hits the 9.44 MP golden sweet spot (8.05 s/img, DINO 20.73, PatD 60.76, LumD 96.51, cutting c0 peak 1:1 lap -31% from 88.9 to 61.2 with 100% genuine photographic texture & 0 stipple across all 6 unseen scenes)!",
+            "aspect": "1/1",
+            "col_label": "View",
+            "cols": [{"id": "full", "label": "Full 9.44 MP"}, {"id": "crop1to1", "label": "True 1:1 512px Crop"}],
+            "prompts": e46b_prompts,
+            "metric_cols": [["speed","s/img ↓",2,True],["clap","1:1 MeanLap",1,True],["mlap","1:1 MaxLap",1,True]],
+            "arms": e46b_arms,
+            "images": e46b_imgs,
+            "default_a": "spatial_s12_c0",
+            "default_b": "spatial_s12_c7",
+        })
+
     # Exp 43B: Live 7th-Family LTX-2.5 22B (48-Block AV DiT) Auto-Spread (Sliced 1560x720 sheets!)
     e43_sum = load_json_safe(out_root / "exp43_ltx25_22b_live_basins/exp43_summary.json")
     if e43_sum and (out_root / "exp43_ltx25_22b_live_basins/exp43b_ltx25_seeds_knight_vid.jpg").is_file():
@@ -2205,6 +2266,10 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp46a_hd_sw", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 46A · ★ Native HD 1280×704 (768p) Same-Seed Spatial Basins × DeRoPE — Swordswoman (+22.3% bLap, 1.04× PatD!)", "exp46_hd768p_basins_and_9mp_s125/exp46a_hd768p_basins_derope_swordswoman_cartwheel.jpg", "Same seed (s20260813) at native HD 768p: c0 holds twin-blade stance (+22.3% bLap, tCos 0.932) while c7 executes an inverted high-kick flip (+19.2% bLap, tCos 0.923; PatD survival 38.33->39.99 = 1.043x)!"),
+        ("exp46a_hd_kn", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 46A · ★ Native HD 1280×704 (768p) Same-Seed Spatial Basins × DeRoPE — Knight Slash (0.94× DINO, 1.08× PatD!)", "exp46_hd768p_basins_and_9mp_s125/exp46a_hd768p_basins_derope_knight_sword_arc.jpg", "Same seed (s6001) at native HD 768p: c0 (+11.6% bLap, tCos 0.853->0.901) vs c7 opposite crimson-cloak sweep (+15.6% bLap, tCos 0.858->0.918; DINO survival 0.941x, PatD 1.083x)!"),
+        ("exp46b_9mp_f", "MiniMax-H3-Image (Native 6s PDD)", "Unseen OOD & Live Nodes", "Exp 46B · ★ Calibrated 9.44 MP (3072×3072) Unseen-6 SPATIAL Sweet Spot (s=1.20 vs s=1.40)", "exp46_hd768p_basins_and_9mp_s125/exp46b_h3img_9mp_s12_s14_full.jpg", "SPATIAL s=1.20 swings all 6 unseen 9.44 MP scenes massively (DINO 20.73, PatD 60.76, LumD 96.51) in 8.05s with letter-perfect BOULANGERIE 1924!"),
+        ("exp46b_9mp_c", "MiniMax-H3-Image (Native 6s PDD)", "Unseen OOD & Live Nodes", "Exp 46B · ★ Calibrated 9.44 MP True 1:1 512px Center-Crops (0 Stipple, 100% Photographic Texture!)", "exp46_hd768p_basins_and_9mp_s125/exp46b_h3img_9mp_s12_s14_1to1_crops.jpg", "True 1:1 eyeball audit proves s=1.20 has ZERO stipple/checkerboard — crisp wrought-iron, white-hot glass sparks, frosted fox fur & LP spines!"),
         ("exp47a_q21_at", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "8-Family MI", "Exp 47A · ★ 7th LIVE Family Qwen-Image 2.1 (32-Blk Zero-Shift) Empirical Step-1 PR Atlas (B29→B31 Cliff!)", "exp47_qwen21_live_basins/exp47a_qwen21_32block_pr_atlas.png", "Flat Spatial PR (~13.1) across B01..B28 then vertical plunge at B29→B31 (13.2→8.8 spatial, 10.5→5.5 channel) as Spatial Std rockets 3.6× (55→198)!"),
         ("exp47b_q21_bch", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "Basins & 2D Depth", "Exp 47B · Qwen-Image 2.1 Auto-Spread (Beach: Full Pier Flip on s5004 & Back→Front on s5001!)", "exp47_qwen21_live_basins/exp47b_qwen21_seeds_beach.jpg", "Lifts CLIP 29.97->30.09, PatD 52.6->55.5 & LumD +9.1% at 4.77s while flipping the entire wooden pier left<->right on s5004!"),
         ("exp47b_q21_caf", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "Basins & 2D Depth", "Exp 47B · Qwen-Image 2.1 Typography Proof (8/8 Letter-Perfect OPEN 24H / FLAT WHITE $4.50!)", "exp47_qwen21_live_basins/exp47b_qwen21_seeds_cafe_sign.jpg", "Zero text degradation under 2D Spatial Auto-Spread across all 4 seeds!"),
@@ -2587,7 +2652,8 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--pick)}
     <label>Scene <select id="dr-prompt">
       <option value="swordswoman_cartwheel">1. Battle-Mage Swordswoman Cartwheel (480p Anime, s20260813 · 73f 24fps)</option>
       <option value="knight_sword_arc">2. Armored Knight Spinning Sword Slash (480p 35mm, s6001 · 73f 24fps)</option>
-      <option value="swordswoman_hd768p">3. ★ NATIVE HD 1280×704 (768p) Swordswoman Cartwheel (s20260813 · 73f 24fps!)</option>
+      <option value="swordswoman_hd768p">3. ★ NATIVE HD 1280×704 (768p) Swordswoman Cartwheel + Basins (s20260813 · 73f 24fps!)</option>
+      <option value="knight_hd768p">4. ★ NATIVE HD 1280×704 (768p) Armored Knight Slash + Basins (s6001 · 73f 24fps!)</option>
     </select></label>
     <span class="seg" id="dr-layout">
       <button class="on" data-cols="3">3-Up (Normal | Normal DeRoPE | NEW Goods)</button>
@@ -2998,7 +3064,7 @@ let drBurstLo = 1.2, drBurstHi = 2.6;
 function drClipOptions(pk){
   if(!DR || !DR.prompts || !DR.prompts[pk]) return [];
   const arms = DR.prompts[pk].arms;
-  const pref = ["pika_full_6s","lx4s_full_4s","base_25s","pika_r4_unclamp","pika_r4_0hook_p2","graft5s_lx8r4","pika_r4_basin_c0","pika_r4_basin_c7","hf_base","hf_s08_c0","hf_s08_c7","hf_s11_c0","hf_s11_c7","hf_remap_c0","hf_remap_c7","hd_pika_full","hd_pika_r4_0hook","hd_graft5s_pika0h","hd_768p_r4_all50"];
+  const pref = ["pika_full_6s","lx4s_full_4s","base_25s","pika_r4_unclamp","pika_r4_0hook_p2","graft5s_lx8r4","pika_r4_basin_c0","pika_r4_basin_c7","hf_base","hf_s08_c0","hf_s08_c7","hf_s11_c0","hf_s11_c7","hf_remap_c0","hf_remap_c7","hd_pika_full","hd_pika_r4_0hook","hd_graft5s_pika0h","hd_768p_r4_all50","hd_768p_r4_c0","hd_768p_r4_c7"];
   const order = pref.filter(k => k in arms).concat(Object.keys(arms).filter(k => !pref.includes(k)));
   const opts = [];
   order.forEach(ak => {
@@ -3064,18 +3130,21 @@ function drPauseAll(){
 }
 
 function drApplyPreset(pKey){
-  if(pKey==="hd768" && DR.prompts.swordswoman_hd768p && drPrompt!=="swordswoman_hd768p"){
+  if(pKey==="hd768" && DR.prompts.swordswoman_hd768p && !drPrompt.endsWith("_hd768p")){
     drPrompt = "swordswoman_hd768p"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
-  } else if(pKey!=="hd768" && drPrompt==="swordswoman_hd768p"){
-    drPrompt = "swordswoman_cartwheel"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
+  } else if(pKey!=="hd768" && drPrompt.endsWith("_hd768p")){
+    drPrompt = drPrompt==="knight_hd768p" ? "knight_sword_arc" : "swordswoman_cartwheel"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
   }
   $$("#dr-presets button").forEach(b => b.classList.toggle("on", b.dataset.p===pKey));
+  const hdDefault = drPrompt==="knight_hd768p"
+    ? [3, ["hd_768p_r4_c0:normal", "hd_768p_r4_c0:derope", "hd_768p_r4_c7:derope"]]
+    : [3, ["hd_pika_full:derope", "hd_768p_r4_c0:derope", "hd_768p_r4_c7:derope"]];
   const map = {
     pika3:   [3, ["pika_full_6s:normal", "pika_full_6s:derope", "pika_r4_unclamp:derope"]],
     graft3:  [3, ["lx4s_full_4s:normal", "lx4s_full_4s:derope", "graft5s_lx8r4:derope"]],
     hf3:     [3, ["hf_base:derope", "pika_full_6s:derope", "pika_r4_0hook_p2:derope"]],
     hfcal:   [3, ["hf_base:derope", "hf_s08_c0:derope", "hf_s08_c7:derope"]],
-    hd768:   [3, ["hd_pika_full:derope", "hd_pika_r4_0hook:derope", "hd_768p_r4_all50:derope"]],
+    hd768:   hdDefault,
     base3:   [3, ["base_25s:derope", "pika_full_6s:derope", "pika_r4_unclamp:derope"]],
     basins2: [2, ["pika_r4_basin_c0:derope", "pika_r4_basin_c7:derope", "pika_r4_unclamp:derope"]],
     graft2:  [2, ["graft5s_lx8r4:normal", "graft5s_lx8r4:derope", "lx4s_full_4s:derope"]],
@@ -3104,9 +3173,16 @@ function drPopulatePrompt(){
     if(prev) sel.value = prev;
   });
   const bs = DR.prompts[drPrompt].basin_survival;
-  $("#dr-basin-badge").innerHTML = bs
-    ? `Same-Seed Basin c0↔c7 DeRoPE Survival: <b>DINO ${bs.c0_vs_c7_dino_before_derope} → ${bs.c0_vs_c7_dino_after_derope} (${bs.retention_ratio}×)</b> · <b>PatD ${bs.c0_vs_c7_patd_before_derope} → ${bs.c0_vs_c7_patd_after_derope}</b>`
-    : `Native HD 1280×704 (768p · 73f 24fps): <b>21.4 MB Pika R4 hits +30.9% HD un-smear</b> · <b>35.6 MB 768p R4 hits fastest P1 (35.3s) &amp; true inverted mid-air cartwheel!</b>`;
+  if(bs){
+    const db = bs.c0_vs_c7_dino_before_derope ?? bs.dino_before;
+    const da = bs.c0_vs_c7_dino_after_derope ?? bs.dino_after;
+    const dr = bs.retention_ratio ?? bs.dino_retention;
+    const pb = bs.c0_vs_c7_patd_before_derope ?? bs.patd_before;
+    const pa = bs.c0_vs_c7_patd_after_derope ?? bs.patd_after;
+    $("#dr-basin-badge").innerHTML = `Same-Seed Basin c0↔c7 DeRoPE Survival: <b>DINO ${db} → ${da} (${dr}×)</b> · <b>PatD ${pb} → ${pa}</b>`;
+  } else {
+    $("#dr-basin-badge").innerHTML = `Native HD 1280×704 (768p · 73f 24fps): <b>21.4 MB Pika R4 hits +30.9% HD un-smear</b> · <b>35.6 MB 768p R4 hits fastest P1 (35.3s) &amp; true inverted mid-air cartwheel!</b>`;
+  }
 
   const arms = DR.prompts[drPrompt].arms;
   const pref = ["base_25s","pika_full_6s","lx4s_full_4s","pika_r4_unclamp","pika_r4_0hook_p2","graft5s_lx8r4","pika_r4_basin_c0","pika_r4_basin_c7","hf_base","hf_remap_c0","hf_remap_c7","hd_pika_full","hd_pika_r4_0hook","hd_graft5s_pika0h","hd_768p_r4_all50"];
@@ -3137,7 +3213,7 @@ function drPopulatePrompt(){
 }
 
 if(DR){
-  $("#dr-prompt").onchange = e => { drPrompt = e.target.value; drPopulatePrompt(); if(drPrompt==="swordswoman_hd768p"){ drApplyPreset("hd768"); } else { const onP = $("#dr-presets button.on"); drApplyPreset(onP && onP.dataset.p!=="hd768" ? onP.dataset.p : "pika3"); } };
+  $("#dr-prompt").onchange = e => { drPrompt = e.target.value; drPopulatePrompt(); if(drPrompt.endsWith("_hd768p")){ drApplyPreset("hd768"); } else { const onP = $("#dr-presets button.on"); drApplyPreset(onP && onP.dataset.p!=="hd768" ? onP.dataset.p : "pika3"); } };
   $$("#dr-layout button").forEach(b => b.onclick = () => drSetCols(+b.dataset.cols));
   $$("#dr-presets button").forEach(b => b.onclick = () => drApplyPreset(b.dataset.p));
   drSels.forEach((sel, i) => sel.onchange = () => { const ids = drSels.map(s=>s.value); drLoadClips(ids); });

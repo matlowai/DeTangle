@@ -92,6 +92,7 @@ Real `ComfyUI-MAINodes` Motion Lab pipeline (`H3JerkOracle` → `H3TimeSmear` + 
 | **★ Exp 34B: HyperFlow 14B (`47`-Blk)** | **`0 MB` (Pruned)** | **`8.3 / 8.0`** | **`55.4 / 44.3`** | `16.0 → 16.2` (`+1.5%`) | `12.4 → 13.2` (`+6.7%`) | **`0.933 / 0.935`** | **`5.4×` faster than Base 25s & faster than Full Pika (`44.3s`)!** (`s=2.0` LoRAs rescued `+41–59%` -> use `s=0.8–1.2`) |
 | **★ Exp 34C: Native HD `1280×704` (`768p`)** | `1,956 / 21.4 / 25.3 / 35.6 MB` | `39.0 / 39.6 / 37.8 / 35.3` | `172.6 / 221.8 / 178.3 / 209.3` | **`+20.8% / +30.9%! / +10.0% / +18.6%`** | *(73f HD anime)* | `0.889 / 0.888 / 0.909 / 0.918` | **`21.4 MB` Pika R4 hits `+30.9%` HD un-smear; `35.6 MB 768p R4` hits fastest P1 (`35.3s`), top mot (`7.21`) & ONLY true inverted cartwheel!** |
 | **★ Exp 41A: Calibrated HyperFlow `s=0.8 / 1.1` Remapped `463 KB` LoRAs** | **`1.4 MB` (0 hooks)** | **`8.5 / 8.5`** | **`50.5 / 50.5`** | **`c7: +20.0% / +18.8%`** | **`c7: +18.8% / +25.5%`** | **`0.945 / 0.938`** | **100% eliminates `s=2.0` grain! `c7` executes full inverted cartwheel under Torii gate faster than Full Pika (`50.5s`); `knight` `s=1.1` DINO survival `1.10×`!** |
+| **★ Exp 46A: Native HD `1280×704` (`768p`) Same-Seed Basins `c0`/`c7` × DeRoPE** | **`35.6 MB`** | **`27.9–38.5`** | **`120.0–185.6`** | **`+22.3% / +19.2%`** | **`+11.6% / +15.6%`** | **`0.932 / 0.918`** | **First HD `768p` Basin DeRoPE! Same-seed `c0↔c7` flips survive HD DeRoPE (`PatD 1.043× / 1.083×`, `DINO 0.784× / 0.941×`; `c7` inverted high-kick flip!)** |
 
 ---
 
