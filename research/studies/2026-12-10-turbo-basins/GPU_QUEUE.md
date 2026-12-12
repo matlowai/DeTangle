@@ -374,7 +374,7 @@ Standing guardrails for every scheduled check-in:
 
 ---
 
-## Phase 10 Queue — 9th Variant `Wan 2.2` MoE Dual-Expert MI + 2nd-Family Anti-Distill Law, Joint `2×` HD `1280×768` `LTX-2.5` DeRoPE × Basins & `Qwen-Image 2.1` `16:9` / `2K` Scaling (RUNNING ON GPU 1!)
+## Phase 10 Queue — 9th Variant `Wan 2.2` MoE Dual-Expert MI + 2nd-Family Anti-Distill Law, Joint `2×` HD `1280×768` `LTX-2.5` DeRoPE × Basins & `Qwen-Image 2.1` `16:9` / `2K` Scaling — **ALL `3/3` COMPLETE (`Exp 51`–`Exp 53`)!**
 
 - [x] **Q50 (`Exp 51`) — 9th DiT Variant `Wan 2.2 A14B` Dual-Expert MoE (High-Noise vs Low-Noise) Turbo MI + 2nd-Family `Z-Image 6.15B` Anti-Distillation Geometry Law (`exp51_wan22_moe_and_zimage_antidistill_mi.py`):** *(COMPLETED & EYEBALL-VERIFIED IN `29.9s`!)*
   - **Part A (★ 9th DiT Variant — Wan 2.2 A14B MoE Dual-Expert MI across 3 independent High/Low pairs, `6` adapters × `40` blocks):**
@@ -387,4 +387,14 @@ Standing guardrails for every scheduled check-in:
   - **Blazing `14.8–20.6s` Native HD `1280×768` (`+4.0s` over stock Normal HD, `10×` faster than H3 HD `148–185s`!):**
     - **`swordswoman_cartwheel` (`113f @ 48fps`, `14.8–20.6s`):** Eliminates Normal HD's high-frequency floor/water shimmer, lifts **`tCos` across ALL 3 arms (`0.834→0.872` base, `0.807→0.861` `c0`, `0.840→0.868` `c7`, `Keep 0.858–0.864`)**, reconstructs continuous luminous golden blade arcs & crisp anime linework, and **AMPLIFIES same-seed `c0↔c7` HD Basin separation (`DINO 17.78 → 18.69 = 1.051×`, `PatD 35.21 → 39.61 = 1.125×`)**!
     - **`knight_sword_arc` (`161f @ 48fps`, `17.5–18.6s`):** Turns smeared Normal HD swings into a **razor-sharp steel broadsword blade** (`c7 Burst 3`), jumps **`tCos` up to `+0.075` (`0.724 → 0.799` on `c7`; `0.767 → 0.789` on `c0`)**, and retains `PatD 83.1%` (`51.60 → 42.89`) *(honest sigma-tradeoff note: `σ=0.85` stage-2 trades some live-action semantic separation `DINO 29.1→10.4` for stronger `2×` HD cleanup, whereas `Exp 50`'s `σ=0.45` kept `92%` DINO; raw `lapRMS` drops `-17%..-23%` because Normal HD's raw Laplacian is inflated by temporal shimmer noise, confirmed visually!)*.
-- [ ] **Q52 (`Exp 53`) — 7th LIVE Family `Qwen-Image 2.1` Resolution-Agnostic `16:9` (`1344×768`) & `2K` (`1536×1536`) Spatial Basins + 0-Hook LoRAs + True `1:1` 512px Crop Audit (`exp53_qwen21_16x9_2k_scaling_1to1.py`):**
+- [x] **Q52 (`Exp 53`) — 7th LIVE Family `Qwen-Image 2.1` Resolution-Agnostic `16:9` (`1344×768`) & `2K` (`1536×1536`, `2.36 MP`) Spatial Basins + `385 KB` 0-Hook LoRAs + True `1:1` 512px Crop Audit (`exp53_qwen21_16x9_2k_scaling_1to1.py`):** *(COMPLETED & EYEBALL-VERIFIED IN `205.8s` — ALL `3/3` PHASE 10 STAGES `[x]`!)*
+  - **`16:9` (`1344×768`):** `1024px` 2D Spatial Basins run `4.07–4.10 s/img` (`DINO 5.16, PatD 5.77, LumD 0.52, 1:1 lap 25.36–26.99` vs Base `26.03`), while **`385.1 KB` 0-Hook DeTangle LoRAs** beat explicit hooks at widescreen too (**`DINO 6.73, PatD 10.50, LumD 1.89`, `1:1 lap 24.36–27.56`** — raising the distant pier silhouette & shifting clockmaker hand/cat posture with zero banding!).
+  - **`2K` (`1536×1536`, `2.36 MP`):** `1024px` 2D Spatial Basins (`12.18–12.19 s/img`, `DINO 2.83, PatD 8.16, 1:1 lap 19.77–20.37` vs Base `20.33`) turn the `beach` woman **180° back-view → front-facing** on `c7 (+++)` and lift the watchmaker's gaze straight into the lens! **`385.1 KB` 0-Hook DeTangle LoRAs** (`14.00s` cold / `12.08s` steady = `0.00s` overhead) again **BEAT explicit hooks `2.05×` DINO (`5.80` vs `2.83`), `1.53×` PatD (`12.47` vs `8.16`), & `4.9×` LumD (`3.29` vs `0.67`)** with **100% spotless `1:1` 512px pixel crops** (`det0h c0 lap 21.81 > Base 20.33` — crisp linen weave, individual backlit hair strands, fine gray hairs & spectacle frames, ZERO stippling)!
+
+---
+
+## Phase 11 Queue — 8th LIVE DiT Family (`FLUX.2-Klein-9B` Hybrid `8`-Double + `24`-Single MMDiT) & 7th Zero-Hook DeTangle Family (RUNNING ON GPU 1!)
+
+- [x] **Q53A — Native 8th-Family `Flux` / `FLUX.2-Klein-9B` Support in `ComfyUI-MAINodes` (`0663dc0`) & `ComfyUI-Dials` (`d702d03`):** *(SHIPPED, TESTED & SYNCED — `153/153` `0` DIFF!)*
+  - Added `_FluxBasinBlockPatch` supporting BOTH `double_blocks` and `single_blocks` (with `transformer_options["img_slice"]` / tail-slice fallback) and verified `test_dial_basins.py` + `test_dial_turbo_unclamp.py` + `audit_release` (`0` findings).
+- [~] **Q53B (`Exp 54`) — 8th LIVE DiT Family (`FLUX.2-Klein-9B`, `8` Double + `24` Single = `32` Blocks, `D=4096`) Full Hybrid Empirical Step-1 PR Atlas + Live `4×4` Double×Single 2D Grids + 7th Zero-Hook DeTangle Family (`single_blocks.{14,17,20}.linear2`) (`exp54_flux2_klein_8th_live_family_basins.py`):** *(RUNNING ON GPU 1 — Part A 32-Block Atlas DONE in `9.2s`!)*

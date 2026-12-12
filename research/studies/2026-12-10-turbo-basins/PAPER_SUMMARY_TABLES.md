@@ -56,7 +56,7 @@ Consolidated quantitative tables across **`50` experiments (`Exp 0`–`Exp 50`)*
 | **Krea 2 (`13B`)** (`Exp 14, 39`) | **`529 KB`** FP32 | **`1.000`** | **`17.2×`** (`SNR 31.1×`) | **2.08× OOD DINO (`20.93` vs `10.08`)** on 20 unseen prompts (`3.16s`), 0 hooks |
 | **Ideogram 4.6 (`9.3B`)** (`Exp 22C, 31B`) | **`397 KB`** FP32 | **`1.000`** | **`9.2×–37.9×`** (`SNR 80.4×`) | Beats Residual on Clockmaker (`9.98 vs 9.63`), `0/8` beach dups; exact Base steady speed at `16:9` & `2K` (`6.36s`) |
 | **Z-Image (`6.15B` Sandwich-`RMSNorm`)** (`Exp 40C, 42, 45A`) | **`331.1 KB`** FP32 | **`0.997–0.999`** | **`5.8×–11.1×`** (`SNR 25.6×`) | **5th zero-hook family:** TOP OOD `CLIP 29.39` (`Exp 42`); early `w2` saturates (`DINO 0.8`) due to `NextDiT` post-MLP `ffn_norm2` RMSNorm self-clamping (`Exp 45A`)! |
-| **Qwen-Image 2.1 (`32-Blk` Pre-Norm)** (`Exp 49A–B`) | **`385.1 KB`** FP32 | **`0.991–0.999`** (`R² 0.996`) | **`4.9×–7.7×`** (`SNR 15.8×`) | **★ 6th zero-hook family (No post-MLP norm!):** **BEATS explicit `MAIDialBasinRack` `1.4×–6.0×`** (`beach DINO 3.10 vs 0.58`, turns back→front; `clockmaker 10.81 vs 7.76`) & **TOP OOD `CLIP 29.81`**! |
+| **Qwen-Image 2.1 (`32-Blk` Pre-Norm)** (`Exp 49, 53`) | **`385.1 KB`** FP32 | **`0.991–0.999`** (`R² 0.996`) | **`4.9×–7.7×`** (`SNR 15.8×`) | **★ 6th zero-hook family (No post-MLP norm!):** **BEATS explicit hooks at `1024px` (`1.4×–6.0×`), `16:9` (`DINO 6.73 vs 5.16`), & `2K` (`2.05×` DINO `5.80 vs 2.83`, `4.9×` LumD `3.29`)** + **TOP OOD `CLIP 29.81`**! |
 | **H3 Video — LightX2V 4s DMD** (`Exp 10`) | **`463 KB`** FP32 | `0.993` | **`53.6×`** quiet | Pixel-matches explicit Step-1 gating & fixes `-14%` unreg motion freeze |
 | **H3 Video — FastVideo VSA Data-Free 4s** (`Exp 25C`) | *same `463 KB`* (0-shot!) | — | *0 retraining* | **`32/32` clips**; beats explicit hooks (`DINO 19.29 vs 18.67`, `tCos 0.950 > 0.947` Base) |
 | **H3 Video — HyperFlow 14B (`47`-Blk Pruned)** (`Exp 30A, 41A`) | *same `463 KB`* (remapped `36→33,40→37,44→41`) | — | *0 retraining* | **Remapped = `DINO 25.11` (`3.61×`) @ `3.79s`**; calibrated `s=0.8/1.1` hits full inverted cartwheel DeRoPE **`+20.0%` bLap, `tCos 0.945` (`50.5s`)**! |
@@ -65,7 +65,7 @@ Consolidated quantitative tables across **`50` experiments (`Exp 0`–`Exp 50`)*
 
 ---
 
-## Table 5 — Style Coexistence, Triple-Stack & Ultra-High-Res Resolution-Agnostic Scaling (`Exp 24, 26, 27, 28D, 31`)
+## Table 5 — Style Coexistence, Triple-Stack & Ultra-High-Res Resolution-Agnostic Scaling (`Exp 24, 26, 27, 28D, 31, 45, 46B, 53`)
 
 | Study / Regime | Winner Configuration | Steady Speed | Key Quantitative Win | Eyeball / `1:1` Pixel Verification |
 |---|---|---:|---|---|
@@ -73,7 +73,9 @@ Consolidated quantitative tables across **`50` experiments (`Exp 0`–`Exp 50`)*
 | **IG 4.6 + `Vintage Beauties` R32** (`Exp 27A`) | `5s Native Graft` (Style ON all 5s, Turbo S1 only) | **`2.55 s`** (`2.45×` vs 12s) | `vsOracle` **`-22%`** (`14.41 → 11.21`), top `DINO 16.55` | `12/12` flawless (avoids even 12s Oracle's 3rd foot on `beach s5002`) |
 | **IG 4.6 Creator Triple-Stack** (`Exp 31A1`) | `5s Graft + Style + 2D Spatial Basins` | **`2.49–2.54 s`** (`+0.01–0.06s`) | Vintage `LumD +56%` (`43.12`, `vsOracle 12.21` zero dilution!); Realism `PatD 50.27` | `16/16` spotless renders (`0` dups on BOTH Vintage & Realism!) |
 | **IG 4.6 `16:9` & `2K`** (`Exp 31B`) | `1024px` Early Spatial (`s=1.2`) & `397 KB` LoRAs | `2.5s` (`16:9`) / `6.4–6.9s` (`2K`) | `16:9 PatD 46.27`; `2K DINO 17.80, PatD 43.16` | `20/20` spotless; flips pier across `16:9`; `10/10` razor-sharp `2K` `1:1` crops |
-| **H3-Image `4 MP` & `9.44 MP`** (`Exp 26, 28D`) | `18.4s` Native-4MP Basin, **`space="spatial"` (`s=1.6`)** | `3.55 s` (`4 MP`) / **`8.3 s` (`9.44 MP`)** | `4 MP`: `2.87×` DINO vs Video Basin; **`9.44 MP`: `DINO 30.23, PatD 63.60, LumD 97.56`** | Dropping `basis_ch` kills **100%** of `c0` stippling (`1:1 lap 102.7 → 14.5`); museum-grade linen & hair! |
+| **H3-Image `4 MP` & `9.44 MP`** (`Exp 26, 28D, 46B`) | `18.4s` Native-4MP Basin, **`space="spatial"` (`s=1.20–1.60`)** | `3.55 s` (`4 MP`) / **`8.05 s` (`9.44 MP`)** | `4 MP`: `2.87×` DINO vs Video Basin; **`9.44 MP` (`s=1.20` unseen-6): `DINO 20.73, PatD 60.76, LumD 96.51`** (`s=1.60` `beach/clk`: `30.23`) | Dropping `basis_ch` kills **100%** of `c0` stippling (`1:1 lap 102.7 → 14.5`); museum-grade linen, ironwork & hair! |
+| **Z-Image Triple-Stack & `16:9`/`2K`** (`Exp 45B–C`) | `8s Graft + Style + 2D Basins` / `1024px` Early Spatial | **`3.87–3.94 s`** (Style) / `2.5s` (`16:9`) / `5.8s` (`2K`) | `1NK` `DINO +80.6%` (`21.67`), `Grainscape` `vsOra -23.5%`; `2K` `PatD 51.59, LumD 43.75` | `100%` photographic `1:1` sharpness at `16:9` & `2K`; crisp `OPEN 24H / FLAT WHITE $4.50`! |
+| **Qwen-Image 2.1 `16:9` & `2K`** (`Exp 53`) | **`385.1 KB` 0-Hook LoRAs** & `1024px` 2D Spatial | `4.1s` (`16:9`) / **`12.1s` (`2K`, `0.00s` steady)** | **`16:9` 0-Hook `DINO 6.73, PatD 10.50`; `2K` 0-Hook `DINO 5.80 (2.05×)`, `PatD 12.47`, `LumD 3.29 (4.9×)`!** | **`20/20` spotless `1:1` 512px crops** (`2K c0 lap 21.81 > Base 20.33`): turns beach woman 180° back→front & raises watchmaker gaze! |
 
 ---
 

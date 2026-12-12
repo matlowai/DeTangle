@@ -2345,7 +2345,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
                 e49a_imgs[pk][ak] = {f"c{ci}": f"exp49_qwen21_ood20_detangle/tiles/partA_{fpfx}_{pk}_c{ci}.jpg" for ci in range(8)}
         suites.append({
             "id": "qwen21_exp49a_detangle_0hook",
-            "model": "Qwen-Image 2.1 (32-blk Zero-Shift)",
+            "model": "Qwen-Image 2.1 (32-Blk Zero-Shift)",
             "exp_class": "Zero-Hook DeTangle",
             "title": "Exp 49A · ★ 6th Zero-Hook DeTangle Family (Qwen-Image 2.1, 385 KB LoRAs Beat Explicit Hooks 1.4×–6.0×!)",
             "subtitle": "Architectural Double Dissociation vs Z-Image Sandwich-RMSNorm: Qwen 2.1 has NO post-MLP RMSNorm, so 385.1 KB 0-Hook Kohya LoRAs (4.9–7.7x late silencing, R²=0.996) crush explicit BasinRack on BOTH scenes!",
@@ -2382,7 +2382,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
                 e49b_imgs[pk][ak] = {f"s{sd}": f"exp49_qwen21_ood20_detangle/ood20_images/{ak}__{pk}__s{sd}.jpg" for sd in (9201, 9202, 9203, 9204)}
         suites.append({
             "id": "qwen21_exp49b_ood20",
-            "model": "Qwen-Image 2.1 (32-blk Zero-Shift)",
+            "model": "Qwen-Image 2.1 (32-Blk Zero-Shift)",
             "exp_class": "Unseen OOD & Live Nodes",
             "title": "Exp 49B · ★ Qwen-Image 2.1 20-Prompt Unseen OOD Pareto (240 Renders → 8-Panel 2,624-Item Master Pareto!)",
             "subtitle": "Exact same 20 completely unseen OOD prompts (240 1024px renders): +2D Spatial runs at 0.00s overhead (4.32s) fixing bakery_sign typo; +385 KB 0-Hook hits TOP CLIP 29.81!",
@@ -2395,6 +2395,57 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "images": e49b_imgs,
             "default_a": "qwen21_2d_spatial",
             "default_b": "qwen21_base_20s",
+        })
+
+    # Exp 53: Qwen-Image 2.1 Zero-Shot 16:9 (1344x768) & 2K (1536x1536, 2.36 MP) Resolution Scaling + 1:1 Crop Audit
+    e53_sum = load_json_safe(out_root / "exp53_qwen21_16x9_2k_scaling/exp53_summary.json")
+    if e53_sum and (out_root / "exp53_qwen21_16x9_2k_scaling/images").is_dir():
+        r16 = e53_sum.get("resolutions", {}).get("16x9", {})
+        r2k = e53_sum.get("resolutions", {}).get("2k", {})
+        e53_arms, e53_imgs = [], {}
+        for ak, lbl, grp, desc in [
+            ("base", "Qwen-Image 2.1 Base 20s", "baseline", "Stock Qwen-Image 2.1 20s baseline (back-turned beach woman at 2K, downcast watchmaker gaze)."),
+            ("spatial2d_c0", "1024px 2D Spatial c0 (---)", "basin", "Zero-shot 1024px bilinear 4x4 spatial basin corner c0 (4.07s 16:9 / 12.18s 2K)."),
+            ("spatial2d_c7", "★ 1024px 2D Spatial c7 (+++ 180° Front Turn!)", "winner", "Zero-shot 2K: rotates beach woman 180° back->front & raises elderly watchmaker eyes straight into camera!"),
+            ("det0h_c0", "★ 385 KB 0-Hook DeTangle c0 (2.05× DINO, Sharpest 1:1!)", "winner", "0 hooks! Beats explicit hooks at BOTH 16:9 (DINO 6.73, PatD 10.50) & 2K (DINO 5.80, LumD 3.29) with sharpest 1:1 crop (27.56 / 21.81)!"),
+            ("det0h_c7", "★ 385 KB 0-Hook DeTangle c7 (+++ Spotless 2K!)", "winner", "0 hooks! Distinct head angle, sunlit hair drape & watchmaker gaze at exact Base steady speed (12.08s 2K)!"),
+        ]:
+            m_key = "spatial2d" if ak.startswith("spatial2d") else ("det0h" if ak.startswith("det0h") else None)
+            e53_arms.append(_arm(
+                ak, lbl, grp, desc,
+                s16=r16.get("s_per_img", {}).get(ak),
+                s2k=r2k.get("s_per_img", {}).get(ak),
+                d16=r16.get("metrics", {}).get(m_key, {}).get("dino_div") if m_key else None,
+                d2k=r2k.get("metrics", {}).get(m_key, {}).get("dino_div") if m_key else None,
+                p2k=r2k.get("metrics", {}).get(m_key, {}).get("pat_div") if m_key else None,
+                l2k=r2k.get("metrics", {}).get(m_key, {}).get("lum_div") if m_key else None,
+                lap2k=r2k.get("crop_1to1_lap", {}).get(ak),
+            ))
+        e53_prompts = [
+            ("2k_beach", "2K (1536×1536) Sunset Beach Woman — 180° Back→Front Turn!", "exp53_qwen21_16x9_2k_scaling/exp53_qwen21_2k_1to1_crops.jpg"),
+            ("2k_clockmaker", "2K (1536×1536) 65-Word Clockmaker — Gaze Lift & Spotless 1:1!", "exp53_qwen21_16x9_2k_scaling/exp53_qwen21_2k_1to1_crops.jpg"),
+            ("16x9_beach", "16:9 (1344×768) Widescreen Sunset Beach Woman", "exp53_qwen21_16x9_2k_scaling/exp53_qwen21_16x9_1to1_crops.jpg"),
+            ("16x9_clockmaker", "16:9 (1344×768) Widescreen 65-Word Clockmaker", "exp53_qwen21_16x9_2k_scaling/exp53_qwen21_16x9_1to1_crops.jpg"),
+        ]
+        for pid, _pname, _sh in e53_prompts:
+            e53_imgs[pid] = {}
+            for ak in ("base", "spatial2d_c0", "spatial2d_c7", "det0h_c0", "det0h_c7"):
+                e53_imgs[pid][ak] = {"s5001": f"exp53_qwen21_16x9_2k_scaling/images/{pid}_{ak}.jpg"}
+        suites.append({
+            "id": "qwen21_exp53_16x9_2k",
+            "model": "Qwen-Image 2.1 (32-Blk Zero-Shift)",
+            "exp_class": "Basins & 2D Depth",
+            "title": "Exp 53 · ★ Qwen-Image 2.1 Zero-Shot 16:9 & 2K (1536×1536) Scaling + True 1:1 Crop Audit (0-Hook Wins 2.05×!)",
+            "subtitle": "4th LIVE Image Family verified zero-shot at 16:9 & 2K (20/20 spotless 1:1 crops): 1024px 2D Spatial rotates beach woman 180° back->front; 385 KB 0-Hook LoRAs beat explicit hooks 2.05× DINO & 4.9× LumD at 0.00s steady overhead!",
+            "aspect": "1/1",
+            "col_label": "Seed",
+            "cols": [{"id": "s5001", "label": "s5001"}],
+            "prompts": [{"id": pid, "name": pname, "sheet": sh} for pid, pname, sh in e53_prompts],
+            "metric_cols": [["s16","16:9 s ↓",2,True],["s2k","2K s ↓",2,True],["d16","16:9 DINO ↑",2,False],["d2k","2K DINO ↑",2,False],["p2k","2K PatD ↑",2,False],["l2k","2K LumD ↑",2,False],["lap2k","2K 1:1 Lap ↑",2,False]],
+            "arms": e53_arms,
+            "images": e53_imgs,
+            "default_a": "det0h_c0",
+            "default_b": "base",
         })
 
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
@@ -2454,16 +2505,20 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
-        ("exp52_ltxhd_sw", "LTX-2.5 22B AV (48-blk)", "Basins & 2D Depth", "Exp 52 · ★ Joint 2× HD (1280×768) LTX-2.5 DeRoPE × Pre-Cliff Basins — Swordswoman (14.8s, DINO 1.05× / PatD 1.13×!)", "exp52_ltx25_2x_hd_derope_basins/exp52_ltx25_2x_hd_derope_swordswoman_cartwheel.jpg", "14.8–20.6s total (+4s vs Normal HD, 10x faster than H3 HD!): kills shimmering dither, lifts tCos on 3/3 arms (0.872), renders crisp luminous blade arcs & amplifies same-seed Basin DINO 1.051x / PatD 1.125x!"),
-        ("exp52_ltxhd_kn", "LTX-2.5 22B AV (48-blk)", "Basins & 2D Depth", "Exp 52 · ★ Joint 2× HD (1280×768) LTX-2.5 DeRoPE × Pre-Cliff Basins — Knight Slash (18.4s, tCos +0.075!)", "exp52_ltx25_2x_hd_derope_basins/exp52_ltx25_2x_hd_derope_knight_sword_arc.jpg", "17.5–18.6s total (161f @ 48fps): turns blurred Normal HD swing into a razor-sharp steel broadsword blade (c7 Burst 3), jumping tCos 0.724->0.799 (+0.075)!"),
+        ("exp53_q21_2k_f", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "Basins & 2D Depth", "Exp 53 · ★ Qwen-Image 2.1 Zero-Shot 2K (1536×1536) Full Frames (180° Beach Turn + 0-Hook 2.05× DINO!)", "exp53_qwen21_16x9_2k_scaling/exp53_qwen21_2k_1536x1536_full.jpg", "1024px 2D Spatial c7 turns the beach woman 180° back->front & raises watchmaker gaze; 385 KB 0-Hook LoRAs beat explicit hooks 2.05x DINO (5.80 vs 2.83) & 4.9x LumD (3.29) at 0.00s steady overhead!"),
+        ("exp53_q21_2k_c", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "Basins & 2D Depth", "Exp 53 · ★ Qwen-Image 2.1 True 1:1 512px Center-Crops at 2K (Spotless Linen, Hair & Gaze Lift!)", "exp53_qwen21_16x9_2k_scaling/exp53_qwen21_2k_1to1_crops.jpg", "10/10 spotless 1:1 512px crops at 2.36 MP (det0h c0 lap 21.81 > Base 20.33): crisp linen weave, individual sunlit hair strands, fine gray hair & spectacle frames with ZERO stippling!"),
+        ("exp53_q21_16_f", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "Basins & 2D Depth", "Exp 53 · Qwen-Image 2.1 Zero-Shot 16:9 (1344×768) Full Frames (0-Hook DINO 6.73, PatD 10.50!)", "exp53_qwen21_16x9_2k_scaling/exp53_qwen21_16x9_1344x768_full.jpg", "385 KB 0-Hook LoRAs also beat explicit hooks at widescreen 16:9 (DINO 6.73 vs 5.16, PatD 10.50 vs 5.77) with zero aspect distortion!"),
+        ("exp53_q21_16_c", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "Basins & 2D Depth", "Exp 53 · Qwen-Image 2.1 True 1:1 512px Center-Crops at 16:9 (1344×768, 10/10 Razor-Sharp!)", "exp53_qwen21_16x9_2k_scaling/exp53_qwen21_16x9_1to1_crops.jpg", "Razor-sharp 1:1 512px crops (lap 24.36-27.56 vs Base 26.03) with zero banding across both 2D Spatial and 385 KB 0-Hook DeTangle!"),
+        ("exp52_ltxhd_sw", "LTX-2.5 (22B Audio-Visual)", "Basins & 2D Depth", "Exp 52 · ★ Joint 2× HD (1280×768) LTX-2.5 DeRoPE × Pre-Cliff Basins — Swordswoman (14.8s, DINO 1.05× / PatD 1.13×!)", "exp52_ltx25_2x_hd_derope_basins/exp52_ltx25_2x_hd_derope_swordswoman_cartwheel.jpg", "14.8–20.6s total (+4s vs Normal HD, 10x faster than H3 HD!): kills shimmering dither, lifts tCos on 3/3 arms (0.872), renders crisp luminous blade arcs & amplifies same-seed Basin DINO 1.051x / PatD 1.125x!"),
+        ("exp52_ltxhd_kn", "LTX-2.5 (22B Audio-Visual)", "Basins & 2D Depth", "Exp 52 · ★ Joint 2× HD (1280×768) LTX-2.5 DeRoPE × Pre-Cliff Basins — Knight Slash (18.4s, tCos +0.075!)", "exp52_ltx25_2x_hd_derope_basins/exp52_ltx25_2x_hd_derope_knight_sword_arc.jpg", "17.5–18.6s total (161f @ 48fps): turns blurred Normal HD swing into a razor-sharp steel broadsword blade (c7 Burst 3), jumping tCos 0.724->0.799 (+0.075)!"),
         ("exp51a_wan22", "Wan 14B & Qwen-Image (MI)", "8-Family MI", "Exp 51A · ★ 9th DiT Variant: Wan 2.2 A14B MoE Dual-Expert MI (High vs Low Collapse @ B28, Shared u1 32σ!)", "exp51_wan22_moe_and_zimage_antidistill/exp51a_wan22_moe_dual_expert_mi.png", "All 6 Wan 2.2 MoE adapters (3 High/Low pairs) collapse to PR 1.37-2.80 (65-75% E@r1) right at B28; High & Low split v1 (0.06-0.09) yet converge on the SAME output u1 (0.31-0.45 = 32σ)!"),
         ("exp51b_zi_ad", "Z-Image (6.15B Zero-Shift)", "8-Family MI", "Exp 51B · ★ 2nd-Family Anti-Distillation Geometry Law (Z-Image Training Adapter v1 vs Turbo−Base!)", "exp51_wan22_moe_and_zimage_antidistill/exp51b_zimage_antidistill_mi.png", "Replicates H3 Exp 29A on a Zero-Shift NextDiT! TA v1 collapses adaLN (PR 1.27, 88.5% E@r1) & Attn/MLP (PR 1.24), locking onto Turbo's v1 (0.341 adaLN, 0.140 lin) with dead-orthogonal u1 (0.012) & cos_F=0.001!"),
         ("exp49_8panel", "All 7 LIVE DiT Families", "Unseen OOD & Live Nodes", "Exp 49 · ★ FLAGSHIP 8-Panel 2,624-Item Cross-Family Unseen OOD Master Super-Pareto (95% Bootstrap CIs!)", "exp49_qwen21_ood20_detangle/exp49_8panel_master_ood_pareto.png", "ALL 7 LIVE DiT Backbones (8 Panels, 2,624 unseen renders & AV clips!): MOSS 5B, IG 4.6, H3-Image 4MP, 13B Krea 2, 6B Z-Image, H3 39f Video, LTX-2.5 22B 49f AV, & Qwen-Image 2.1!"),
-        ("exp49a_q21_bch", "Qwen-Image 2.1 (32-blk Zero-Shift)", "Zero-Hook DeTangle", "Exp 49A · ★ 6th Zero-Hook DeTangle Family (Qwen 2.1, 385 KB LoRAs Beat BasinRack 5.3× — Beach!)", "exp49_qwen21_ood20_detangle/exp49a_qwen21_0hook_8corners_beach.jpg", "No post-MLP RMSNorm: 385.1 KB 0-Hook Kohya LoRAs turn beach woman back->front on c5 & c7 (DINO 3.10 vs 0.58, PatD 13.88 vs 2.32, LumD 10.2x)!"),
-        ("exp49a_q21_clk", "Qwen-Image 2.1 (32-blk Zero-Shift)", "Zero-Hook DeTangle", "Exp 49A · ★ 6th Zero-Hook DeTangle Family (Qwen 2.1, 385 KB LoRAs Beat BasinRack +39% — Clockmaker!)", "exp49_qwen21_ood20_detangle/exp49a_qwen21_0hook_8corners_clockmaker.jpg", "16/16 museum-grade renders: 385.1 KB 0-Hook LoRAs swap apron & brass lamp geometry (DINO 10.81 vs 7.76, LumD 4.0x)!"),
-        ("exp49b_q21_shw", "Qwen-Image 2.1 (32-blk Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 49B · Qwen-Image 2.1 20-Prompt Unseen OOD Showcase (s9201 — +2D Spatial Fixes BOULANGERIE Typo!)", "exp49_qwen21_ood20_detangle/exp49b_qwen21_unseen6_showcase_s9201.jpg", "+2D Spatial Auto-Spread (4.32s, 0.00s overhead!) literally fixes Base's BOULANGEERIE typo to letter-perfect BOULANGERIE 1924; +385 KB 0-Hook hits TOP CLIP 29.81!"),
-        ("exp50_ltx_sw", "LTX-2.5 22B AV (48-blk)", "Basins & 2D Depth", "Exp 50 · ★ LTX-2.5 22B AV Oracle Temporal DeRoPE × Pre-Cliff Basins — Swordswoman (12.8s, 0.94× DINO / 1.16× PatD!)", "exp50_ltx25_derope_x_basins/exp50_ltx25_derope_basins_swordswoman_cartwheel.jpg", "49f -> 241f @ 48fps (4.92x dilation) in 12.8-18.4s! Same-seed c0 (wide torii, upright ribbon leap) vs c7 (tight torii, inverted somersault) keep 94.1% DINO & 115.5% PatD (Keep 0.87-0.89; same-res stage2 gently softens lap -14% to -17% -> motivates 2x upscaled DeRoPE)."),
-        ("exp50_ltx_kn", "LTX-2.5 22B AV (48-blk)", "Basins & 2D Depth", "Exp 50 · ★ LTX-2.5 22B AV Oracle Temporal DeRoPE × Pre-Cliff Basins — Knight Slash (18–25s, 401–585f, 0.92× DINO!)", "exp50_ltx25_derope_x_basins/exp50_ltx25_derope_basins_knight_sword_arc.jpg", "49f -> 401-585f @ 48fps (8.2-11.9x dilation) in 18.2-25.1s! c0 (dark pine, peak=f2) vs c7 (golden mist, billowing cloak shifted +15f to peak=f17) keep 92.0% DINO & 101.3% PatD (Keep 0.89-0.90)!"),
+        ("exp49a_q21_bch", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "Zero-Hook DeTangle", "Exp 49A · ★ 6th Zero-Hook DeTangle Family (Qwen 2.1, 385 KB LoRAs Beat BasinRack 5.3× — Beach!)", "exp49_qwen21_ood20_detangle/exp49a_qwen21_0hook_8corners_beach.jpg", "No post-MLP RMSNorm: 385.1 KB 0-Hook Kohya LoRAs turn beach woman back->front on c5 & c7 (DINO 3.10 vs 0.58, PatD 13.88 vs 2.32, LumD 10.2x)!"),
+        ("exp49a_q21_clk", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "Zero-Hook DeTangle", "Exp 49A · ★ 6th Zero-Hook DeTangle Family (Qwen 2.1, 385 KB LoRAs Beat BasinRack +39% — Clockmaker!)", "exp49_qwen21_ood20_detangle/exp49a_qwen21_0hook_8corners_clockmaker.jpg", "16/16 museum-grade renders: 385.1 KB 0-Hook LoRAs swap apron & brass lamp geometry (DINO 10.81 vs 7.76, LumD 4.0x)!"),
+        ("exp49b_q21_shw", "Qwen-Image 2.1 (32-Blk Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 49B · Qwen-Image 2.1 20-Prompt Unseen OOD Showcase (s9201 — +2D Spatial Fixes BOULANGERIE Typo!)", "exp49_qwen21_ood20_detangle/exp49b_qwen21_unseen6_showcase_s9201.jpg", "+2D Spatial Auto-Spread (4.32s, 0.00s overhead!) literally fixes Base's BOULANGEERIE typo to letter-perfect BOULANGERIE 1924; +385 KB 0-Hook hits TOP CLIP 29.81!"),
+        ("exp50_ltx_sw", "LTX-2.5 (22B Audio-Visual)", "Basins & 2D Depth", "Exp 50 · ★ LTX-2.5 22B AV Oracle Temporal DeRoPE × Pre-Cliff Basins — Swordswoman (12.8s, 0.94× DINO / 1.16× PatD!)", "exp50_ltx25_derope_x_basins/exp50_ltx25_derope_basins_swordswoman_cartwheel.jpg", "49f -> 241f @ 48fps (4.92x dilation) in 12.8-18.4s! Same-seed c0 (wide torii, upright ribbon leap) vs c7 (tight torii, inverted somersault) keep 94.1% DINO & 115.5% PatD (Keep 0.87-0.89; same-res stage2 gently softens lap -14% to -17% -> motivates 2x upscaled DeRoPE)."),
+        ("exp50_ltx_kn", "LTX-2.5 (22B Audio-Visual)", "Basins & 2D Depth", "Exp 50 · ★ LTX-2.5 22B AV Oracle Temporal DeRoPE × Pre-Cliff Basins — Knight Slash (18–25s, 401–585f, 0.92× DINO!)", "exp50_ltx25_derope_x_basins/exp50_ltx25_derope_basins_knight_sword_arc.jpg", "49f -> 401-585f @ 48fps (8.2-11.9x dilation) in 18.2-25.1s! c0 (dark pine, peak=f2) vs c7 (golden mist, billowing cloak shifted +15f to peak=f17) keep 92.0% DINO & 101.3% PatD (Keep 0.89-0.90)!"),
         ("exp48_all9_wf", "All 7 LIVE DiT Families", "Unseen OOD & Live Nodes", "Exp 48 · ★ ALL 9/9 Shipped ComfyUI Workflows Verified Live Across 7 DiT Families (PASS!)", "q15_workflow_smoke/q15_all9_workflows_verified.jpg", "Every single shipped workflow executed live end-to-end on GPU 1: MOSS 4s/5s, H3 Video, 13B Krea 2, IG 4.6, H3-Image 4MP, Z-Image 4s (1.09s!), LTX-2.5 22B Joint AV, & Qwen-Image 2.1!"),
         ("exp48_7panel", "All 7 LIVE DiT Families", "Unseen OOD & Live Nodes", "Exp 48 · ★ 7-Panel 2,384-Item Cross-Family Unseen OOD Master Super-Pareto (95% Bootstrap CIs)", "exp48_phase9_workflows_and_pareto/exp48_7panel_master_ood_pareto.png", "All 7 LIVE DiT Backbones on one figure: MOSS 5B, IG 4.6, H3-Image 4MP, 13B Krea 2, 6B Z-Image, H3 39f Video, & LTX-2.5 22B 49f AV!"),
         ("exp45a_zi_bch", "Z-Image (6.15B Zero-Shift)", "Zero-Hook DeTangle", "Exp 45A · NextDiT Sandwich-RMSNorm Proof (Early 0-Hook vs Explicit Residual — Beach)", "exp45_zimage_early_detangle_style_2k/exp45a_zimage_early_vs_late_detangle_beach.jpg", "Early B04/06/08 w2 LoRAs hit spatial R²=0.96 & 11.1x silencing yet saturate live (DINO 0.8) due to NextDiT post-MLP ffn_norm2 RMSNorm self-clamping, while explicit Step-1 residual hits DINO 8.43 & LumD 30.5!"),
