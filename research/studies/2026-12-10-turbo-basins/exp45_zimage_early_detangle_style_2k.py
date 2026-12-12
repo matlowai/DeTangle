@@ -405,6 +405,12 @@ def main():
     for ak, _ in part_a_arms:
         for pk in ("beach", "clockmaker"):
             part_a_imgs[pk][ak] = []
+        if all((tile_dir / f"partA_{ak}_{pk}_c{ci}.jpg").is_file() for pk in ("beach", "clockmaker") for ci in range(8)):
+            for ci in range(8):
+                for pk in ("beach", "clockmaker"):
+                    part_a_imgs[pk][ak].append(Image.open(tile_dir / f"partA_{ak}_{pk}_c{ci}.jpg").convert("RGB"))
+            print(f"  [Part A {ak}] loaded 16 cached tiles from disk")
+            continue
         for ci, cvec in enumerate(CORNERS_8):
             if ak == "late_0hook_s15":
                 mp_c = m_turbo.clone()
@@ -445,6 +451,11 @@ def main():
         ]
         for rk, _ in r_specs:
             r_times[rk] = []
+            if all((tile_dir / f"partC_{rtag}_{rk}_{pk}.jpg").is_file() for pk in ("beach", "clockmaker")):
+                for pk in ("beach", "clockmaker"):
+                    r_imgs[pk][rk] = Image.open(tile_dir / f"partC_{rtag}_{rk}_{pk}.jpg").convert("RGB")
+                    r_times[rk].append(2.5 if "16x9" in rtag else 5.8)
+                continue
             if rk == "base_8s":
                 mp_r = m_turbo
             elif rk.startswith("early_res_"):
@@ -488,7 +499,8 @@ def main():
     # PART B-2: Live Z-Image Style Coexistence & Creator Triple-Stack!
     # =========================================================================
     print("\n=== Exp 45B-2: Loading Z-Image Base for Live Style Coexistence & Triple-Stack ===")
-    sd_base = load_sharded_dir(models_root / "diffusion_models" / "zimage-base" / "transformer")
+    sd_base = load_sharded_dir(models_root / "diffusion_models" / "zimage" / "transformer")
+    assert len(sd_base) > 0, "Failed to load zimage base transformer shards"
     m_base = apply_shift(comfy.sd.load_diffusion_model_state_dict(sd_base))
     del sd_base
     gc.collect()
