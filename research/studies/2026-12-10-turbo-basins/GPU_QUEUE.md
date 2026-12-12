@@ -284,3 +284,22 @@ Standing guardrails for every scheduled check-in:
   - **`9.1 MB` Extracted R1 (`2,888×` smaller than `26.3 GB` Full Turbo — ZERO retraining!):** Lifts `DINOv2` diversity **`+82%` (`10.08 → 18.33`)**, `PatD 43.20 → 50.43`, `LumD 38.65 → 45.40`, `CLIP 29.72 ± 1.17` (overlapping 95% CI with Full `30.26 ± 1.35`), letter-perfect `BOULANGERIE 1924`!
   - **★ `9.1 MB` R1 + `529 KB` Zero-Hook DeTangle LoRAs (`3.16 s/img`, 0 hooks!):** **MORE THAN DOUBLES `DINOv2` diversity (`10.08 → 20.93`, `+108%` / `2.08×`!)**, `PatD 51.87`, `LumD 47.02`, **ZERO extra CLIP cost vs R1 (`29.72 ± 1.03`)**, and spotless `BOULANGERIE 1924` / red fox / jazz loft!
   - **`31.0 MB` R4 `M=0.25` (`847×` smaller):** Jumps **`LumD +40%` (`38.65 → 54.26`)**, `DINO +70%` (`17.15`), `PatD +20%` (`51.78`), matching Full Turbo sharpness (`18.21` vs `18.54`)!
+
+---
+
+## Phase 7 Queue — 8th Family `Z-Image 6.15B` (2×2 Factorial Completion!), Calibrated `HyperFlow 14B` DeRoPE, `9.44 MP` Unseen Ultra-HD & Live `LTX-2.5 22B` Basins
+
+- [ ] **Q39 (`Exp 40`) — 8th DiT Family `Z-Image (6.15B)` Full-Weight Zero-Shift S3-DiT (Completing `Shift vs Zero-Shift` × `LoRA vs Full-Weight` 2×2 Factorial, `exp40_zimage_8th_family_factorial.py`):**
+  - Part A: Exact `BF16 − BF16` GPU SVD across all 30 blocks (`zimage-turbo − zimage-base`) + zero-shift `adaLN_modulation` Step-1 kick vs late ratio + zero-retraining R1/R4/R16 ComfyUI LoRA extraction.
+  - Part B: Live `1024×1024` 8-arm showdown (`25s Base`, `12.3 GB Full 8s`, `Base 8s` control, `Ext R1/R4/R16`, `8s Native Graft`, `4s Full` stress) with `CLIP-ViT-L/14` + `DINOv2`.
+  - Part C: Full 30-block empirical PR atlas (`B00..B29`) + 2D depth-factorized `4×4` control grids (`Early B4/6/8` × `Late B20/23/26`) + **5th-Family Zero-Hook DeTangle Kohya Basin LoRAs**.
+
+- [ ] **Q40 (`Exp 41`) — Calibrated `HyperFlow 14B` (`s=0.8 / 1.1`) Remapped `463 KB` LoRA DeRoPE (`Exp 34B` Fix) + `H3-Image 9.44 MP` (`3072×3072`) 6-Prompt Unseen Ultra-HD Gallery (`exp41_hyperflow_calibrated_and_h3img_9mp_unseen6.py`):**
+  - Part A: Calibrated `s = 0.8` & `1.1` remapped `463 KB` LoRAs on 73f `HyperFlow 14B` DeRoPE (`swordswoman_cartwheel` & `knight_sword_arc`), closing `Exp 34B`'s `s = 2.0` over-drive catch cleanly.
+  - Part B: Native `9.44 MP` (`3072×3072`) 6-prompt unseen OOD showcase comparing `Base` vs `Native-4MP Basin SPATIAL s=1.6` vs `463.2 KB` Zero-Hook LoRAs (`±2.5`) with true `1:1` 512px center-crop stipple audits.
+
+- [ ] **Q41 (`Exp 42`) — 8th-Family `Z-Image (6.15B)` 20-Prompt Completely Unseen OOD Pareto (`400` Renders) + 6-Panel `2,192`-Item Master Unseen OOD Super-Pareto (`exp42_zimage_ood20_clip_pareto.py`):**
+  - Exact same 20 unseen OOD prompts × 4 seeds on `Z-Image (6.15B)` (`Full 12.3 GB`, `Ext R1`, `Ext R4`, `Full + 2D Spatial`, `Full + 0-Hook DeTangle`) + unified 6-panel master Pareto across MOSS + IG 4.6 + H3-Image `4 MP` + 13B Krea 2 + 6B Z-Image + H3 39f Video!
+
+- [ ] **Q42 (`Exp 43`) — Live 7th-Family `LTX-2.5 22B` (48-Block Audio-Visual DiT) Empirical Step-1 Video+Audio PR Atlas (`B00..B47`) & Live Multi-Basin Video Steering (`exp43_ltx25_22b_live_basins.py`):**
+  - Tests `Exp 37A`'s `6.69×` `B28→B47` collapse live on `ltx-2.5-22b-distilled-transformer-comfy-int8-convrot`, compiles canonical `ltx25_b32_36_40_spatial.basin.safetensors`, and proves Auto-Spread + locked-seed `2³=8` basin steering on 49f AV clips!
