@@ -503,6 +503,7 @@ def main():
         "adaln_kick": adaln_kick,
     }
     print("Exp 40A Summary:", json.dumps({k: v for k, v in mi_summary.items() if k not in ("blocks", "adaln_kick")}, indent=2))
+    (out_root / "exp40_mi_full.json").write_text(json.dumps(mi_summary, indent=2))
     plot_part_a_mi(mi_summary, out_root / "exp40a_zimage_8th_family_mi.png")
 
     # =========================================================================
@@ -948,27 +949,30 @@ def main():
 
             A_unreg = solve_initial_a(H_s1_tr, Y_tr, ridge=1e-2)  # [2, D_ffn] float64
             # Call UNTOUCHED DeTangle closed-form solver!
-            res = detangle_core.solve(
-                A_unreg.numpy(),
-                H_lt_tr.double().numpy(),
-                H_s1_tr.double().numpy(),
-                lambda_c=200.0,
-                lambda_t=1.0,
+            A_det_d, _info = detangle_core.solve(
+                A_unreg, H_lt_tr.double(), H_s1_tr.double(), mu=0.5, ridge=1e-2, center="zero", method="auto"
             )
-            A_det = torch.from_numpy(res.A).float()
+            A_det = A_det_d.float()
             A_un_f = A_unreg.float()
 
             # Held-out self-gating metrics
-            rm = detangle_core.response_metrics(
-                A_unreg.numpy(), res.A, H_lt_ho.double().numpy(), H_s1_ho.double().numpy()
-            )
+            m_e = detangle_core.response_metrics(A_unreg, B_mat.double(), A_det_d, H_s1_ho.double())
+            m_l = detangle_core.response_metrics(A_unreg, B_mat.double(), A_det_d, H_lt_ho.double())
+
+            def _res_rms(Am, Xm):
+                out_t = ((Xm.double() @ Am.T) @ B_mat.double().T) * g_med.double().unsqueeze(0)
+                return float(out_t.pow(2).mean().sqrt().item())
+
+            u_e, u_l = _res_rms(A_unreg, H_s1_ho), _res_rms(A_unreg, H_lt_ho)
+            d_e, d_l = _res_rms(A_det_d, H_s1_ho), _res_rms(A_det_d, H_lt_ho)
             det_stats[f"b{b}_k{k_axis+1}"] = {
                 "gate_cos": round(float(np.mean(cos_list)), 4),
-                "target_retention": round(float(rm["target_retention"]), 4),
-                "target_cos": round(float(rm["target_cosine"]), 4),
-                "late_silencing_x": round(1.0 / max(float(rm["collateral_ratio"]), 1e-6), 2),
-                "snr_before": round(float(rm["snr_before"]), 2),
-                "snr_after": round(float(rm["snr_after"]), 2),
+                "target_retention": round(float(m_e["retained"]), 4),
+                "target_cos": round(float(m_e["cosine"]), 4),
+                "late_retention": round(float(m_l["retained"]), 4),
+                "late_silencing_x": round(u_l / max(d_l, 1e-12), 2),
+                "snr_before": round(u_e / max(u_l, 1e-12), 2),
+                "snr_after": round(d_e / max(d_l, 1e-12), 2),
             }
 
             pfx = f"diffusion_model.layers.{b}.feed_forward.w2"
