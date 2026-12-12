@@ -1726,6 +1726,50 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "krea2_r1_detangle529",
         })
 
+    # ==================== EXP 36: H3-IMAGE NATIVE 4MP 20-PROMPT UNSEEN OOD PARETO + 1:1 CROPS ====================
+    e36_sum = load_json_safe(out_root / "exp36_h3img_4mp_ood20_pareto/exp36_summary.json")
+    if e36_sum and (out_root / "exp36_h3img_4mp_ood20_pareto/images_1024").is_dir():
+        e36_meta = [
+            ("h3img_4mp_base", "Native 4MP Base (6s PDD, 3.28s)", "baseline"),
+            ("h3img_4mp_spatial_s16", "★ 4MP Basin SPATIAL-ONLY (s=1.6, 3.28s = 0.00s!)", "winner"),
+            ("h3img_4mp_both_s16", "4MP Basin BOTH ch+sp (s=1.6, 2.01× stipple!)", "control"),
+            ("h3img_4mp_detangle463kb", "★ 463KB 0-Hook LoRAs (±2.5, TOP CLIP 29.37!)", "winner"),
+        ]
+        e36_arms, e36_imgs = [], {}
+        for ak, lbl, grp in e36_meta:
+            r = e36_sum.get(ak, {})
+            e36_arms.append({
+                "arm": ak, "label": lbl, "group": grp,
+                "desc": f"{r.get('sec_per_img',0):.2f}s | CLIP {r.get('clip_score',0):.2f} | DINO {r.get('dino_div',0):.2f} | LumD {r.get('lum_div',0):.1f} | 1:1 CropLap {r.get('crop_lap_rms',0):.1f}",
+                "clip": r.get("clip_score", 0), "dino": r.get("dino_div", 0),
+                "pat": r.get("patch_div", 0), "lum": r.get("lum_div", 0), "clap": r.get("crop_lap_rms", 0),
+            })
+        for pk, _ in UNSEEN_PROMPTS:
+            e36_imgs[pk] = {}
+            e36_imgs[f"{pk}__1to1"] = {}
+            for ak, _, _ in e36_meta:
+                e36_imgs[pk][ak] = {f"s{sd}": f"exp36_h3img_4mp_ood20_pareto/images_1024/{ak}__{pk}__s{sd}.jpg" for sd in (9101, 9102, 9103, 9104)}
+                e36_imgs[f"{pk}__1to1"][ak] = {f"s{sd}": f"exp36_h3img_4mp_ood20_pareto/crops_1to1_512/{ak}__{pk}__s{sd}.jpg" for sd in (9101, 9102, 9103, 9104)}
+        e36_prompts = []
+        for pk, pn in UNSEEN_PROMPTS:
+            e36_prompts.append({"id": pk, "name": f"{pn} (4MP Full)", "sheet": "exp36_h3img_4mp_ood20_pareto/exp36_h3img_4mp_unseen6_showcase_s9101.jpg"})
+            e36_prompts.append({"id": f"{pk}__1to1", "name": f"{pn} (True 1:1 512px Crop!)", "sheet": "exp36_h3img_4mp_ood20_pareto/exp36_h3img_4mp_unseen6_1to1_crops_s9101.jpg"})
+        suites.insert(4, {
+            "id": "h3img_exp36_4mp_ood20",
+            "model": "MiniMax-H3-Image (Native 6s PDD)",
+            "exp_class": "Unseen OOD & Live Nodes",
+            "title": "Exp 36 · Native 4MP (2048px) 20 Unseen OOD Pareto + True 1:1 Stipple Audit (320 Renders!)",
+            "subtitle": "SPATIAL-ONLY (3.28s, 0.00s overhead!) lifts LumD +31.5% (81.9) & DINO +13.5% (20.7); BOTH doubles 1:1 stipple (74.6); 463KB 0-Hook LoRAs hit TOP CLIP (29.37) at EXACT Base 1:1 cleanliness (37.4 vs 37.2)!",
+            "aspect": "1/1",
+            "cols": [{"id": "s9101", "label": "s9101"}, {"id": "s9102", "label": "s9102"}, {"id": "s9103", "label": "s9103"}, {"id": "s9104", "label": "s9104"}],
+            "prompts": e36_prompts,
+            "metric_cols": [["clip", "CLIP ↑", 2, False], ["dino", "DINO ↑", 2, False], ["pat", "PatD ↑", 1, False], ["lum", "LumD ↑", 1, False], ["clap", "1:1 CropLap", 1, True]],
+            "arms": e36_arms,
+            "images": e36_imgs,
+            "default_a": "h3img_4mp_both_s16",
+            "default_b": "h3img_4mp_detangle463kb",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -1774,6 +1818,10 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp39_super4", "All 5 Families", "Unseen OOD & Live Nodes", "★ 4-Family Unseen 20-Prompt OOD Super-Pareto (1,600 Renders: MOSS + IG 4.6 + H3 4MP + 13B Krea 2!)", "exp39_krea2_ood20_pareto/exp39_4family_ood20_super_pareto.png", "Publication centerpiece (95% bootstrap CIs): massive DINOv2 diversity gains across ALL 4 independent DiT families on a flat/rising CLIP-ViT-L/14 line!"),
+        ("exp36_pareto", "MiniMax-H3-Image (Native 6s PDD)", "Unseen OOD & Live Nodes", "Exp 36 · Native 4MP H3-Image 20-Prompt Unseen OOD Pareto & 1:1 Stipple Audit (320 True 4MP Renders!)", "exp36_h3img_4mp_ood20_pareto/exp36_h3img_4mp_ood20_pareto.png", "463KB 0-Hook LoRAs hit TOP CLIP (29.37) at exact Base 1:1 cleanliness (37.4 vs 37.2); SPATIAL-ONLY hits +31.5% LumD at 0.00s overhead; BOTH spikes 1:1 stipple 2.01x!"),
+        ("exp36_crops", "MiniMax-H3-Image (Native 6s PDD)", "Unseen OOD & Live Nodes", "Exp 36 · Native 4MP True 1:1 512px Center-Crops Across 6 Unseen OOD Prompts (Zero-Stipple Proof!)", "exp36_h3img_4mp_ood20_pareto/exp36_h3img_4mp_unseen6_1to1_crops_s9101.jpg", "Row 3 (BOTH) shows basis_ch stippling on unseen croissants/glass/vinyl; Row 4 (463KB 0-Hook LoRAs) is velvety-clean 1:1 with head-turning fox & TOP CLIP 29.37!"),
+        ("exp36_show", "MiniMax-H3-Image (Native 6s PDD)", "Unseen OOD & Live Nodes", "Exp 36 · Native 4MP H3-Image Six Unseen OOD Prompts Showcase (Seed s9101)", "exp36_h3img_4mp_ood20_pareto/exp36_h3img_4mp_unseen6_showcase_s9101.jpg", "Native 2048x2048 unseen OOD street sax, BOULANGERIE 1924, greenhouse botanist, glassblower sparks, snowy red fox & vinyl loft."),
         ("exp34c_hd768", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 34C · ★ First Native HD 1280×704 (768p) 73f Temporal DeRoPE Showdown (+30.9% & Inverted Cartwheel!)", "exp34_h3_derope_v2/exp34c_hd768p_derope_swordswoman.jpg", "4 HD 768p arms: 21.4 MB Pika R4 hits +30.9% HD burst sharpness, 5s Graft hits top Keep 0.956 (178s), and 35.6 MB 768p R4 All-50 hits fastest P1 (35.3s), top motion (7.21) & ONLY true inverted mid-air cartwheel!"),
         ("exp34b_hf_kn", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 34B · 47-Block Pruned HyperFlow 14B Ultra-Fast DeRoPE (Knight: 44.3s Total, 5.4× Faster than Base!)", "exp34_h3_derope_v2/exp34b_hyperflow_derope_knight_sword_arc.jpg", "HyperFlow Base finishes full 73f DeRoPE in 44.3s (P1 8.0s, tCos 0.935)! Honest calibration catch: s=2.0 remapped LoRAs over-sat Pass 1 yet DeRoPE rescues knight c0 +49.8% (tCos 0.803->0.952) -> calibrate s=0.8-1.2!"),
         ("exp34b_hf_sw", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 34B · 47-Block HyperFlow 14B Ultra-Fast DeRoPE (Swordswoman Cartwheel: P1 8.25s, Total 55.4s!)", "exp34_h3_derope_v2/exp34b_hyperflow_derope_swordswoman_cartwheel.jpg", "HyperFlow 14B runs Pass 1 in 8.25s (2.9x faster than Full Pika!) with crisp golden spectral blades & tCos 0.933; DeRoPE rescues s=2.0 remapped c0/c7 by +40.6% / +59.1%!"),

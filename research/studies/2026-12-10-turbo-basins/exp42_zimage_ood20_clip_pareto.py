@@ -103,7 +103,7 @@ def plot_5family_super_pareto(out_root: Path, zimage_summary: dict):
         if not p.is_file():
             return None
         d = json.loads(p.read_text())
-        return d.get("summary", d)
+        return d.get("arms", d.get("summary", d))
 
     panels = [
         ("1. MOSS-Image 5B (Exp 17, 440 imgs)", load_s("exp17_unseen20_clip_pareto/exp17_metrics.json"), [

@@ -92,11 +92,12 @@ Real `ComfyUI-MAINodes` Motion Lab pipeline (`H3JerkOracle` → `H3TimeSmear` + 
 
 ---
 
-## Table 7 — Large-Scale Unseen OOD Pareto Benchmarks (`Exp 35, 37B, 38, 39` — `1,080` Unseen Renders/Clips, `CLIP-ViT-L/14` + `DINOv2` 95% CIs)
+## Table 7 — Large-Scale Unseen OOD Pareto Benchmarks (`Exp 35, 36, 37B, 38, 39` — `1,400` New Unseen Renders/Clips + `Exp 17` = `1,840` Total, `CLIP-ViT-L/14` + `DINOv2` 95% CIs)
 
 | Family & Scale | Winner vs Baseline | `s/item` | `CLIP-L/14` ↑ | `DINOv2 Div` ↑ | `PatD` ↑ | `LumD` ↑ | Key Takeaway |
 |---|---|---:|---:|---:|---:|---:|---|
 | **Ideogram 4.6 (`9.3B`)**<br>(`20` OOD, `440` imgs, `Exp 35`) | `847 MB` Full 4s → **★ `5s Graft + 2D Spatial`** | `1.80` → **`2.30`** (`2.65×` vs 12s) | `29.12` → **`29.06`** (flat!) | `11.58` → **`12.28`** (TOP!) | `43.95` → **`46.06`** | `38.15` → **`45.04` (`+18%`)** | `vsTeacher -15%` (`11.40` Graft / `12.06` +Basin vs `13.40`); letter-perfect `BOULANGERIE 1924` |
+| **H3-Image Native `4 MP`**<br>(`20` OOD, `320` 4MP imgs, `Exp 36`) | `4 MP` Base → **★ `SPATIAL s=1.6`** / **★ `463 KB 0-Hook`** | `3.28` → **`3.28`** / **`3.49`** | `29.16` → `28.99` / **`29.37`** (TOP!) | `18.26` → **`20.72` (`+13.5%`)** / `19.01` | `54.65` → **`58.33`** / `55.34` | `62.31` → **`81.93` (`+31.5%`!)** | `BOTH` spikes `1:1` stipple **`2.01×` (`74.63`)** across 20 OOD prompts; `SPATIAL` cuts it (`51.37`) at `0.00s` overhead; `463 KB` 0-Hook hits **TOP CLIP + exact Base `1:1` cleanliness (`37.44` vs `37.16`)**! |
 | **H3 Video (`22B` 39f)**<br>(`12` OOD, `192` clips, `Exp 38`) | `1,956 MB` Full Pika → **★ `5s Graft -> 21 MB LX8s R4 + Basin`** (`77×`) | `4.10` → **`4.51`** | `28.05` → **`28.21`** | `16.33` → **`18.62` (`+14%`)** | `52.76` → **`55.62`** | `42.2` → `47.5` | **Dominates `1.96 GB` Pika on EVERY metric** (TOP `lap 15.48`, `+28%` motion `7.00`); `21 MB` Pika R4 hits `+44%` DINO (`23.44`)! |
 | **H3 Video Style Coexist.**<br>(`MysticX @ 0.80`, `48` clips, `Exp 37B`) | `1,866 MB` Full LX4s → **★ `H3 Triple-Stack (5s Graft+MysticX+Basin)`** | `4.59` (`4.44×` vs 25s) | — | `vsOracle` **`34.89 → 27.29 (-22%)`** | `63.6` | **`64.53`** (`+12%` vs Pika) | Beats Full Pika (`28.58`) with `+51%` motion (`7.75`) & smooth `tCos 0.929` |
 | **13B `Krea 2`**<br>(`20` OOD, `400` imgs, `Exp 39`) | `26.3 GB` Full Turbo → **★ `9.1 MB R1 + 529 KB 0-Hook`** (`2,888×`) | `1.69` → **`3.16`** (`0` hooks!) | `30.26` → **`29.72 ± 1.03`** | `10.08` → **`20.93` (`2.08×`!)** | `43.20` → **`51.87`** | `38.65` → **`47.02`** (`R4 M=0.25: 54.26, +40%!`) | **MORE THAN DOUBLES OOD DINO (`+108%`)** with `0` hooks & letter-perfect `BOULANGERIE 1924`! |

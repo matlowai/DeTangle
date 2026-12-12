@@ -559,6 +559,17 @@ Re-running the exact same 20 completely unseen OOD prompts from `Exp 17` (`440` 
 
 * **Eyeball Verification:** All 4 Native HD `1280×704` arms deliver museum-grade anime sakuga with massive `+10% to +31%` peak-burst un-smear gains: `21.4 MB` Pika R4 (`91×` smaller) posts the biggest HD sharpness leap (`+30.9%`), `5s 768p Graft` matches Full Pika's total runtime (`178.3s` vs `172.6s`) at the highest Choreography Keep (`0.956`), and **`35.6 MB 768p R4 All-50 M=0`** is the **fastest Pass 1 (`35.3s`), highest motion (`7.21`), highest `tCos` (`0.918`)**, AND the **ONLY HD arm executing a TRUE INVERTED MID-AIR CARTWHEEL** (legs completely overhead on `Burst -4/-2`), snapped crystal sharp by DeRoPE!
 
+### 3.43 `Exp 36` — MiniMax-H3-Image Native `4 MP` (`2048×2048`) 20-Prompt Completely Unseen OOD Pareto & True `1:1` Stipple Audit (`320` True `4 MP` Renders — Completes All `6/6` Phase 6 Stages!)
+
+| Native `4 MP` H3-Image Arm (`20` Unseen OOD, `320` Renders) | `s/img` ↓ | `CLIP-L/14` ↑ | `DINOv2 Div` ↑ | `PatchLayout` ↑ | `LumStruct` ↑ | `1:1 512px Crop Lap` (No Spike!) |
+|---|---:|---:|---:|---:|---:|---:|
+| `Native 4MP Base` (`6s` PDD) | `3.28` | `29.16 ± 1.16` | `18.26 ± 3.57` | `54.65 ± 4.23` | `62.31` | `37.16 ± 7.09` (clean ref) |
+| **★ `4MP Basin SPATIAL-ONLY (s=1.6)`** | **`3.28` (`0.00s`!)** | `28.99 ± 1.01` | **`20.72 ± 4.63`** (`+13.5%`) | **`58.33 ± 3.84`** | **`81.93` (`+31.5%`!)** | `51.37 ± 6.29` (cuts stipple `-31%`) |
+| `4MP Basin BOTH ch+sp (s=1.6)` | `3.44` | `29.08 ± 1.00` | `21.93 ± 4.57` | `58.99 ± 3.83` | `84.91` | **`74.63 ± 5.41` (`2.01×` stipple spike!)** |
+| **★ `463.2 KB` 0-Hook DeTangle LoRAs (`±2.5`)** | **`3.49`** (`0` hooks) | **`29.37 ± 1.13`** (TOP!) | **`19.01 ± 4.24`** | `55.34 ± 3.96` | `59.34` | **`37.44 ± 7.17` (IDENTICAL to Base!)** |
+
+* **Eyeball & `1:1` Pixel Audit:** Replicates our `Exp 28D` high-res `basis_ch` stipple discovery across **all 20 completely unseen OOD prompts** (`BOTH` doubles `1:1 crop_lap` to `74.63` with visible painterly stippling on `bakery_sign`, `glassblower`, `jazz_vinyl`). Switching to `SPATIAL-ONLY` at **`0.00s` overhead (`3.28 s/img`)** jumps `LumStruct +31.5%` (`81.93`) and `DINOv2 +13.5%` (`20.72`) while slashing stipple (`51.37`), and our **`463.2 KB` Zero-Hook DeTangle LoRAs (`±2.5`)** achieve the **highest `CLIP-ViT-L/14` (`29.37`)** at **exact Base `1:1` cleanliness (`37.44` vs `37.16`)** with zero activation hooks! Completes the **4-Family `1,600`-Render Unseen OOD Super-Pareto** (`exp39_4family_ood20_super_pareto.png`).
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
