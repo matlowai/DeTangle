@@ -542,6 +542,23 @@ Re-running the exact same 20 completely unseen OOD prompts from `Exp 17` (`440` 
 
 * **Eyeball Verification:** All 5 arms render crisp unseen scenes and letter-perfect `BOULANGERIE 1924` window gold lettering. **`9.1 MB` R1 + `529 KB` Zero-Hook DeTangle LoRAs** (`3.16 s/img`, 0 hooks!) more than doubles cross-seed `DINOv2` diversity (`+108%`) over `26.3 GB` Full Turbo with zero CLIP drop relative to R1 alone (`29.72`), while **`31.0 MB` R4 `M=0.25`** lifts `LumStruct` **`+40%`** at matching Full Turbo sharpness (`18.21` vs `18.54`).
 
+### 3.42 `Exp 34` — Temporal DeRoPE v2: Zero-Hook Pass-2 + Ultra-Fast 47-Block `HyperFlow 14B` (`44.3s`) + First-Ever Native HD `1280×704` (`768p`) Temporal DeRoPE
+
+* **Part A — Zero-Hook `21.4 MB` Pika R4 Pass 2 (`832×480 × 73f`):** Sampling stepped down to `10.49 s/it` (vs `11.89 s/it` in `Exp 33`), sharpening **`swordswoman` `BurstLap 17.37 → 20.37 (+17.2%, FullLap 21.14, tCos 0.888)`** and **`knight` `21.69 → 23.86 (+10.0%, FullLap 24.45, tCos 0.917)`**. Alternating `m_pika_r4_m0` (P1) and `m_pika_r4_0hook` (P2) paid a ~`13s` `int8_convrot` patch/unpatch overhead per switch (`total 75.8–85.4s`), proving steady-state single-patcher batching is optimal on `int8_convrot`.
+* **Part B — 47-Block Structurally Pruned `HyperFlow Flash 14B` Ultra-Fast Temporal DeRoPE (`832×480 × 73f`):**
+  - **`★ HyperFlow 14B Base (6s)`:** Delivers **`P1 = 8.0–8.3s`** (**`2.9×` faster** than `1,956 MB` Full Pika `23.6s`!) and **Total DeRoPE = `44.3s` (`knight` — `5.4×` faster than `240.8s` Base 25s and faster than `56.0s` Full Pika!) / `55.4s` (`swordswoman`)**, with crisp golden blades, clean armor, `tCos 0.933 / 0.935`, and `Keep 0.913 / 0.918`!
+  - **Honest Calibration Catch (`s = ±2.0` on 73f HyperFlow):** Stacking 3× `463 KB` remapped LoRAs (`B33+37+41`) at `s = 2.0` over-drove 73f HyperFlow (`c0` washed orange/pink grain `lap 9.4–9.9`; `c7` dark fog `lap 1.9–3.1`) — yet **DeRoPE rescued BOTH by `+40.6% to +59.1%` BurstLap** (`knight c0`: noisy orange mist → crisp sunlit armored knight `9.9 → 14.8, +49.8%, tCos 0.803 → 0.952`!), calibrating `scale = 0.8–1.2` for 73f HyperFlow remapped LoRAs!
+* **Part C — ★ First-Ever Native HD `1280×704` (`768p`) `73f` Temporal DeRoPE Showdown (`swordswoman_cartwheel`):**
+
+| Native HD `1280×704 × 73f` Arm | Size | Pass 1 (`s`) | Total DeRoPE (`s`) | Dilated `f` | Motion ↑ | BurstLap (`N → D`) | `tCos` ↑ | Keep ↑ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `HD Full Pika` | `1,956 MB` | `39.0` | `172.6` | `226f` | `7.00` | `16.44 → 19.86 (+20.8%)` | `0.889` | `0.918` |
+| **`★ HD 21.4 MB Pika R4 M=0 → 0-Hook P2`** | **`21.4 MB` (`91×`)** | `39.6` | `221.8` | `260f` | `6.71` | **`12.58 → 16.47 (+30.9%!)`** | `0.888` | `0.884` |
+| **`HD 5s 768p Graft → 0-Hook Pika R4 P2`** | **`25.3 MB`** | `37.8` | **`178.3`** | `226f` | `6.40` | `14.13 → 15.54 (+10.0%)` | `0.909` | **`0.956`** |
+| **★ `HD 35.6 MB 768p R4 All-50 M=0 → 0-Hook P2`** | **`35.6 MB` (`55×`)** | **`35.3`** | `209.3` | `260f` | **`7.21`** | **`13.93 → 16.52 (+18.6%)`** | **`0.918`** | `0.903` |
+
+* **Eyeball Verification:** All 4 Native HD `1280×704` arms deliver museum-grade anime sakuga with massive `+10% to +31%` peak-burst un-smear gains: `21.4 MB` Pika R4 (`91×` smaller) posts the biggest HD sharpness leap (`+30.9%`), `5s 768p Graft` matches Full Pika's total runtime (`178.3s` vs `172.6s`) at the highest Choreography Keep (`0.956`), and **`35.6 MB 768p R4 All-50 M=0`** is the **fastest Pass 1 (`35.3s`), highest motion (`7.21`), highest `tCos` (`0.918`)**, AND the **ONLY HD arm executing a TRUE INVERTED MID-AIR CARTWHEEL** (legs completely overhead on `Burst -4/-2`), snapped crystal sharp by DeRoPE!
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
