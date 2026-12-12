@@ -239,7 +239,9 @@ def main():
             peak_f, bframes = e33.peak_motion_window(u1, count=6, step=2)
             m1 = e33.clip_metrics(u1, bframes, dino)
             m2 = e33.clip_metrics(u2, bframes, dino)
-            keep = e33.choreography_preservation(u1, u2, bframes, dino)
+            e1 = dino.embed([Image.fromarray(u1[f]) for f in bframes])
+            e2 = dino.embed([Image.fromarray(u2[f]) for f in bframes])
+            keep = round(float(np.mean([float((e1[i] * e2[i]).sum().item()) for i in range(len(bframes))])), 4)
             gain = round((m2["burst_lapRMS"] - m1["burst_lapRMS"]) / max(m1["burst_lapRMS"], 1e-6) * 100.0, 1)
             rec = results[pk]["arms"][ak]
             rec.update({"peak_frame": peak_f, "burst_frames": bframes, "normal": m1, "derope": m2, "choreo_cos_p1_p2": keep, "burst_lap_gain_pct": gain})
