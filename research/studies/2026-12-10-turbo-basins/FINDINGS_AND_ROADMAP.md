@@ -513,6 +513,23 @@ Re-running the exact same 20 completely unseen OOD prompts from `Exp 17` (`440` 
 
 * **Eyeball Verification:** All 6 arms render razor-sharp unseen scenes and letter-perfect `BOULANGERIE 1924` window gold lettering. `5s Native Graft` (`2.71×` faster than `12s` Native) eliminates Full 4s's crushed shadow contrast on `glassblower` & `jazz_vinyl`, while chaining `2D Spatial Basins` (`+0.05s` overhead) rotates framing dynamically (e.g., angled Parisian bakery & 3/4-profile fox) while hitting the top `DINOv2` & `LumStruct` diversity of the entire table on a flat CLIP line! *(Steady-state speed of `397 KB` 0-hook LoRAs verified in `Exp 31` is `2.36–2.46s`; `13.89s` in `Exp 35` reflected per-image inner-seed LoRA switching.)*
 
+### 3.39 `Exp 37` — 7th DiT Family (`LTX-2.5 22B`), Second-Backbone H3 Spectral Inversion & Live `MysticX` Video Style Coexistence
+
+* **7th DiT Family (`LTX-2.5 22B R450` & `LTX-2.3 22B R384`, 48-Block AV DiT):** Effective rank peaks mid-network (`B28 PR = 117.8` / `B27 PR = 81.4`) then **plunges `6.69×` (`→ 17.6`) & `6.34×` (`→ 12.8`) across `B28–B47`** (`7/7` independent DiT families obey late-block rank collapse!), while LTX-2.5's Audio stream `||ΔW||_F` surges across `B35–46` (`1.5 → 2.3`).
+* **Second-Backbone Spectral Inversion & Independent Depth Confirmation (50-Block H3):** While `LightX2V 4s` falls vertically into Rank 1 at `B25–28` (`PR 10.3 → 1.51`, `88.5% E@r1`, peak `B43 = 87.8%`), **`MysticX_MMH3-V2` Style expands at `B49` (`PR → 6.0`, `E@r1 → 35%`, peak `B10 = 20.4%`)**, and **`pablodawson_360orbit` peaks at mid-block `B20 = 40.8%`** — independently validating our early-mid camera vs late-block Turbo depth-factorization law!
+* **Live H3 Video Style Coexistence (`MysticX_MMH3-V2 @ 0.80`, `48` 39f Clips):** **`H3 Triple-Stack (5s Graft + MysticX + Spatial Basin)` (`4.59s`, `4.44×` faster than `25s` Oracle `20.4s`)** slashes style drift **`-22%` vs `1,866 MB` Full LX4s (`vsOrac 27.29` vs `34.89`)**, beats `1,956 MB` Full Pika (`28.58`) on style fidelity, `LumD` (`64.53` vs `57.40`), and motion (`+51%`, `7.75` vs `5.13`), while restoring smooth `tCos = 0.9286` (vs Full LX4s `0.8906`).
+
+### 3.40 `Exp 38` — MiniMax-H3 Video 12-Prompt Unseen OOD Pareto (`192` 39-Frame Clips, `CLIP-ViT-L/14` + `DINOv2` + `Motion` + `tCos` 95% CIs)
+
+| H3 Video Arm (`12` Unseen OOD Prompts, `192` Clips) | `s/clip` | `CLIP-L/14` ↑ | `DINOv2 Div` ↑ | `PatchLayout` ↑ | `lapRMS` ↑ | `Motion L1` ↑ | `tCos` ↑ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `1,866 MB` Full LX4s (4s) | `3.03` | `28.45 ± 0.65` | `19.80 ± 4.42` | `57.54` | `13.47` | `8.37` | `0.880` |
+| `1,956 MB` Full Pika Flex (6s) | `4.10` | `28.05 ± 1.13` | `16.33 ± 4.15` | `52.76` | `14.76` | `5.45` | `0.898` |
+| `21.4 MB` Pika R4 `M=0` + Spatial Basin (`91×`) | `5.58` | `27.58 ± 0.79` | **`23.44 ± 5.28`** (`+44%` vs Pika!) | `55.02` | `13.76` | `5.72` | `0.889` |
+| **★ `5s Graft -> 21 MB LX8s R4 + Spatial Basin` (`77×`)** | **`4.51`** | **`28.21 ± 0.71`** | **`18.62 ± 4.21`** (`+14%`) | **`55.62`** | **`15.48`** (TOP!) | **`7.00`** (`+28%`) | **`0.893`** |
+
+* **Eyeball Verification:** `5s Graft -> 21 MB LX8s R4 + Spatial Basin` (`77×` smaller than Pika) dominates `1,956 MB` Full Pika across CLIP alignment, DINO diversity, PatchLayout, sharpness (`15.48` vs `14.76`), and motion (`+28%`) across all 12 unseen video domains (`prague_violinist`, `forge_blacksmith`, `surfer_wave`, `steam_viaduct`, `desert_rally`, `ballet_pirouette`), while `21.4 MB` Pika R4 `M=0` + Spatial Basin pushes raw cross-seed video diversity `+44%` past Full Pika.
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups

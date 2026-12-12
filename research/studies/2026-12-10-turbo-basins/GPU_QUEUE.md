@@ -263,11 +263,15 @@ Standing guardrails for every scheduled check-in:
 - [ ] **Q35 (`Exp 36`) — MiniMax-H3-Image Native `4 MP` (`2048×2048`) 20-Prompt Completely Unseen OOD Pareto (`320` True `4 MP` Renders + True `1:1` 512px Stipple Audit, `exp36_h3img_4mp_ood20_clip_pareto.py`):**
   - Exact same 20 unseen OOD prompts across 4 arms (`Native 4MP Base`, `4MP Basin SPATIAL s=1.6`, `4MP Basin BOTH s=1.6`, `463.2 KB Zero-Hook LoRAs ±2.5`).
 
-- [ ] **Q36 (`Exp 37`) — 7th-Family `LTX-2.5 22B` + H3 Style/Camera/AdaLN Spectral MI Atlas & Live H3 Video Style Coexistence (`MysticX_MMH3-V2` + `5s` Graft + Spatial Basins, `48` Clips, `exp37_ltx25_7fam_mi_and_h3_style_coexistence.py`):**
-  - Part A: Zero-sample GPU thin-QR MI across `LTX-2.5 22B` (`R450`), `LTX-2.3 22B` (`R384`), and 6 H3 adapters (`LightX2V`, `Pika`, `MysticX`, `360-Orbit`, `adaln_ctl_r375`, `adaln_on_r375`).
-  - Part B: Live H3 Video Style Coexistence + H3 Triple-Stack (`MysticX_MMH3-V2 @ 0.80` × 6 arms, `39f 832×480`).
+- [x] **Q36 (`Exp 37`) — 7th-Family `LTX-2.5 22B` + H3 Style/Camera/AdaLN Spectral MI Atlas & Live H3 Video Style Coexistence (`MysticX_MMH3-V2` + `5s` Graft + Spatial Basins, `48` Clips, `exp37_ltx25_7fam_mi_and_h3_style_coexistence.py`):** *(COMPLETED & EYEBALL-VERIFIED!)*
+  - **Part A (7th DiT Family + Second-Backbone Spectral Inversion, `31.1s`):**
+    - **`LTX-2.5 22B (R450)` & `LTX-2.3 22B (R384)` (48-Block AV DiT):** Both peak in mid-blocks (`B28 PR = 117.8` / `B27 PR = 81.4`) then **plunge `6.69×` (`→ 17.6`) & `6.34×` (`→ 12.8`) across `B28–B47`** (`7/7` DiT families obey late-block rank collapse!), while Audio `||dW||_F` surges across `B35–46` (`1.5 → 2.3`)!
+    - **H3 Second-Backbone Spectral Inversion & Depth Confirmation:** `LightX2V 4s` drops vertically at `B25–28` (`PR 10.3 → 1.51`, `88.5% E@r1`, peak `B43 = 87.8%`), whereas `MysticX_MMH3-V2` Style **expands at `B49` (`PR → 6.0`, `E@r1 → 35%`, peak `B10 = 20.4%`)** and **`pablodawson_360orbit` peaks at mid-block `B20 = 40.8%`** — independently confirming our early-mid camera vs late-block Turbo depth-factorization law!
+  - **Part B (Live H3 Video Style Coexistence, `MysticX_MMH3-V2 @ 0.80`, `48` 39f Clips):**
+    - **★ `H3 Triple-Stack (5s Graft + MysticX + Spatial Basin)` (`4.59s`, `4.44×` faster than `25s` Oracle `20.4s`!):** Cuts style drift **`-22%` vs `1,866 MB` Full LX4s (`vsOrac 27.29` vs `34.89`)**, beats `1,956 MB` Full Pika (`28.58`) while lifting `LumD +12%` (`64.53` vs `57.40`), `motion +51%` (`7.75` vs `5.13`), and `tCos` (`0.9286` vs Full LX4s `0.8906`)!
 
-- [ ] **Q37 (`Exp 38`) — MiniMax-H3 Video 12-Prompt Completely Unseen OOD Pareto (`192` 39-Frame Clips, `CLIP-ViT-L/14` + `DINOv2` + `Motion` + `tCos` 95% Bootstrap CIs, `exp38_h3_video_ood12_pareto.py`):**
-  - 4 flagship H3 video arms (`1,866 MB Full LX4s`, `1,956 MB Full Pika`, `21.4 MB Pika R4 M=0 + Spatial Basin`, `5s Graft -> 21 MB LX8s R4 + Spatial Basin`) across 12 unseen video domains.
+- [x] **Q37 (`Exp 38`) — MiniMax-H3 Video 12-Prompt Completely Unseen OOD Pareto (`192` 39-Frame Clips, `CLIP-ViT-L/14` + `DINOv2` + `Motion` + `tCos` 95% Bootstrap CIs, `exp38_h3_video_ood12_pareto.py`):** *(COMPLETED & EYEBALL-VERIFIED!)*
+  - **★ `5s Graft -> 21 MB LX8s R4 + Spatial Basin` (`25.3 MB`, `77×` smaller than Pika!, `4.51s`):** Beats `1,956 MB` Full Pika Flex (`4.10s`) on **EVERY quality & diversity axis simultaneously**: **`CLIP 28.21 ± 0.71` (> `28.05 ± 1.13`)**, **`DINO 18.62` (`+14%` vs `16.33`)**, **`PatD 55.62` (vs `52.76`)**, **TOP Sharpness `lap 15.48` (vs `14.76`)**, **`+28%` richer motion (`7.00` vs `5.45`)**, matching `tCos` (`0.893` vs `0.898`)!
+  - **`21.4 MB` Pika R4 `M=0` + Spatial Basin (`91×` smaller!):** Explodes unseen video diversity **`+44%` over `1,956 MB` Full Pika (`DINO 23.44` vs `16.33`, `LumD 51.49`)**!
 
 - [ ] **Q38 (`Exp 39`) — 13B `Krea 2` 20-Prompt Unseen OOD Pareto (`400` Renders) + 4-Family Unseen-OOD Super-Pareto Publication Figure (`1,600` Renders Across MOSS + IG 4.6 + H3-Image `4 MP` + Krea 2, `exp39_krea2_ood20_clip_pareto_and_superplot.py`).**

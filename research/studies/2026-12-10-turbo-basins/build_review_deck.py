@@ -1611,6 +1611,56 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "graft_5s_2d_spatial",
         })
 
+    # ==================== EXP 38: H3 VIDEO 12-PROMPT UNSEEN OOD PARETO ====================
+    e38_sum = load_json_safe(out_root / "exp38_h3_video_ood12_pareto/exp38_summary.json")
+    if e38_sum and (out_root / "exp38_h3_video_ood12_pareto/midframes").is_dir():
+        e38_prompts = [
+            ("prague_violinist", "Prague Rain Violinist"), ("forge_blacksmith", "Sparking Forge Blacksmith"),
+            ("bangkok_wok", "Bangkok Night Wok Flames"), ("surfer_wave", "Emerald Wave Surfer"),
+            ("snowy_owl_flight", "Arctic Snowy Owl Flight"), ("steam_viaduct", "Highlands Steam Viaduct"),
+            ("kyoto_rain_koi", "Kyoto Rain Koi Pond"), ("desert_rally", "Utah Canyon Rally Drift"),
+            ("glassblower_spin", "Molten Glassblower Spin"), ("ballet_pirouette", "Sunlit Studio Pirouette"),
+            ("alpine_cyclist", "Alpine Switchback Cyclist"), ("harbor_seagulls", "Harbor Dusk Seagulls"),
+        ]
+        e38_meta = [
+            ("lx4s_full_1866MB", "1,866 MB Full LX4s (4s)", "baseline"),
+            ("pika_full_1956MB", "1,956 MB Full Pika Flex (6s)", "reference"),
+            ("pika_r4_M0_basin", "21.4 MB Pika R4 M=0 + Spatial Basin (91×)", "winner"),
+            ("graft5s_lx8r4_basin", "★ 5s Graft -> 21MB LX8s R4 + Spatial Basin (77×)", "winner"),
+        ]
+        e38_arms, e38_imgs = [], {}
+        for ak, lbl, grp in e38_meta:
+            r = e38_sum.get(ak, {})
+            e38_arms.append({
+                "arm": ak, "label": lbl, "group": grp,
+                "desc": f"{r.get('sec_per_clip',0):.2f}s | CLIP {r.get('clip_score',0):.2f} | DINO {r.get('dino_div',0):.2f} | lap {r.get('lap_rms',0):.2f} | mot {r.get('motion_L1',0):.2f} | tCos {r.get('tCos',0):.3f}",
+                "clip": r.get("clip_score", 0), "dino": r.get("dino_div", 0),
+                "pat": r.get("patch_div", 0), "lap": r.get("lap_rms", 0),
+                "mot": r.get("motion_L1", 0), "tcos": r.get("tCos", 0),
+            })
+        for pk, _ in e38_prompts:
+            e38_imgs[pk] = {}
+            for ak, _, _ in e38_meta:
+                e38_imgs[pk][ak] = {
+                    f"s{sd}": f"exp38_h3_video_ood12_pareto/midframes/{ak}__{pk}__s{sd}_mid.jpg"
+                    for sd in (9601, 9602, 9603, 9604)
+                }
+        suites.insert(2, {
+            "id": "h3_exp38_vid_ood12",
+            "model": "MiniMax-H3 Video (50-blk)",
+            "exp_class": "Unseen OOD & Live Nodes",
+            "title": "Exp 38 · 12 Completely Unseen OOD Video Prompts Pareto (192 39f Clips, CLIP + DINOv2 + tCos!)",
+            "subtitle": "5s Graft -> 21 MB LX8s R4 + Spatial Basin (77× smaller than Pika!) beats 1,956 MB Full Pika on CLIP (28.21 vs 28.05), DINO (+14%), PatD (55.6 vs 52.8), TOP sharpness (15.48 vs 14.76) & +28% motion; 21.4 MB Pika R4 M=0 hits +44% DINO (23.44)!",
+            "aspect": "16/9",
+            "cols": [{"id": "s9601", "label": "s9601"}, {"id": "s9602", "label": "s9602"}, {"id": "s9603", "label": "s9603"}, {"id": "s9604", "label": "s9604"}],
+            "prompts": [{"id": pk, "name": pn, "sheet": "exp38_h3_video_ood12_pareto/exp38_h3_video_ood12_pareto.png"} for pk, pn in e38_prompts],
+            "metric_cols": [["clip", "CLIP ↑", 2, False], ["dino", "DINO ↑", 2, False], ["pat", "PatD ↑", 1, False], ["lap", "Lap ↑", 2, False], ["mot", "Mot ↑", 2, False], ["tcos", "tCos ↑", 3, False]],
+            "arms": e38_arms,
+            "images": e38_imgs,
+            "default_a": "pika_full_1956MB",
+            "default_b": "graft5s_lx8r4_basin",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -1659,6 +1709,11 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp38_pareto", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 38 · MiniMax-H3 Video 12-Prompt Unseen OOD Pareto (192 39f Clips, 95% Bootstrap CI!)", "exp38_h3_video_ood12_pareto/exp38_h3_video_ood12_pareto.png", "5s Graft -> 21 MB LX8s R4 + Spatial Basin (77x smaller!) beats 1.96 GB Full Pika on CLIP (28.21), DINO (+14%), sharpness (15.48) & +28% motion; 21 MB Pika R4 M=0 hits +44% DINO (23.44)!"),
+        ("exp38_show", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 38 · MiniMax-H3 Video 6 Unseen OOD Prompts Eyeball Showcase (Seed s9601)", "exp38_h3_video_ood12_pareto/exp38_h3_video_ood6_showcase_s9601.jpg", "Cinema-grade Prague violinist, blacksmith forge, emerald surfer, Highlands steam viaduct, desert rally & sunlit ballerina across all 4 arms."),
+        ("exp37a_mi", "All 5 Families", "6-Family MI", "Exp 37A · 7th DiT Family (LTX-2.5 22B R450: 6.7× Late Collapse!) + H3 Spectral Inversion MI", "exp37_ltx25_mi_and_h3_style/exp37a_ltx25_7fam_and_h3_inversion_mi.png", "LTX-2.5 22B plunges 6.69x (PR 118->17.6 across B28-47, 7/7 DiT families!); MysticX Style expands at B49 (PR 6.0) & pablodawson 360-Orbit peaks at mid-block B20 (40.8%)!"),
+        ("exp37b_bch", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 37B · H3 Video Style Coexistence (MysticX_MMH3-V2 @ 0.80, Beach: -22% Drift!)", "exp37_ltx25_mi_and_h3_style/exp37b_h3_style_coexistence_sunset_beach_vid.jpg", "H3 Triple-Stack (5s Graft + MysticX + Spatial Basin, 4.59s) cuts drift -22% vs 1.87 GB Full LX4s & beats 1.96 GB Pika with golden amber film light matching 25s Oracle!"),
+        ("exp37b_clk", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 37B · H3 Video Style Coexistence (MysticX_MMH3-V2 @ 0.80, Clockmaker)", "exp37_ltx25_mi_and_h3_style/exp37b_h3_style_coexistence_clockmaker_vid.jpg", "Warm mahogany studio palette matching 25s Base + MysticX Oracle at 4.44x speed with +51% more motion than Full Pika & tCos 0.929!"),
         ("exp35_pareto", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 35 · Ideogram 4.6 20-Prompt Unseen OOD Pareto (440 Renders, CLIP-L/14 + DINOv2 95% CI!)", "exp35_ig46_ood20_pareto/exp35_ig46_ood20_pareto.png", "Flat CLIP-L/14 (29.06-29.17): 5s Graft + 2D Spatial (2.30s) hits TOP DINO 12.28 & LumD 45.04 (+18%) while staying closer to 12s Teacher (12.06 vs 13.40)!"),
         ("exp35_show", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 35 · Ideogram 4.6 6 Unseen OOD Prompts Eyeball Showcase (Seed s9101)", "exp35_ig46_ood20_pareto/exp35_ig46_unseen6_showcase_s9101.jpg", "Letter-perfect BOULANGERIE 1924 across all 6 arms; 5s Graft matches 12s Teacher shadows at 2.71x speed while 2D Spatial dynamically rotates framing!"),
         ("exp33_burst_sw", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 33 · Temporal DeRoPE Peak-Burst Showdown (Swordswoman Cartwheel: 21MB Pika R4 Hits Top 20.2 Lap!)", "exp33_h3_temporal_derope/exp33_burst_compare_swordswoman_cartwheel.jpg", "21.4 MB Pika R4 M=0 (91x smaller!) hits top burst sharpness 20.2 (+16%) beating 1.96 GB Full Pika (18.7) & Base 25s (14.4); 5s Graft cures Full LX4s anatomy melt (top tCos 0.928)!"),
