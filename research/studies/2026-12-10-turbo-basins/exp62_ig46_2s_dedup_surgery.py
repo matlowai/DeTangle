@@ -33,13 +33,22 @@ os.environ.setdefault("MKL_NUM_THREADS", "8")
 
 STUDY_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(STUDY_DIR))
-from moss_turbo_pipe import env_path, ensure_comfy_on_path, laplacian_rms, pairwise_l2, set_seed  # noqa: E402
-from metrics import DinoScorer  # noqa: E402
+from moss_turbo_pipe import env_path  # noqa: E402
+from metrics import DinoScorer, pairwise_dino_diversity, sharpness_metrics  # noqa: E402
 
-ensure_comfy_on_path()
+sys.path.insert(0, str(env_path("DETANGLE_COMFYUI")))
 from comfy.cli_args import args as comfy_args  # noqa: E402
 comfy_args.gpu_only = True
 comfy_args.disable_pinned_memory = True
+
+
+def set_seed(seed: int) -> None:
+    torch.manual_seed(seed)
+    np.random.seed(seed & 0xFFFFFFFF)
+
+
+def laplacian_rms(im: Image.Image) -> float:
+    return float(sharpness_metrics(im)["lap_rms"])
 
 import comfy.model_management as mm  # noqa: E402
 import comfy.sample  # noqa: E402
@@ -358,8 +367,8 @@ def main() -> None:
             imgs = [rendered[ak][(pid, sd)] for sd in sds]
             embs = dino.embed(imgs)
             cscore = clip_score_imgs(imgs, ptxt)
-            ddiv = float(pairwise_l2(embs))
-            vs_t = float(np.mean([float(torch.norm(embs[i] - ref_embs[(pid, sd)]).item()) for i, sd in enumerate(sds)]))
+            ddiv = float(pairwise_dino_diversity(embs)["dino_div_mean"])
+            vs_t = float(np.mean([float(100.0 * (1.0 - float((embs[i] * ref_embs[(pid, sd)]).sum().item()))) for i, sd in enumerate(sds)]))
             lrms = float(np.mean([laplacian_rms(im) for im in imgs]))
             per_p[pid] = {
                 "clip_score": round(cscore, 2),
