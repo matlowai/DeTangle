@@ -304,18 +304,23 @@ def attach_neural_guides(
             # MiniMax-H3 x & out are nested tensors [video, audio]; video is index 0
             x_in = params["input"]
             t_in = params["timestep"]
-            sval = float(t_in.flatten()[0].item()) / 1000.0 if t_in.numel() > 0 else 0.5
-            # ComfyUI CONST model_sampling: out is velocity v, x0 = x - sigma * v
-            if hasattr(x_in, "unbind"):
-                xv, xa = x_in.unbind()
-                ov, oa = out.unbind()
+            raw_t = float(t_in.flatten()[0].item()) if t_in.numel() > 0 else 0.5
+            sval = raw_t / 1000.0 if raw_t > 1.5 else raw_t
+            denom = max(sval, 0.12)
+            # Handle ComfyUI NestedTensor (video + audio) OR plain 5D video tensor cleanly!
+            if hasattr(x_in, "tensors") and len(x_in.tensors) >= 2 and hasattr(out, "tensors"):
+                xv, xa = x_in.tensors[0], x_in.tensors[1]
+                ov, oa = out.tensors[0], out.tensors[1]
                 x0_v = xv - sval * ov
                 with torch.no_grad():
                     dx0 = latent_guide(x0_v, sval)
-                # Shift velocity so predicted x0 moves by +latent_strength * dx0: v_new = v - (dx0 / sigma)
-                denom = max(sval, 0.12)
                 ov_new = ov - (latent_strength / denom) * dx0
                 return type(out)((ov_new, oa))
+            if isinstance(x_in, torch.Tensor) and x_in.ndim == 5 and isinstance(out, torch.Tensor) and out.ndim == 5:
+                x0_v = x_in - sval * out
+                with torch.no_grad():
+                    dx0 = latent_guide(x0_v, sval)
+                return out - (latent_strength / denom) * dx0
             return out
         mp.set_model_unet_function_wrapper(unet_wrapper)
 

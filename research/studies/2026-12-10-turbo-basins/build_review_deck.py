@@ -1645,6 +1645,56 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
                         "burst_lap_gain_pct": gain_c,
                         "choreo_cos_p1_p2": dr1.get("tCos", 0.89),
                     }
+        # Merge Exp 66A+B 1-Pass Virtual Micro-DeRoPE (480p vderope_t120 + Native HD 1280x704 768p!)
+        e66_sum = load_json_safe(out_root / "exp66a_h3_virtual_derope_and_hd768p/exp66ab_metrics.json")
+        if e66_sum:
+            for pk in ("swordswoman_cartwheel", "knight_sword_arc"):
+                p66a = e66_sum.get("part66a_base25s_480p", {}).get(pk, {})
+                b25_e63 = e63_sum.get("phase63b_base25s", {}).get(pk, {}) if e63_sum else {}
+                if "ctrl_normal" in p66a and "vderope_t120" in p66a and "ctrl_normal" in b25_e63:
+                    cn, vt = p66a["ctrl_normal"], p66a["vderope_t120"]
+                    gain_c = round(100.0 * (vt["crop_lapRMS"] - cn["crop_lapRMS"]) / max(1e-5, cn["crop_lapRMS"]), 1)
+                    derope_video_data["prompts"][pk]["arms"]["exp66a_1pass_vderope_t120"] = {
+                        "label": "★ Exp 66A (1-Pass, +0.0s!): Base 25s Virtual Micro-DeRoPE t=1.20",
+                        "size_mb": 0.0,
+                        "p1_s": b25_e63["ctrl_normal"].get("wall_s", 35.0),
+                        "total_s": vt.get("wall_s", 35.6),
+                        "dilated_frames": 73,
+                        "dilation_ratio": 1.0,
+                        "peak_frame": b25_e63["ctrl_normal"].get("peak_frame", 41),
+                        "normal_mp4": b25_e63["ctrl_normal"]["mp4"],
+                        "derope_mp4": vt["mp4"],
+                        "normal": cn,
+                        "derope": vt,
+                        "burst_lap_gain_pct": gain_c,
+                        "choreo_cos_p1_p2": vt.get("tCos", 0.90),
+                    }
+            for pk, dpk in (("swordswoman_cartwheel", "swordswoman_hd768p"), ("knight_sword_arc", "knight_hd768p")):
+                p66b = e66_sum.get("part66b_base25s_hd768p", {}).get(pk, {})
+                if dpk in derope_video_data["prompts"] and "hd_normal" in p66b:
+                    hn = p66b["hd_normal"]
+                    for ak66, lbl66 in (
+                        ("hd_vderope_tok", "★ Exp 66B HD 768p (1-Pass +1.7s!): Base 25s Per-Token Micro-DeRoPE (+24.9% CropL!)"),
+                        ("hd_grand_combo", "★ Exp 66B HD 768p (1-Pass +11s!): Base 25s Grand Fixed Synergy (+17.2% BurstL!)"),
+                    ):
+                        if ak66 in p66b:
+                            hv = p66b[ak66]
+                            gain_c = round(100.0 * (hv["crop_lapRMS"] - hn["crop_lapRMS"]) / max(1e-5, hn["crop_lapRMS"]), 1)
+                            derope_video_data["prompts"][dpk]["arms"][f"exp66b_{ak66}"] = {
+                                "label": lbl66,
+                                "size_mb": 0.0,
+                                "p1_s": hn.get("wall_s", 108.0),
+                                "total_s": hv.get("wall_s", 110.0),
+                                "dilated_frames": 73,
+                                "dilation_ratio": 1.0,
+                                "peak_frame": 40,
+                                "normal_mp4": hn["mp4"],
+                                "derope_mp4": hv["mp4"],
+                                "normal": hn,
+                                "derope": hv,
+                                "burst_lap_gain_pct": gain_c,
+                                "choreo_cos_p1_p2": hv.get("tCos", 0.89),
+                            }
         e33_arms_meta = [
             ("pika_full_6s",     "Normal Pika Full 6s (1,956 MB)",   "baseline"),
             ("lx4s_full_4s",     "Normal LightX2V 4s (1,866 MB)",    "baseline"),
@@ -3190,6 +3240,12 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp66b_hd_kn_c", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 66B (Native HD 1280×704 Base 25s) · ★ 1-Pass Per-Token Virtual Micro-DeRoPE (+1.7s vs ~500s HD DeRoPE!) Lifts Knight 1:1 CropL +24.9% (15.28→19.08)!", "exp66a_h3_virtual_derope_and_hd768p/exp66b_hd768p_knight_sword_arc_crop1to1.jpg", "Native HD 768p 1:1 Peak-Jerk Zoom Crop: Row 1 Normal 1-Pass (106.6s) smears helmet/arms into grey motion-blur soup (CropL 15.28); Row 2 Per-Token Virtual Micro-DeRoPE (108.3s, +1.7s!) snaps every visor slit, rivet & steel blade razor-sharp (CropL 19.08, +24.9%, higher tCos)!"),
+        ("exp66b_hd_sw_c", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 66B (Native HD 1280×704 Base 25s) · ★ 1-Pass Grand Synergy (+11s!) Lifts HD Swordswoman BurstL +17.2% (11.00→12.89, Top tCos 0.8928!)", "exp66a_h3_virtual_derope_and_hd768p/exp66b_hd768p_swordswoman_cartwheel_crop1to1.jpg", "Native HD 768p 1:1 Peak-Jerk Zoom Crop: Row 4 Grand Fixed Synergy (Tok-MicroDeRoPE + HW0.25 + Δh + Loop, 121.7s) delivers crisp anime sakuga crossed straps, straight parallel golden beams & top temporal coherence (tCos 0.8928)!"),
+        ("exp66b_hd_sw_b", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 66B (Native HD 1280×704 Base 25s) · Full-Frame HD Burst Comparison (Normal vs Per-Token Micro-DeRoPE vs Dual-RoPE vs Synergy)", "exp66a_h3_virtual_derope_and_hd768p/exp66b_hd768p_swordswoman_cartwheel_burst.jpg", "Full-frame Native HD 768p burst comparison (f34-f44): Per-Token Micro-DeRoPE (+0.9s), Dual-Phase RoPE (+1.4s, +13.1% BurstL) and Grand Synergy (+17.2% BurstL, top tCos 0.8928)."),
+        ("exp66a_480_sw_c", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 66A (Normal Base 25s 480p) · ★ Pure 1-Pass Virtual Micro-DeRoPE t=1.20 (+0.0s!) Beats 200.7s 2-Pass DeRoPE on BOTH BurstL (14.73 vs 14.42) & CropL (23.27 vs 21.96)!", "exp66a_h3_virtual_derope_and_hd768p/exp66a_480p_swordswoman_cartwheel_crop1to1.jpg", "12-row 1:1 peak-jerk crop Pareto: Row 5 Pure Virtual Micro-DeRoPE t=1.20 (36.7s, +0.0s vs 200.7s 2-Pass DeRoPE = 5.5x faster!) beats 2-Pass DeRoPE on both BurstL (14.73 vs 14.42) and CropL (23.27 vs 21.96, +6.0%) with straight crimson katana & zero banana smear!"),
+        ("exp66a_480_kn_c", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 66A (Normal Base 25s 480p) · Knight 1:1 Peak-Jerk Pareto (Pure t=1.20 & Dual HW0.25+T0.70 Snap Horizontal & Vertical Steel Blade Crisp!)", "exp66a_h3_virtual_derope_and_hd768p/exp66a_480p_knight_sword_arc_crop1to1.jpg", "12-row 1:1 knight crop Pareto: Row 5 (Pure t=1.20, +0.0s) hits BurstL 14.53 & CropL 13.09 (+12.4%) with crisp crossguard; Row 8 (Dual HW0.25+T0.70, +0.1s) hits CropL 13.42 (+15.2%) & tCos 0.9282!"),
+        ("exp66c_ood3", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 66C · Exact 2-Block Cloning Switch Pinpoint (B24–B25 AdaLN Clones -> B26–33 AdaLN 0.76s Single-File King!)", "exp66c_ig46_2s_fine_adaln/exp66c_unseen_ood3.jpg", "Single-block AdaLN cutoff sweep (B24..B29 + fixed .lora_B scaling): proves B24-B25 is the exact 2-block cloning trigger and locks B26-33 AdaLN (5.69 MB, 0.76s, CLIP6 27.47, lap 18.99) as the #1 single-file 2s winner!"),
         ("exp63_b25_kn_c", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 63 (Normal Base 25s) · ★ 1-Pass Dual-Phase Jerk 3D-RoPE (+0.9s vs 200.7s DeRoPE!) Sharpens Knight Blade +17.1% at 1:1!", "exp63_h3_1pass_antispaghetti/exp63_base25s_knight_sword_arc_crop1to1.jpg", "1:1 Peak-Jerk Zoom Crop: Row 2 Normal 1-Pass smudges visor & longsword (CropL 11.65); Row 4 Dual-Phase Jerk 3D-RoPE (+0.9s!) snaps visor slits, riveted gauntlets & gleaming steel blade crisp (CropL 13.63, +17.1%, tCos 0.9302 > DeRoPE 0.9049)!"),
         ("exp63_b25_sw_c", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 63 (Normal Base 25s) · ★ 1-Pass Dual-Phase Jerk 3D-RoPE (+0.7s!) Straightens Banana Swords & Beats 200.7s DeRoPE CropL (22.96 vs 21.96)!", "exp63_h3_1pass_antispaghetti/exp63_base25s_swordswoman_cartwheel_crop1to1.jpg", "1:1 Peak-Jerk Zoom Crop: Row 4 Dual-Phase Jerk 3D-RoPE (36.8s = 5.5x faster than 200.7s DeRoPE!) turns curved banana-sword smears into parallel straight golden beams, hits CropL 22.96 (> DeRoPE 21.96!) & tCos 0.8806 (> DeRoPE 0.8751)!"),
         ("exp63_b25_sw_b", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 63 (Normal Base 25s) · Full-Frame Burst Comparison: 1-Pass Anti-Spaghetti Physics vs 2-Pass DeRoPE (Swordswoman Cartwheel)", "exp63_h3_1pass_antispaghetti/exp63_base25s_swordswoman_cartwheel_burst.jpg", "7-row full-frame burst comparison (f37-f47) showing 200.7s 2-Pass DeRoPE, Normal 1-Pass, Early Spatial-RoPE, Dual-Phase Jerk 3D-RoPE (+0.7s winner!), Yan2026 Loop, ASBG & Synergy."),
