@@ -79,9 +79,11 @@ SHARED_CORE_SCRIPTS = [
 
 
 def fmt_size(nbytes: int) -> str:
-    if nbytes >= 1_000_000:
-        return f"{nbytes / 1_000_000:.2f} MB"
-    return f"{nbytes / 1_000:.1f} KB"
+    # Show both decimal KB/MB (matching filenames like 820kb / 383kb) and exact binary KiB/MiB when helpful,
+    # or clean binary KiB/MiB for consistency with ls -lh & paper tables:
+    if nbytes >= 1024 * 1024:
+        return f"{nbytes / (1024 * 1024):.2f} MiB"
+    return f"{nbytes / 1024:.1f} KiB"
 
 
 def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
@@ -101,8 +103,10 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
             deep_links=[
                 ("Sub-1 MB 4s Pure A/B Wipe (Exp 58A)", "#suite=ig46_exp58_sub1mb_4s"),
                 ("Sub-1 MB 5s Native Graft A/B Wipe (Exp 58B)", "#suite=ig46_exp58_sub1mb_5s_graft"),
+                ("Unseen OOD-3: 820 KB 4s/3s Spotless vs L1 Haze (Exp 61)", "#suite=ig46_exp61_unseen_ood3"),
+                ("Regression vs Reverse-KL Sharpness Proof (Exp 61)", "#suite=ig46_exp61_path2_secant"),
                 ("20 Unseen OOD Prompts Pareto (Exp 35)", "#suite=ig46_exp35_ood20"),
-                ("Zero-Hook 397 KB DeTangle Basins (Exp 22C)", "#suite=ig46_exp22c_detangle"),
+                ("Zero-Hook 397 KiB DeTangle Basins (Exp 22C)", "#suite=ig46_exp22c_detangle"),
                 ("Extreme 2s/3s Path 1 Curvature Solvers (Exp 60)", "#suite=ig46_exp60_path1_2s_3s"),
                 ("Creator Style Triple-Stack (Exp 31A)", "#suite=ig46_exp31a1_triple_stack"),
             ],
@@ -168,13 +172,13 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                 FileSpec(
                     "micro_turbo/ideogram_4_6_turbotime_transfer_r1_all_bf16.safetensors",
                     loras / "ig4/minimal_r1/ideogram_4_6_turbotime_transfer_r1_all_bf16.safetensors",
-                    "Full-depth Rank-1 BF16 TurboTime (`128×` smaller, `2.02×` faster than `847 MB`).",
+                    "Full-depth Rank-1 BF16 TurboTime (`128×` smaller; `2.02×` faster in unmerged dynamic-hook mode, `~1.00×` merged BF16).",
                     "Stock `LoraLoaderModelOnly` @ `1.0` (4 steps or Step-1 `5s Native Graft`).",
                 ),
                 FileSpec(
                     "micro_turbo/ideogram_4_6_turbotime_transfer_r4_all_bf16.safetensors",
                     loras / "ig4/minimal_r1/ideogram_4_6_turbotime_transfer_r4_all_bf16.safetensors",
-                    "Full-depth Rank-4 BF16 TurboTime (`32×` smaller, `2.04×` faster, `Exp 18/35` `5s Native Graft` reference).",
+                    "Full-depth Rank-4 BF16 TurboTime (`32×` smaller; `Exp 18/35` `5s Native Graft` reference, `~1.00×` merged BF16).",
                     "Stock `LoraLoaderModelOnly` @ `1.0` (4s or Step-1 `5s Native Graft`).",
                     star=True,
                 ),
@@ -240,30 +244,30 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                 ("H3-Image 9.44 MP Spotless 1:1 Crops (Exp 46B)", "#suite=h3img_exp46b_9mp_calibrated"),
             ],
             summary_bullets=[
-                "**99.8% Late-Block Rank-1 Collapse (`Exp 6`):** Six of eight `1.87 GB` MiniMax-H3 Turbo LoRAs hit literal `PR = 1.00` past `B26` with zero-sampling AdaLN kick peaking at `B43–44` (matching ReDiverse's `B45` to within 1 block!). Pruning `ref2v_4s` to `B28–49` R1 shrinks **`1,866 MB → 3.94 MB` (`478×`)** and runs `1.66×` faster.",
-                "**Pika Flex `1,956 MB → 22.4 MB` (`91×`) & Native HD `768p` DeRoPE (`Exp 8, 33, 34C`):** `pika_h3_flex_fl2va_r4_B20_49_bf16` beats the `1.96 GB` full checkpoint on motion & diversity (`1.44×` faster) and hits **`+30.9%` peak burst un-smearing** in Native HD `1280×704` (`768p`) Temporal DeRoPE!",
-                "**One `463 KB` Zero-Hook DeTangle Trio Transfers Across 4 Distillation Paradigms (`Exp 10, 25C, 30, 41A`):** Compiled once on LightX2V (`53.6×` late-step quiet), the exact same `463 KB` LoRAs transfer zero-shot to FastVideo VSA, FastH3 8s v2, AND remapped HyperFlow 14B (`47`-blk) — executing a full inverted mid-air cartwheel under a Torii gate in `50.5s`!",
-                "**Native `4 MP` & `9.44 MP` H3-Image (`Exp 26, 28, 36, 41B, 46B`):** `h3img_4mp_native_b36_40_44` (`space=spatial`, `s=1.2–1.6`) kills `100%` of `c0` stippling at `9.44 MP` (`8.05s`), while `h3img_4mp_detangle_basin_{1..3}` (`463 KB` 0-hook) hits **TOP `4 MP` OOD CLIP `29.37`** & `100%` spotless `1:1` crops across all 6 unseen `9.44 MP` scenes!",
+                "**99.8% Late-Block Rank-1 Collapse (`Exp 6`):** Six of eight `1.87 GB` MiniMax-H3 Turbo LoRAs hit literal `PR = 1.00` past `B26` with zero-sampling AdaLN kick peaking at `B43–44` (matching ReDiverse's `B45` to within 1 block!). Pruning `ref2v_4s` to `B28–49` R1 shrinks **`1,866 MB → 3.94 MiB` (`477×`)** and runs `1.66×` faster in `int8_convrot` dynamic-hook mode (`~1.00×` once merged in BF16).",
+                "**Pika Flex `1,956 MB → 21.4 MiB` (`91×`) & Native HD `768p` DeRoPE (`Exp 8, 33, 34C`):** `pika_h3_flex_fl2va_r4_B20_49_bf16` beats the `1.96 GB` full checkpoint on motion & diversity (`1.44×` faster in `int8` dynamic-hook mode) and hits **`+30.9%` peak burst un-smearing** in Native HD `1280×704` (`768p`) Temporal DeRoPE!",
+                "**One `463 KiB` Zero-Hook DeTangle Trio Transfers Across 4 Distillation Paradigms (`Exp 10, 25C, 30, 41A`):** Compiled once on LightX2V (`53.6×` late-step quiet), the exact same `463 KiB` LoRAs transfer zero-shot to FastVideo VSA, FastH3 8s v2, AND remapped HyperFlow 14B (`47`-blk) — executing a full inverted mid-air cartwheel under a Torii gate in `50.5s`!",
+                "**Native `4 MP` & `9.44 MP` H3-Image (`Exp 26, 28, 36, 41B, 46B`):** `h3img_4mp_native_b36_40_44` (`space=spatial`, `s=1.2–1.6`) kills `100%` of `c0` stippling at `9.44 MP` (`8.05s`), while `h3img_4mp_detangle_basin_{1..3}` (`463 KiB` 0-hook) hits **TOP `4 MP` OOD CLIP `29.37`** & `100%` spotless `1:1` crops across all 6 unseen `9.44 MP` scenes!",
             ],
             upstream_credits="Pruned from MiniMax-H3 LightX2V (`4s`/`8s`) and Pika H3 Flex (`fl2va`) LoRAs on MiniMax-H3 (`22B` Video & Native 6s PDD Image). Temporal DeRoPE pipelines built on `ComfyUI-MAINodes` Motion Lab.",
             files=[
                 FileSpec(
                     "micro_turbo/minimax_h3_ref2v_4step_r1_B28_49_bf16.safetensors",
                     loras / "minimax_h3-lightx2v/minimal_r1/minimax_h3_ref2v_4step_r1_B28_49_bf16.safetensors",
-                    "★ `478×` smaller (`1,866 MB → 4.13 MB` BF16)! Late-block `B28–49` R1 4-step engine (`1.66×` faster live video, ideal Step 1–2 driver for `5s Graft`!).",
+                    "★ `477×` smaller (`1,866 MB → 3.94 MiB` BF16)! Late-block `B28–49` R1 4-step engine (`1.66×` faster in `int8` dynamic-hook mode; ideal Step 1–2 driver for `5s Graft`!).",
                     "`MAIDialTurboUnclamp` (`mean_clamp=0.0`, `gate_steps=2`, `shift_video=12.0`) or stock `LoraLoaderModelOnly` @ `1.0`.",
                     star=True,
                 ),
                 FileSpec(
                     "micro_turbo/minimax_h3_ref2v_4step_r1_B28_49_fp32.safetensors",
                     loras / "minimax_h3-lightx2v/minimal_r1/minimax_h3_ref2v_4step_r1_B28_49_fp32.safetensors",
-                    "FP32 precision twin (`8.23 MB`) of the `B28–49` R1 4-step H3 engine.",
+                    "FP32 precision twin (`7.85 MiB`) of the `B28–49` R1 4-step H3 engine.",
                     "`MAIDialTurboUnclamp` or stock `LoraLoaderModelOnly` @ `1.0`.",
                 ),
                 FileSpec(
                     "micro_turbo/pika_h3_flex_fl2va_r4_B20_49_bf16.safetensors",
                     loras / "minimax_h3-lightx2v/minimal_r1/pika_h3_flex_fl2va_r4_B20_49_bf16.safetensors",
-                    "★ `91×` smaller (`1,956 MB → 22.4 MB` BF16)! Matches Pika Flex's spectral rank (`B20–49` R4), `1.44×` faster, `+30.9%` HD `768p` DeRoPE un-smear!",
+                    "★ `91×` smaller (`1,956 MB → 21.4 MiB` BF16)! Matches Pika Flex's spectral rank (`B20–49` R4), `1.44×` faster in `int8` dynamic-hook mode, `+30.9%` HD `768p` DeRoPE un-smear!",
                     "Stock `LoraLoaderModelOnly` @ `1.0` (6s Pika / DeRoPE P2 zero-hook!) or `MAIDialTurboUnclamp` (`mean_clamp=0`, `gate_steps=2`).",
                     star=True,
                 ),
@@ -367,15 +371,15 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
             ],
             summary_bullets=[
                 "**Where the Whole Arc Started (`Exp 0–4C`):** Inspired by PotatoForge's Rank-1 SVD cut (`1.2 GB → 4.7 MB`), pruning `B00–24` shrinks akhaliq's `1,134 MB` 4-step LoRA down to **`1.83 MiB` (`1.91 MB`, `621×` smaller)** while proving late FFN (`1.06 MB`) is the entire 4-step engine (`Attention-only` melts to mush!).",
-                "**The Exact Single-Scalar `M`-Unclamp Discovery (`Exp 4C`):** Complete `2³ = 8` AdaLN truth table (`rel_L2 = 0.000000` exact identity) proves ONE scalar per layer (`M = v1ᵀ mean(h_inp)`) is necessary and sufficient for 100% of Turbo mode collapse. Dialing `M = 0.25` on `1.83 MiB` R1 runs in **`0.98s` (`1.82×` faster than `1.13 GB` full)** and recovers **`82%` of the 25-step Teacher DINO gap** across 20 unseen OOD prompts (`CLIP 30.04` vs `30.06`, `Δ-0.02`)!",
-                "**Zero-Hook `265 KB` DeTangle Basins (`Exp 7`):** First proof of closed-form Step-1 self-gating Kohya LoRAs (`10.3×` quieter on Steps 2–4, zero hooks, eliminates double-chalkboard ghosting).",
+                "**The Exact Single-Scalar `M`-Unclamp Discovery (`Exp 4C`):** Complete `2³ = 8` AdaLN truth table (`rel_L2 = 0.000000` exact identity) proves ONE scalar per layer (`M = v1ᵀ mean(h_inp)`) is necessary and sufficient for 100% of Turbo mode collapse. Dialing `M = 0.25` on `1.83 MiB` R1 runs in **`0.98s` (`1.82×` faster in `int8_convrot` dynamic-hook mode; `8.9×` vs 25s Teacher)** and recovers **`82%` of the 25-step Teacher DINO gap** across 20 unseen OOD prompts (`CLIP 30.04` vs `30.06`, `Δ-0.02`)!",
+                "**Zero-Hook `265 KiB` DeTangle Basins (`Exp 7`):** First proof of closed-form Step-1 self-gating Kohya LoRAs (`10.3×` quieter on Steps 2–4, zero hooks, eliminates double-chalkboard ghosting).",
             ],
             upstream_credits="Pruned from `akhaliq` 4-step & `lodestones` 8-step DMD/DMD2 MOSS-Image-SFT Turbo LoRAs (building on PotatoForge's Mini Turbo insight and `MOSS-Image-SFT-DeBand` block analysis).",
             files=[
                 FileSpec(
                     "micro_turbo/moss_sft_4step_akhaliq_r1_B25_41_bf16.safetensors",
                     moss_loras / "minimal_r1/moss_sft_4step_akhaliq_r1_B25_41_bf16.safetensors",
-                    "★ #1 MOSS Daily Driver (`621×` smaller than `1,134 MB`!). `0.98 s/img` (`1.82×` faster) + `82%` Teacher diversity with `M=0.25`!",
+                    "★ #1 MOSS Daily Driver (`620×` smaller than `1,134 MiB`!). `0.98 s/img` (`1.82×` faster in `int8` hook-mode) + `82%` Teacher diversity with `M=0.25`!",
                     "`MAIDialTurboUnclamp` (`mean_clamp=0.25`, `gate_steps=1`, 4 steps) or stock `LoraLoaderModelOnly` @ `1.0`.",
                     star=True,
                 ),
@@ -670,8 +674,8 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                 ("Live 4×4 2D Depth Grid (Exp 47B)", "#suite=qwen21_exp47b_2d_grid"),
             ],
             summary_bullets=[
-                "**Pre-Norm vs Sandwich-`RMSNorm` Architectural Proof (`Exp 49, 53`):** Because Qwen-Image 2.1 uses clean Pre-Norm blocks (no post-MLP `ffn_norm2` RMSNorm clamp!), our **`385.1 KB` Zero-Hook DeTangle Kohya LoRAs** (`R² 0.996`, `SNR 15.8×`) **BEAT explicit `MAIDialBasinRack` hooks `1.4×–6.0×`** across `1024px`, `16:9` (`DINO 6.73 vs 5.16`), AND `2K` (`2.05×` DINO, `4.9×` LumD, `20/20` spotless `1:1` crops, `0.00s` steady overhead)!",
-                "**Fixes Base Typography Typos:** `+2D Spatial` (`0.00s` overhead) fixes Base `BOULANGEERIE` typo to crisp `BOULANGERIE 1924`, while `385 KB` 0-Hook hits **TOP OOD CLIP `29.81`**!",
+                "**Pre-Norm vs Sandwich-`RMSNorm` Architectural Proof (`Exp 49, 53`):** Because Qwen-Image 2.1 uses clean Pre-Norm blocks (no post-MLP `ffn_norm2` RMSNorm clamp!), on **locked-seed 8-corner steering** our **`385 KiB` Zero-Hook DeTangle Kohya LoRAs** (`R² 0.996`, `SNR 15.8×`) **BEAT explicit `MAIDialBasinRack` hooks `1.4×–6.0×`** across `1024px`, `16:9` (`DINO 6.73 vs 5.16`), AND `2K` (`2.05×` DINO, `4.9×` LumD, `20/20` spotless `1:1` crops)! *(Practical tip: keep LoRA strengths fixed across seeds for `1.00×` steady speed `4.32s`; randomizing LoRA strengths every seed triggers ComfyUI full-model re-patching!)*",
+                "**Fixes Base Typography Typos:** On 20 unseen OOD prompts (`Exp 49B`, 20s non-collapsed base), `+2D Spatial` (`0.00s` overhead) fixes Base `BOULANGEERIE` typo to crisp `BOULANGERIE 1924`, while `385 KiB` 0-Hook hits **TOP OOD CLIP `29.81`**!",
             ],
             upstream_credits="Calibrated on Alibaba / Qwen `Qwen-Image 2.1` (`32-Block` Pre-Norm DiT).",
             files=[
@@ -727,7 +731,7 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                 ("Hybrid Double × Single 4×4 2D Grid (Exp 54B2)", "#suite=flux2_exp54b2_2d_grid"),
             ],
             summary_bullets=[
-                "**9th Master OOD Panel — Completes ALL 8 LIVE DiT Backbones (`Exp 54–55`, `2,864` total unseen items!):** Confirms the Pre-Norm law on a 2nd independent family: our **`481 KB` Zero-Hook DeTangle Kohya LoRAs** (`R² 0.999`) **BEAT explicit `MAIDialBasinRack Single` hooks `1.6×–6.6×`** (`clockmaker DINO 6.10 vs 2.00`, `LumD 2.06 vs 0.31`) and hit **TOP OOD CLIP `29.83`** (4th straight family where 0-Hook tops CLIP!).",
+                "**9th Master OOD Panel — Completes ALL 8 LIVE DiT Backbones (`Exp 54–55`, `2,864` total unseen items!):** Confirms the Pre-Norm law on a 2nd independent family: on **locked-seed 8-corner steering**, our **`481 KiB` Zero-Hook DeTangle Kohya LoRAs** (`R² 0.999`) **BEAT explicit `MAIDialBasinRack Single` hooks `1.6×–6.6×`** (`clockmaker DINO 6.10 vs 2.00`, `LumD 2.06 vs 0.31`), and on 20 unseen OOD prompts hit **TOP OOD CLIP `29.83`** (4th straight family where 0-Hook tops CLIP!).",
                 "**Fixes Base Typography & Scales to `2K` (`Exp 55B–C`):** `+2D Spatial (g=3)` fixes Base `BOLLANGERIE` typo to crisp `BOULANGERIE 1924` (2nd straight family!), hits `2K DINO 22.07 / PatD 53.19 / LumD 62.15`, and flips the Pacific pier & sea stacks cleanly left↔right with `20/20` spotless `1:1` crops (`lap 25.20 > Base 21.67`)!",
             ],
             upstream_credits="Calibrated on Black Forest Labs `FLUX.2-Klein-9B` (`8D+24S` Hybrid DiT).",
@@ -800,7 +804,7 @@ Why does a single rank-1 vector per layer turn a 50-step flow-matching DiT into 
 6. **Closed-Form Zero-Hook Self-Gating DeTangle Kohya LoRAs (`265–529 KB`):** Solve `min_A ‖(B A) X_step1 − Y_basin‖² + λ_null ‖(B A) X_steps2..N‖² + λ_ridge ‖A‖²` in closed form (zero backprop!). Exports plain FP32 Rank-2 Kohya `.safetensors` files that fire on Step 1 and self-silence `5×–80×` on Steps 2–N inside stock `LoraLoaderModelOnly`. On Pre-Norm DiTs (`Qwen-Image 2.1`, `FLUX.2-Klein-9B`), they even beat explicit hooks `1.4×–6.6×`!
 7. **Three Spectral Adapter Regimes (`Exp 24A, 29A, 51B`):** On the same backbone, Turbo LoRAs collapse late blocks (`PR ≈ 1.2`), Anti-Distill Training Adapters lock onto the **exact same `v1` detector (`13–31σ`)** with an **orthogonal `u1`** (redirection, not negation), and Creator Style LoRAs/LoKrs expand late rank up to `PR = 896` (`518×` higher).
 8. **Temporal DeRoPE × Micro-Turbo & Same-Seed Basins (`Exp 33, 34, 41A, 46A, 50, 52`):** Adaptive high-jerk temporal dilation & recovery paired with `21–35 MB` micro-LoRAs, HyperFlow 14B, and same-seed basins un-smears mid-air cartwheels & sword arcs up to `+30.9%` in native HD `1280×704` (H3) and `1280×768` Joint 2× AV HD in `14.8s` (LTX-2.5) while keeping `0.92×–1.15×` basin separation.
-9. **Extreme `2s / 3s` Curvature Solvers & Native Secant Micro-Distillation (`Exp 59, 60, 61`):** On exact-nested flow schedules (`IG 4.6`), pushing 2s `σ_mid` UP (`0.83 → 0.888`) + Flow Adams–Bashforth + Plato's-Key circuit splits eliminates 2s cloning zero-train; Path 2 (`Exp 61`) distills clean native `2s/3s` micro-LoRAs straight from IG 4.6's own 12-step Teacher.
+9. **Extreme `2s / 3s` Curvature Solvers & L1-Regression-vs-DMD Proof (`Exp 59, 60, 61`):** On exact-nested flow schedules (`IG 4.6`), pushing 2s `σ_mid` UP (`0.83 → 0.888`) + Flow Adams–Bashforth + Plato's-Key circuit splits beats 847 MB Full at 3s zero-train; Path 2 (`Exp 61`) empirically confirms why reverse-KL/DMD is necessary for crisp textures: pure L1/Charbonnier secant regression matches 12s lighting/layout (`3s CLIP 30.03, vsTea 14.85`) but averages fine details into matte haze (`lap 13.5–14.5`) and foggy 2s pastels (intentionally excluded from recommended download weights, kept in the Space as an interactive proof!).
 
 ---
 

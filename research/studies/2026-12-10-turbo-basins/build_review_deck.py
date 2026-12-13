@@ -1762,10 +1762,10 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
     if e39_sum and (out_root / "exp39_krea2_ood20_pareto/images").is_dir():
         e39_meta = [
             ("krea2_full_26GB", "26.3 GB Full Turbo (int8)", "baseline"),
-            ("krea2_r1_9MB", "9.1 MB Extracted R1 (2,888×)", "winner"),
-            ("krea2_r4_31MB_M025", "31.0 MB R4 M=0.25 (847×)", "winner"),
+            ("krea2_r1_9MB", "9.1 MB Extracted R1 Delta (on krea-2-raw)", "winner"),
+            ("krea2_r4_31MB_M025", "31.0 MB R4 Delta + M=0.25 (on krea-2-raw)", "winner"),
             ("krea2_r4_M025_2dbasin", "31.0 MB R4 M=0.25 + 2D Basins", "winner"),
-            ("krea2_r1_detangle529", "★ 9.1 MB R1 + 529KB 0-Hook LoRAs (2.08× DINO!)", "winner"),
+            ("krea2_r1_detangle529", "★ 9.1 MB R1 + 529 KiB 0-Hook LoRAs (2.08× DINO!)", "winner"),
         ]
         e39_arms, e39_imgs = [], {}
         for ak, lbl, grp in e39_meta:
@@ -1788,7 +1788,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "model": "Krea 2 (13B Full-Weight)",
             "exp_class": "Unseen OOD & Live Nodes",
             "title": "Exp 39 · 13B Krea 2 20 Completely Unseen OOD Prompts Pareto (400 Renders, 2.08× DINO!)",
-            "subtitle": "9.1 MB R1 (2,888× smaller) lifts DINO +82% (10.08->18.33); +529 KB Zero-Hook DeTangle LoRAs (3.16s, 0 hooks!) MORE THAN DOUBLES DINO (20.93, 2.08×!) with zero extra CLIP cost & letter-perfect BOULANGERIE 1924!",
+            "subtitle": "Additive LoRA delta extracted from 26.3 GB full-weight diff onto krea-2-raw (unmerged BF16 3.16s vs int8 merged 1.69s): 9.1 MB R1 lifts DINO +82% (10.08->18.33), +529 KiB 0-Hook hits 2.08× DINO (20.93) with trade-off CLIP 29.72 vs 30.26 / lap 16.61 vs 18.54; 31 MB R4 M=0.25 recovers sharpness (lap 18.21) + 40% LumD!",
             "aspect": "1/1",
             "cols": [{"id": "s9101", "label": "s9101"}, {"id": "s9102", "label": "s9102"}, {"id": "s9103", "label": "s9103"}, {"id": "s9104", "label": "s9104"}],
             "prompts": [{"id": pk, "name": pn, "sheet": "exp39_krea2_ood20_pareto/exp39_krea2_unseen6_showcase_s9101.jpg"} for pk, pn in UNSEEN_PROMPTS],
@@ -2889,6 +2889,65 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "ref_nat_3s",
         })
 
+    # ==================== EXP 61: PATH 2 NATIVE IG 4.6 SECANT REGRESSION DIAGNOSTIC (REGRESSION VS DMD PROOF!) ====================
+    j61 = load_json_safe(out_root / "exp61_ig46_path2_secant_lora/exp61_metrics.json")
+    if j61 and (out_root / "exp61_ig46_path2_secant_lora/tiles").is_dir():
+        a61 = j61.get("arms", {})
+        e61_meta = [
+            ("native_12s", "Ref: Native IG 4.6 12s Teacher (0 KB, 4.52s)", "reference", "Ground-truth 12-step Native IG 4.6 teacher (CLIP6 29.03, lap 17.47)."),
+            ("e58_4s_820kb", "★ Winner: Exp 58 4s 820 KB w1+w3 (1.61s · 6/6 OOD Spotless!)", "winner", "1,033x smaller SwiGLU-only R1: indistinguishable from 12s Native across all 6 prompts incl. BOULANGERIE 1924, Jazz Sax & Snow Fox (vsTea 13.22, lap 17.20)!"),
+            ("native_3s", "Control: Native IG 4.6 3s (0 KB, 1.21s)", "baseline", "Stock 3s Native control (CLIP6 28.76, vsTea 24.18, harsher teal/magenta shadow crunch)."),
+            ("e58_3s_820kb", "★ Exp 58 3s 820 KB w1+w3 (1.21s · Sharp 3s!)", "winner", "Same 820 KB LoRA at 3 steps (1.21s): crisp OPEN 24H & BOULANGERIE 1924, 4/4 clean beach, lap 17.77!"),
+            ("nat_3s_820kb_r1", "Path 2 L1-Secant: 3s 820 KB R1 (CLIP 30.03 · Matte Haze!)", "control", "Pure L1/Charbonnier secant regression from 12s Teacher (0 DMD): fixes 3s teal crunch & hits TOP CLIP 30.03 (vsTea 18.56), but exhibits matte soft-focus haze (lap 14.46) — textbook forward-KL averaging!"),
+            ("nat_3s_plato_r2", "Path 2 L1-Secant: 3s 3.45 MB R2 (vsTea 14.85 · Matte Haze!)", "control", "Pure L1/Charbonnier secant regression (B17-33 FFN R2): closest 3s match to 12s color/layout (vsTea 14.85, CLIP 29.38) but washed-out matte haze (lap 13.55) vs DMD sharpness!"),
+            ("native_2s_0888", "Control: Native IG 4.6 2s [0.888] (0 KB, 0.80s)", "baseline", "Stock 0 KB Native 2s at upper-manifold sigma_mid=0.888 (CLIP6 25.47, foggy ghosting)."),
+            ("r1_2s_0888", "Exp 59/60: 2s 6.69 MB R1 [0.888] (0.82s · Sharp, Clones)", "control", "DMD-derived 6.69 MB R1 at 2s (0.82s): razor sharp on clockmaker/sax/bakery (lap 20.21, vsTea 23.88), clones on beach/fox due to AdaLN."),
+            ("nat_2s_uni_r2", "Path 2 L1-Secant: 2s 3.45 MB Unified R2 (Foggy Pastel)", "control", "Pure L1 secant regression at 2 steps (0.80s): proves why 2-step L1 averages branches into foggy haze (lap 14.49, vsTea 36.49) without adversarial/reverse-KL loss!"),
+            ("nat_2s_split_r2", "Path 2 L1-Secant: 2s Dual Split S1+S2 (Foggy Pastel)", "control", "Two-stage L1 secant LoRAs (0.87s): beats 2s unified on CLIP (28.78) & vsTea (31.26) but still hazy (lap 13.53) — empirically confirms why DMD/LADD reverse-KL is required for crisp 2s textures!"),
+        ]
+        e61_arms = []
+        for ak, lbl, grp, desc in e61_meta:
+            m = a61.get(ak, {})
+            e61_arms.append(_arm(ak, lbl, grp, desc, steps=m.get("steps"), kb=m.get("size_kb"),
+                                 speed=m.get("s_per_img"), clip=m.get("clip_score"),
+                                 vs_tea=m.get("vs_teacher"), lap=m.get("lap_rms"), dino=m.get("dino_div")))
+        p61_core = [("beach", "89-Word Sunset Beach Woman"), ("clockmaker", "65-Word Clockmaker"), ("cafe_sign", "OPEN 24H / FLAT WHITE $4.50 Cafe Sign")]
+        e61_core_imgs = {pid: {ak: {f"s{sd}": f"exp61_ig46_path2_secant_lora/tiles/{ak}__{pid}__s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)} for ak, *_ in e61_meta} for pid, _ in p61_core}
+        suites.append({
+            "id": "ig46_exp61_path2_secant",
+            "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+            "exp_class": "Speedup & Compression",
+            "title": "Exp 61 (Path 2 Diagnostic) · Pure L1 Secant Regression vs DMD Sharpness (3s CLIP 30.03 Matte Haze vs 820 KB Crisp!)",
+            "subtitle": "Textbook empirical proof of regression vs reverse-KL physics! Pure L1/Charbonnier native secant distillation fixes 3s teal crunch & hits CLIP 30.03 / vsTea 14.85, YET blurs fine texture into matte haze (lap 13.5–14.5) and foggy 2s pastels — while Exp 58's 820 KB DMD-derived w1+w3 stays razor-sharp (lap 17.2–17.8) across all 6 prompts!",
+            "aspect": "1/1",
+            "col_label": "Seed",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (5001, 5002, 5003, 5004)],
+            "prompts": [{"id": pid, "name": nm, "sheet": f"exp61_ig46_path2_secant_lora/exp61_path2_{pid}.jpg"} for pid, nm in p61_core],
+            "metric_cols": [["steps","Steps ↓",0,True],["kb","KB ↓",0,True],["speed","s/img ↓",2,True],["clip","CLIP6 ↑",2,False],["vs_tea","vsTea6 ↓",2,True],["lap","Sharp ↑",2,False]],
+            "arms": e61_arms,
+            "images": e61_core_imgs,
+            "default_a": "e58_4s_820kb",
+            "default_b": "nat_3s_plato_r2",
+        })
+        p61_ood = [("bakery_sign", "Unseen OOD: BOULANGERIE 1924"), ("street_sax", "Unseen OOD: New Orleans Jazz Sax"), ("snow_fox", "Unseen OOD: Arctic Red Fox in Snow")]
+        e61_ood_imgs = {pid: {ak: {f"s{sd}": f"exp61_ig46_path2_secant_lora/tiles/{ak}__{pid}__s{sd}.jpg" for sd in (9101, 9102)} for ak, *_ in e61_meta} for pid, _ in p61_ood}
+        suites.append({
+            "id": "ig46_exp61_unseen_ood3",
+            "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+            "exp_class": "Unseen OOD & Live Nodes",
+            "title": "Exp 61 (Unseen OOD-3) · 820 KB Sub-1MB 4s/3s Spotless on BOULANGERIE 1924, Jazz Sax & Snow Fox vs L1 Secant Haze!",
+            "subtitle": "Completely unseen OOD validation for Exp 58's 820 KB B22–33 w1+w3 (4s 1.61s & 3s 1.21s): letter-perfect BOULANGERIE 1924, sharp rainy sax & single red fox matching 12s Native, directly wiped against Exp 61's matte L1-secant regression!",
+            "aspect": "1/1",
+            "col_label": "OOD Seed",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (9101, 9102)],
+            "prompts": [{"id": pid, "name": nm, "sheet": "exp61_ig46_path2_secant_lora/exp61_path2_unseen_ood3.jpg"} for pid, nm in p61_ood],
+            "metric_cols": [["steps","Steps ↓",0,True],["kb","KB ↓",0,True],["speed","s/img ↓",2,True],["clip","CLIP6 ↑",2,False],["vs_tea","vsTea6 ↓",2,True],["lap","Sharp ↑",2,False]],
+            "arms": e61_arms,
+            "images": e61_ood_imgs,
+            "default_a": "e58_4s_820kb",
+            "default_b": "native_12s",
+        })
+
     # ==================== TAB 3: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "Ideogram 4.6 (9.3B Zero-Shift)", "basis": "LoRA→Micro (Merged BF16)", "arm": "★ SUB-1MB: 820 KB R1 B22–33 w1+w3 No-AdaLN (4s Pure, 1,033×!)", "suite": "ig46_exp58_sub1mb_4s",
@@ -2952,6 +3011,9 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp61_pareto", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 61 (Path 2 Diagnostic) · Pure L1 Secant Regression vs DMD Sharpness Pareto (3s CLIP 30.03 Haze vs 820 KB Crisp!)", "exp61_ig46_path2_secant_lora/exp61_path2_pareto.png", "Empirical proof of regression vs reverse-KL physics: pure L1/Charbonnier secant LoRAs fix 3s teal crunch & hit CLIP 30.03 / vsTea 14.85, yet soften high-freq texture (lap 13.5–14.5) vs Exp 58 820 KB DMD-derived sharpness (lap 17.2–17.8)!"),
+        ("exp61_ood3", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 61 (Unseen OOD-3) · ★ 820 KB 4s/3s Spotless BOULANGERIE 1924, Jazz Sax & Snow Fox vs L1 Secant Matte Haze!", "exp61_ig46_path2_secant_lora/exp61_path2_unseen_ood3.jpg", "Unseen OOD proof: Row 2 (Exp 58 820 KB 4s, 1.61s) & Row 4 (3s, 1.21s) stay museum-crisp across all 3 unseen scenes, while Rows 5–6 & 9–10 visually prove why L1 regression blurs fine detail without reverse-KL/DMD!"),
+        ("exp61_bch", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 61 · Path 2 Native Secant Beach Sheet (Warm 12s Color Match vs Matte Softness & Foggy 2s Pastels)", "exp61_ig46_path2_secant_lora/exp61_path2_beach.jpg", "Side-by-side 10-arm beach comparison across 12s, 4s 820 KB, 3s Native/820 KB/L1-Secant, and 2s [0.888] controls vs L1-Secant."),
         ("exp60_pareto", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 60 (Path 1) · Zero-Training 2s/3s Pareto: 3s PlatoKey Split (vsTea 19.2!) & 2s [0.88] / AB-Extrap Discovery!", "exp60_ig46_path1_deliberate_2s_3s/exp60_ig46_path1_pareto.png", "3s PlatoKey Split hits CLIP 29.13 & vsTea 19.21 (1.29s); 2s [0.88] jumps CLIP +1.57 (27.31) & cuts vsTea 34.2->30.1; proves EDM multistep blows up on 3s flow matching!"),
         ("exp60_3s_bch", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 60 · 3-Step Beach Sheet (Row 10: PlatoKey Split 4/4 Clean vs EDM dpmpp_2m/uni_pc Inverted Ghosts!)", "exp60_ig46_path1_deliberate_2s_3s/exp60_ig46_3s_beach.jpg", "Visual proof: EDM log-SNR multistep explodes into neon inverted ghosts at 3s, while 3s PlatoKey Split (Row 10, 1.29s) is 4/4 spotless photography!"),
         ("exp60_2s_clk", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 60 · 2-Step Clockmaker Sheet (AB-Extrap 0.25 Un-Crushes Wall Clocks in 2 NFEs / 0.87s!)", "exp60_ig46_path1_deliberate_2s_3s/exp60_ig46_2s_clockmaker.jpg", "Flow Adams-Bashforth extrapolation (Rows 9 & 13) rescues the entire hanging cuckoo clock wall & natural skin tones in literally 2 steps!"),
@@ -3029,7 +3091,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
         ("exp34b_hf_kn", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 34B · 47-Block Pruned HyperFlow 14B Ultra-Fast DeRoPE (Knight: 44.3s Total, 5.4× Faster than Base!)", "exp34_h3_derope_v2/exp34b_hyperflow_derope_knight_sword_arc.jpg", "HyperFlow Base finishes full 73f DeRoPE in 44.3s (P1 8.0s, tCos 0.935)! Honest calibration catch: s=2.0 remapped LoRAs over-sat Pass 1 yet DeRoPE rescues knight c0 +49.8% (tCos 0.803->0.952) -> calibrate s=0.8-1.2!"),
         ("exp34b_hf_sw", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 34B · 47-Block HyperFlow 14B Ultra-Fast DeRoPE (Swordswoman Cartwheel: P1 8.25s, Total 55.4s!)", "exp34_h3_derope_v2/exp34b_hyperflow_derope_swordswoman_cartwheel.jpg", "HyperFlow 14B runs Pass 1 in 8.25s (2.9x faster than Full Pika!) with crisp golden spectral blades & tCos 0.933; DeRoPE rescues s=2.0 remapped c0/c7 by +40.6% / +59.1%!"),
         ("exp34a_0hook", "MiniMax-H3 Video (50-blk)", "Zero-Hook DeTangle", "Exp 34A · Zero-Hook Pass-2 21.4 MB Pika R4 DeRoPE (10.49 s/it, SW +17.2% / KN +10.0% BurstLap!)", "exp34_h3_derope_v2/exp34a_zerohook_p2_speedup.jpg", "Zero-hook P2 hits SW BurstLap 20.37 (+17.2%, FullLap 21.14) & KN 23.86 (+10.0%, FullLap 24.45) with razor-sharp cel linework & steel armor."),
-        ("exp39_show", "Krea 2 (13B Full-Weight)", "Unseen OOD & Live Nodes", "Exp 39 · 13B Krea 2 6 Unseen OOD Prompts Eyeball Showcase (9.1 MB R1 + 529KB 0-Hook = 2.08× DINO!)", "exp39_krea2_ood20_pareto/exp39_krea2_unseen6_showcase_s9101.jpg", "400 OOD renders: 9.1 MB R1 (2,888x smaller!) lifts DINO +82% (18.33), +529 KB 0-Hook LoRAs hits 20.93 (2.08x!) at 3.16s, and 31 MB R4 M=0.25 lifts LumD +40% (54.26)!"),
+        ("exp39_show", "Krea 2 (13B Full-Weight)", "Unseen OOD & Live Nodes", "Exp 39 · 13B Krea 2 6 Unseen OOD Prompts Eyeball Showcase (9.1 MB R1 Delta + 529 KiB 0-Hook = 2.08× DINO!)", "exp39_krea2_ood20_pareto/exp39_krea2_unseen6_showcase_s9101.jpg", "400 OOD renders (additive LoRA delta on krea-2-raw; unmerged BF16 3.16s vs int8 merged 1.69s): 9.1 MB R1 lifts DINO +82% (18.33), +529 KiB 0-Hook hits 20.93 (2.08x!, trade-off CLIP 29.72 vs 30.26), and 31 MB R4 M=0.25 matches sharpness (lap 18.21) + 40% LumD (54.26)!"),
         ("exp38_pareto", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 38 · MiniMax-H3 Video 12-Prompt Unseen OOD Pareto (192 39f Clips, 95% Bootstrap CI!)", "exp38_h3_video_ood12_pareto/exp38_h3_video_ood12_pareto.png", "5s Graft -> 21 MB LX8s R4 + Spatial Basin (77x smaller!) beats 1.96 GB Full Pika on CLIP (28.21), DINO (+14%), sharpness (15.48) & +28% motion; 21 MB Pika R4 M=0 hits +44% DINO (23.44)!"),
         ("exp38_show", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 38 · MiniMax-H3 Video 6 Unseen OOD Prompts Eyeball Showcase (Seed s9601)", "exp38_h3_video_ood12_pareto/exp38_h3_video_ood6_showcase_s9601.jpg", "Cinema-grade Prague violinist, blacksmith forge, emerald surfer, Highlands steam viaduct, desert rally & sunlit ballerina across all 4 arms."),
         ("exp37a_mi", "All 5 Families", "6-Family MI", "Exp 37A · 7th DiT Family (LTX-2.5 22B R450: 6.7× Late Collapse!) + H3 Spectral Inversion MI", "exp37_ltx25_mi_and_h3_style/exp37a_ltx25_7fam_and_h3_inversion_mi.png", "LTX-2.5 22B plunges 6.69x (PR 118->17.6 across B28-47, 7/7 DiT families!); MysticX Style expands at B49 (PR 6.0) & pablodawson 360-Orbit peaks at mid-block B20 (40.8%)!"),
@@ -3627,11 +3689,13 @@ body.public-mode .hf-only{display:none!important}
         </div>
 
         <div class="mpill">
-          <h4>9. Extreme 2s/3s Curvature Solvers &amp; Native Secant Distillation <span class="chip reference">0.76–1.24 s/img</span></h4>
-          <p>On exact-nested flow-matching schedules (<code>IG 4.6</code>: <code>3s = idx [0,4,8,12]</code>, <code>2s = idx [0,6,12]</code>), EDM log-SNR multistep explodes, warping 2s <code>σ_mid</code> down melts images, while pushing <code>σ_mid</code> UP (<code>0.83→0.888</code>) + <b>Flow Adams–Bashforth</b> + <b>Plato's-Key Circuit Splits</b> eliminates 2s cloning zero-train — and Path 2 distills clean <b>Native IG 4.6</b> <code>2s/3s</code> secant micro-LoRAs directly from IG 4.6's own 12s Teacher.</p>
+          <h4>9. Extreme 2s/3s Curvature Solvers &amp; L1-vs-DMD Proof <span class="chip reference">0.80–1.24 s/img</span></h4>
+          <p>On exact-nested flow schedules (<code>IG 4.6</code>: <code>3s = idx [0,4,8,12]</code>, <code>2s = idx [0,6,12]</code>), EDM log-SNR multistep explodes, while pushing 2s <code>σ_mid</code> UP (<code>0.83→0.888</code>) + <b>Flow Adams–Bashforth</b> + <b>Plato's-Key Circuit Splits</b> beats 847 MB Full at 3s. Path 2 (<code>Exp 61</code>) empirically proves <i>why</i> reverse-KL/DMD is needed: pure L1 secant regression hits TOP 3s CLIP <code>30.03</code> &amp; 12s color match (<code>vsTea 14.85</code>), yet blurs fine texture into matte haze (<code>lap 13.5–14.5</code>) vs <code>Exp 58</code>'s razor-sharp <code>820 KB</code> DMD-derived SwiGLU circuit!</p>
           <div class="mjumps">
             <button data-jump="ig46_exp59_2s_3s_cliff">Exp 59 2s/3s Cliff</button>
             <button data-jump="ig46_exp60_path1_2s_3s">Exp 60 Path 1 (2s &amp; 3s)</button>
+            <button data-jump="ig46_exp61_path2_secant">Exp 61 L1-vs-DMD Proof</button>
+            <button data-jump="ig46_exp61_unseen_ood3">Exp 61 Unseen OOD-3</button>
           </div>
         </div>
       </div>
