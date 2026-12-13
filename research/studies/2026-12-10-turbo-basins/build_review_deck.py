@@ -2560,6 +2560,91 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "basin_rack_single",
         })
 
+    # Exp 55: FLUX.2-Klein-9B 20-Prompt Unseen OOD Pareto (240 Renders -> Flagship 3x3 9-Panel 2,864-Item Super-Pareto!) + Zero-Shot 16:9 & 2K Scaling!
+    e55_sum = load_json_safe(out_root / "exp55_flux2_klein_ood20_9panel/exp55_summary.json")
+    if e55_sum and (out_root / "exp55_flux2_klein_ood20_9panel/ood20_images").is_dir():
+        p55b = e55_sum.get("part_b_ood20", {})
+        e55b_arms, e55b_imgs = [], {}
+        for ak, lbl, grp, desc in [
+            ("flux2_base_20s", "FLUX.2-Klein Base (20s CFG 4.0, 16.22s)", "baseline", "Stock FLUX.2-Klein-9B baseline (CLIP 29.81; misspells BOLLANGERIE 1924 on bakery_sign s9201)."),
+            ("flux2_2d_spatial", "★ +2D Double+Single Spatial (gate_steps=3, +2.7% Sharp!)", "winner", "Fixes Base BOLLANGERIE typo -> letter-perfect BOULANGERIE 1924 (2nd straight family!), lifts LumD 47.68->49.20 & sharpness 26.40->27.10, & re-stages glassblower!"),
+            ("flux2_detangle_0hook", "★ +481 KB 0-Hook DeTangle LoRAs (TOP CLIP 29.83!)", "winner", "7th Zero-Hook Family: hits TOP CLIP-ViT-L/14 (29.83 > Base 29.81 — 4th straight family where 0-Hook LoRAs top unseen OOD CLIP)!"),
+        ]:
+            m = p55b.get(ak, {})
+            e55b_arms.append(_arm(
+                ak, lbl, grp, desc,
+                speed=m.get("s_per_img"), clip=m.get("clip_score"), dino=m.get("dino_div"),
+                pat=m.get("patch_div"), lum=m.get("lum_div"), lap=m.get("lap_rms"),
+            ))
+        for pk, _pname in UNSEEN_PROMPTS:
+            e55b_imgs[pk] = {}
+            for ak in ("flux2_base_20s", "flux2_2d_spatial", "flux2_detangle_0hook"):
+                e55b_imgs[pk][ak] = {f"s{sd}": f"exp55_flux2_klein_ood20_9panel/ood20_images/{ak}__{pk}__s{sd}.jpg" for sd in (9201, 9202, 9203, 9204)}
+        suites.append({
+            "id": "flux2_exp55b_ood20",
+            "model": "FLUX.2-Klein-9B (8D+24S Hybrid)",
+            "exp_class": "Unseen OOD & Live Nodes",
+            "title": "Exp 55B · ★ FLUX.2-Klein-9B 20-Prompt Unseen OOD Pareto (240 Renders → 3×3 9-Panel 2,864-Item Super-Pareto!)",
+            "subtitle": "9th Panel completing ALL 8 LIVE DiT Backbones (2,864 unseen items!): +2D Spatial fixes BOLLANGERIE->BOULANGERIE 1924 & lifts LumD/sharpness; +481 KB 0-Hook hits TOP CLIP 29.83!",
+            "aspect": "1/1",
+            "col_label": "Seed (OOD)",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (9201, 9202, 9203, 9204)],
+            "prompts": [{"id": pk, "name": pname, "sheet": "exp55_flux2_klein_ood20_9panel/exp55b_flux2_unseen6_showcase_s9201.jpg"} for pk, pname in UNSEEN_PROMPTS],
+            "metric_cols": [["speed","s/img ↓",2,True],["clip","CLIP ↑",2,False],["dino","DINO ↑",2,False],["pat","PatD ↑",1,False],["lum","LumD ↑",1,False],["lap","Sharp ↑",1,False]],
+            "arms": e55b_arms,
+            "images": e55b_imgs,
+            "default_a": "flux2_2d_spatial",
+            "default_b": "flux2_base_20s",
+        })
+
+    if e55_sum and (out_root / "exp55_flux2_klein_ood20_9panel/scaling_images").is_dir():
+        r16 = e55_sum.get("part_c_scaling", {}).get("16x9", {})
+        r2k = e55_sum.get("part_c_scaling", {}).get("2k", {})
+        e55c_arms, e55c_imgs = [], {}
+        for ak, lbl, grp, desc in [
+            ("base", "FLUX.2-Klein Base 20s", "baseline", "Stock FLUX.2-Klein-9B at 16:9 (1344x768) & 2K (1536x1536)."),
+            ("spatial2d_c0", "★ 1024px 2D Spatial c0 (--- Rule-of-Thirds / Pier Left!)", "winner", "Slides 16:9 beach woman to rule-of-thirds left; at 2K sets pier left & amber backlit hair (1:1 spotless!)."),
+            ("spatial2d_c7", "★ 1024px 2D Spatial c7 (+++ 2K Pier Flip & Studio Wide!)", "winner", "At 2K: DINO 22.07, PatD 53.19, LumD 62.15! Completely flips Pacific pier & sea stacks + pulls clockmaker wide (1:1 lap 25.20 > Base 21.67)!"),
+            ("det0h_c0", "★ 481 KB 0-Hook DeTangle c0 (Adds Pier Lighthouse & Blazer!)", "winner", "0 hooks! At 2K hits DINO 13.22, PatD 19.58, adds white pier lighthouse & swaps watchmaker into brown sweater + blazer (1:1 lap 22.31)!"),
+            ("det0h_c7", "481 KB 0-Hook DeTangle c7 (+++ Spotless 1:1)", "basin", "0 hooks! Clean 16:9 & 2K steering with 100% spotless medium-format 1:1 pixel crops."),
+        ]:
+            mk = "spatial2d" if ak.startswith("spatial2d") else ("det0h" if ak.startswith("det0h") else None)
+            e55c_arms.append(_arm(
+                ak, lbl, grp, desc,
+                s16=r16.get("s_per_img", {}).get(ak), s2k=r2k.get("s_per_img", {}).get(ak),
+                p16=r16.get("metrics", {}).get(mk, {}).get("pat_div") if mk else None,
+                d2k=r2k.get("metrics", {}).get(mk, {}).get("dino_div") if mk else None,
+                p2k=r2k.get("metrics", {}).get(mk, {}).get("pat_div") if mk else None,
+                l2k=r2k.get("metrics", {}).get(mk, {}).get("lum_div") if mk else None,
+                lap2k=r2k.get("crop_1to1_lap", {}).get(ak),
+            ))
+        e55c_prompts = [
+            ("2k_beach", "2K (1536×1536) Sunset Beach — Full Pier & Sea-Stack Flip (DINO 22.07!)", "exp55_flux2_klein_ood20_9panel/exp55c_flux2_2k_1to1_crops.jpg"),
+            ("2k_clockmaker", "2K (1536×1536) Clockmaker — Wide Studio Pull-Back & Blazer Swap!", "exp55_flux2_klein_ood20_9panel/exp55c_flux2_2k_1to1_crops.jpg"),
+            ("16x9_beach", "16:9 (1344×768) Widescreen Beach — Rule-of-Thirds Shift (PatD 28.29!)", "exp55_flux2_klein_ood20_9panel/exp55c_flux2_16x9_1to1_crops.jpg"),
+            ("16x9_clockmaker", "16:9 (1344×768) Widescreen Clockmaker", "exp55_flux2_klein_ood20_9panel/exp55c_flux2_16x9_1to1_crops.jpg"),
+        ]
+        for pid, _pname, _sh in e55c_prompts:
+            e55c_imgs[pid] = {}
+            for ak in ("base", "spatial2d_c0", "spatial2d_c7", "det0h_c0", "det0h_c7"):
+                e55c_imgs[pid][ak] = {"s5001": f"exp55_flux2_klein_ood20_9panel/scaling_images/{pid}_{ak}.jpg"}
+        suites.append({
+            "id": "flux2_exp55c_16x9_2k",
+            "model": "FLUX.2-Klein-9B (8D+24S Hybrid)",
+            "exp_class": "Basins & 2D Depth",
+            "title": "Exp 55C · ★ FLUX.2-Klein-9B Zero-Shot 16:9 & 2K Scaling (2K DINO 22.07, LumD 62.15 & Spotless 1:1!)",
+            "subtitle": "5th LIVE Image Family verified zero-shot at 16:9 & 2K (20/20 spotless 1:1 crops): 1024px 2D Spatial flips Pacific coastline & pulls studio wide (lap 25.20 > Base 21.67); 481 KB 0-Hook adds lighthouse & blazer!",
+            "aspect": "1/1",
+            "col_label": "Seed",
+            "cols": [{"id": "s5001", "label": "s5001"}],
+            "prompts": [{"id": pid, "name": pname, "sheet": sh} for pid, pname, sh in e55c_prompts],
+            "metric_cols": [["s16","16:9 s ↓",1,True],["s2k","2K s ↓",1,True],["p16","16:9 PatD ↑",1,False],["d2k","2K DINO ↑",2,False],["p2k","2K PatD ↑",1,False],["l2k","2K LumD ↑",1,False],["lap2k","2K 1:1 Lap ↑",2,False]],
+            "arms": e55c_arms,
+            "images": e55c_imgs,
+            "default_a": "spatial2d_c7",
+            "default_b": "spatial2d_c0",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
@@ -2617,6 +2702,12 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp55_9panel", "All 8 LIVE DiT Families", "Unseen OOD & Live Nodes", "Exp 55 · ★ FLAGSHIP 3×3 NINE-PANEL 2,864-Item Cross-Family Unseen OOD Master Super-Pareto (ALL 8 LIVE Backbones!)", "exp55_flux2_klein_ood20_9panel/exp55_9panel_master_ood_pareto.png", "Publication centerpiece (95% Bootstrap CIs, 2,864 unseen items!): MOSS 5B, IG 4.6, H3-Image 4MP, 13B Krea 2, 6B Z-Image, H3 39f Video, LTX-2.5 22B 49f AV, Qwen-Image 2.1, & FLUX.2-Klein-9B!"),
+        ("exp55_all10_wf", "All 8 LIVE DiT Families", "Unseen OOD & Live Nodes", "Exp 55A · ★ ALL 10/10 Shipped ComfyUI Workflows Verified Live Across ALL 8 LIVE DiT Families (PASS!)", "q15_workflow_smoke/q15_all10_workflows_verified.jpg", "Every single shipped workflow executed live end-to-end on GPU 1 including Workflow #10 FLUX.2-Klein-9B Hybrid Double+Single 2D Basins (15.0s diffusion, 33.5s cold)!"),
+        ("exp55b_flx_shw", "FLUX.2-Klein-9B (8D+24S Hybrid)", "Unseen OOD & Live Nodes", "Exp 55B · FLUX.2-Klein-9B Unseen OOD Showcase (s9201 — +2D Spatial Fixes BOLLANGERIE → BOULANGERIE 1924!)", "exp55_flux2_klein_ood20_9panel/exp55b_flux2_unseen6_showcase_s9201.jpg", "2nd straight family fixing Base's bakery typo! Also re-stages glassblower pose/torch angle & +481 KB 0-Hook hits TOP CLIP 29.83 (4th straight family)!"),
+        ("exp55c_flx_2kf", "FLUX.2-Klein-9B (8D+24S Hybrid)", "Basins & 2D Depth", "Exp 55C · ★ FLUX.2-Klein-9B Zero-Shot 2K (1536×1536) Full Frames (Pier Flip & Studio Zoom-Out, DINO 22.07!)", "exp55_flux2_klein_ood20_9panel/exp55c_flux2_2k_1536x1536_full.jpg", "1024px 2D Spatial c0 vs c7 flips entire Pacific pier & sea stacks left<->right + pulls clockmaker into wide studio (LumD 62.15!); 481 KB 0-Hook adds lighthouse & blazer!"),
+        ("exp55c_flx_2kc", "FLUX.2-Klein-9B (8D+24S Hybrid)", "Basins & 2D Depth", "Exp 55C · ★ FLUX.2-Klein-9B True 1:1 512px Center-Crops at 2K (10/10 Spotless, lap 25.20 > Base 21.67!)", "exp55_flux2_klein_ood20_9panel/exp55c_flux2_2k_1to1_crops.jpg", "10/10 razor-sharp medium-format 1:1 crops at 2.36 MP across hair strands, linen, spectacles & knitted weave with ZERO stippling!"),
+        ("exp55c_flx_16f", "FLUX.2-Klein-9B (8D+24S Hybrid)", "Basins & 2D Depth", "Exp 55C · FLUX.2-Klein-9B Zero-Shot 16:9 (1344×768) Full & 1:1 Rule-of-Thirds Shift (PatD 28.29!)", "exp55_flux2_klein_ood20_9panel/exp55c_flux2_16x9_1344x768_full.jpg", "1024px 2D Spatial slides beach woman to left-third of widescreen cinema frame with 10/10 spotless 1:1 detail!"),
         ("exp54a_flx_at", "FLUX.2-Klein-9B (8D+24S Hybrid)", "8-Family MI", "Exp 54A · ★ 8th LIVE Family FLUX.2-Klein-9B (8 Double + 24 Single) Bimodal Step-1 PR Atlas!", "exp54_flux2_klein_8th_family/exp54a_flux2_klein_32block_hybrid_pr_atlas.png", "First hybrid Double+Single MMDiT empirical PR atlas: reveals sharp Double->Single Stream-Fusion bottleneck at B06->B10 (PR 13.3->10.4, Std 5x!) + late Single collapse B23->B31 (Channel PR 11.5->7.5, Std->700)!"),
         ("exp54b_flx_caf", "FLUX.2-Klein-9B (8D+24S Hybrid)", "Basins & 2D Depth", "Exp 54B-1 · ★ FLUX.2-Klein-9B Auto-Spread Sweeps ALL 5/5 Metrics (Cafe Sign s5004 Re-Frame!)", "exp54_flux2_klein_8th_family/exp54b_flux2_seeds_cafe_sign.jpg", "Beats Base on CLIP (30.40->30.67), DINO (+6.3%), PatD, LumD (+11.6%) & Sharpness (28.05) at +0.02s! Re-frames entire corner bistro on s5004 with crisp gold OPEN 24H fascia!"),
         ("exp54b_flx_2dc", "FLUX.2-Klein-9B (8D+24S Hybrid)", "Basins & 2D Depth", "Exp 54B-2 · FLUX.2-Klein-9B 4×4 Hybrid Double (Rows) × Single (Cols) Grid (Clockmaker, DINO 8.14)", "exp54_flux2_klein_8th_family/exp54b_flux2_2d_grid_clockmaker.jpg", "32/32 spotless renders: Double-Stream rows (B2/4/6) beat Single-Stream cols (B22/25/28) on BOTH scenes (1.50x LumD / 2.02x PatD)!"),

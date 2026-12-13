@@ -683,6 +683,17 @@ Re-running the exact same 20 completely unseen OOD prompts from `Exp 17` (`440` 
   * `4×4` Double (Rows) × Single (Cols) grids confirm Double-Stream rows dominate Single-Stream cols on BOTH scenes (`beach` `DoubleRow PatD 2.02×`; `clockmaker` `grid16 DINO 8.14`, `DoubleRow LumD 1.50×`).
 * **Part C — 7th Zero-Hook DeTangle Family (`481.0 KB` FP32 on Pre-Norm `single_blocks.{14,17,20}.linear2`) Confirms Pre-Norm vs Sandwich-`RMSNorm` Law:** `gate_cos 0.9975–0.9991`, held-out `spatial_r2_unreg 0.9826–0.9988`, `target_cos 0.9830–0.9983`, `1.73×–3.27×` late silencing (`SNR → 6.87`). With NO post-MLP `RMSNorm`, plain vanilla `load_lora_for_models` (0 hooks!) **beats explicit `MAIDialBasinRack Single` by `1.6×–6.6×` on BOTH scenes** (`beach` `DINO 1.06 vs 0.66`, `PatD 3.64 vs 1.87`; `clockmaker` **`DINO 6.10` [`3.05×`], `PatD 7.76` [`2.30×`], `LumD 2.06` [`6.65×` vs `0.31`]**, visibly curling the sleeping tabby cat left→right across `16/16` spotless renders!).
 
+### 3.58 `Exp 55` — `10/10` Live Shipped Workflows Across ALL `8` LIVE DiT Families + `FLUX.2-Klein-9B` `20`-Prompt Unseen OOD Pareto (`240` Renders) + `16:9`/`2K` Scaling + FLAGSHIP `3×3` 9-Panel `2,864`-Item Master Super-Pareto
+
+* **Part A (`10/10` Live Shipped ComfyUI Workflows Verified):** Executed Workflow `#10` (`dials_flux2_klein_hybrid_2d_basins_api.json`, `[PASS] 1024×1024 in 33.5s cold / 15.0s diffusion, mean=142.2 std=72.6`) and stitched `q15_all10_workflows_verified.jpg` — `10/10` single-file workflows verified live end-to-end across all `8` LIVE DiT backbones!
+* **Part B (`20`-Prompt Completely Unseen OOD Pareto — `240` `1024px` Renders → FLAGSHIP `3×3` 9-Panel `2,864`-Item Master Super-Pareto!):**
+  * `FLUX.2-Klein Base (20s CFG 4.0)` (`16.22 s/img`): `CLIP 29.81 ± 1.07`, `DINO 15.54 ± 2.88`, `PatD 50.38`, `LumD 47.68`, `lap 26.40` (misspells `BOLLANGERIE 1924`).
+  * **`★ +2D Double+Single Spatial (gate_steps=3)` (`16.69 s/img`):** Lifts **`LumD 47.68 → 49.20`, `PatD 50.38 → 50.50`, & Sharpness `26.40 → 27.10` (`+2.7%`!)** on flat `CLIP 29.80`, **fixes Base's `BOLLANGERIE 1924` typo to letter-perfect `BOULANGERIE 1924`** (2nd straight family after `Qwen 2.1`!), and completely re-stages `glassblower` pose & molten torch angle!
+  * **`★ +481 KB 0-Hook DeTangle LoRAs`:** Hits **TOP `CLIP-ViT-L/14` (`29.83 ± 1.00` > Base `29.81`!)** — 4th straight family where tiny Zero-Hook DeTangle LoRAs top unseen OOD CLIP!
+* **Part C (5th LIVE Image Family Zero-Shot `16:9` & `2K` `1:1` Proof — `20/20` Spotless Crops!):**
+  * **`16:9` (`1344×768`, `16.2s`):** `1024px` 2D Spatial (`gate_steps=3`) hits `DINO 5.42, PatD 28.29, LumD 3.44`, sliding `beach` to rule-of-thirds left (`1:1 lap 20.47 > Base 20.05`); `481 KB` 0-Hook hits `DINO 3.15, PatD 6.61`.
+  * **`2K` (`1536×1536`, `2.36 MP`, `42.0s`):** `1024px` 2D Spatial explodes to **`DINO 22.07, PatD 53.19, LumD 62.15`**, flipping the Pacific wooden pier & golden sea stacks completely left↔right AND pulling `clockmaker` from close-up to wide studio angle (`c7 1:1 lap 25.20 > Base 21.67`!); **`481 KB` 0-Hook LoRAs** hit **`DINO 13.22, PatD 19.58`**, adding a white coastal pier lighthouse & swapping wardrobe with **`10/10` spotless `1:1` medium-format crops (`c0 lap 22.31 > Base 21.67`)**!
+
 ---
 
 ## 4. Shipped Implementation & Remaining Follow-Ups
