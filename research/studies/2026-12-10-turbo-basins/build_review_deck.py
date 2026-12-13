@@ -3262,6 +3262,11 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--pick)}
 .grid.atlas{grid-template-columns:repeat(auto-fill,minmax(410px,1fr))}
 .card{background:var(--bg2);border:1px solid var(--grid);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
 .card.sel{border-color:var(--pick)}
+.card.hidden-hf{opacity:.42;border-color:var(--warn);border-style:dashed}
+.hf-btn{font-size:11.5px;padding:2px 8px;border-radius:6px;border:1px solid var(--grid);background:var(--bg3);color:var(--dim)}
+.hf-btn.hid{border-color:var(--warn);color:var(--warn);background:rgba(224,108,117,.14);font-weight:600}
+.hf-btn.kept{border-color:var(--ref);color:var(--ref);background:rgba(63,166,106,.12)}
+body.public-mode .hf-only{display:none!important}
 .card img{width:100%;aspect-ratio:var(--ar,1/1);object-fit:cover;background:#07080a;display:block;cursor:pointer}
 .grid.atlas .card img{aspect-ratio:16/10;object-fit:contain;background:#0a0c10}
 .ch{display:flex;align-items:center;gap:7px;padding:8px 10px 4px}
@@ -3313,7 +3318,7 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--pick)}
   <button data-tab="t-derope">2. 🎬 Temporal DeRoPE Video A/B (Synced Slow-Mo!)</button>
   <button data-tab="t-speed">3. ⚡ Speedup &amp; Compression Benchmarks</button>
   <button data-tab="t-atlas">4. 📊 All Full Sheets, Temporal Strips &amp; 8-Family MI (<span id="n-atlas"></span>)</button>
-  <button data-tab="t-picks">5. ★ Starred Picks (<span id="n-stars">0</span>)</button>
+  <button data-tab="t-picks" class="hf-only">5. ★ Picks &amp; HF Export (<span id="n-stars">0</span> · <span id="n-hid">0</span> hidden)</button>
 </nav>
 
 <main>
@@ -3329,7 +3334,10 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--pick)}
   <div class="h2h">
     <div class="suite-hdr">
       <h3 id="s-title"></h3>
-      <span class="small"><a id="s-sheet-link" href="#" target="_blank">↗ Open full contact sheet / plot</a></span>
+      <span style="display:inline-flex;gap:10px;align-items:center">
+        <button id="btn-hide-suite" class="hf-btn kept hf-only" title="Toggle whether this entire suite is included in your Hugging Face Space export">✓ Keep Suite for HF</button>
+        <span class="small"><a id="s-sheet-link" href="#" target="_blank">↗ Open full contact sheet / plot</a></span>
+      </span>
     </div>
     <p class="small" id="s-sub" style="margin:0 0 10px"></p>
 
@@ -3498,10 +3506,25 @@ tr.sel td:first-child{box-shadow:inset 3px 0 var(--pick)}
   <div class="grid atlas" id="at-grid"></div>
 </section>
 
-<!-- ==================== TAB 4: STARRED PICKS ==================== -->
+<!-- ==================== TAB 4: STARRED PICKS & HF SPACE EXPORT ==================== -->
 <section class="tabpane" id="t-picks">
+  <h2>Hugging Face Static Space Curation (Filter Out Oops/Off-Scope Items Before Publishing)</h2>
+  <p class="small">Click <b>✓ Keep / ✕ Hide</b> on any suite, arm card, or Tab 4 figure — selections persist in <code>localStorage</code>. Then download <code>hf_curation.json</code> and run <code>export_hf_space.py --curation hf_curation.json</code> to stage a clean public Static Space bundle!</p>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 10px">
+    <button id="hf-preset-core" class="on">Preset: Core Models Only (IG 4.6 + MiniMax-H3 + MOSS)</button>
+    <button id="hf-preset-clean">Also Auto-Hide Melt/Blowup Negative Arms</button>
+    <button id="hf-preset-reset">Reset All Hidden (Keep Everything)</button>
+    <span class="small" id="hf-summary"></span>
+  </div>
+  <textarea id="hf-json" readonly style="width:100%;min-height:130px;background:var(--bg3);color:var(--ink);border:1px solid var(--grid);border-radius:6px;font:12px ui-monospace,monospace;padding:8px"></textarea>
+  <div style="margin-top:8px;display:flex;gap:8px;align-items:center;margin-bottom:22px">
+    <button id="hf-download" class="on">⬇ Download hf_curation.json</button>
+    <button id="hf-copy">Copy Curation JSON</button>
+    <span class="small" id="hf-msg"></span>
+  </div>
+
   <h2>Starred Picks (Markdown — copy straight back into chat or paper notes)</h2>
-  <p class="small">Star (`★`) any arm in any model/experiment suite or any figure in Tab 3; selections persist in <code>localStorage</code>.</p>
+  <p class="small">Star (`★`) any arm in any model/experiment suite or any figure in Tab 4; selections persist in <code>localStorage</code>.</p>
   <textarea id="picks" readonly></textarea>
   <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
     <button id="copy-picks" class="on">Copy Markdown</button>
@@ -3518,8 +3541,41 @@ const M = __MANIFEST__;
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const LS = "turbo.allmodels.stars.v2";
+const LS_CUR = "turbo.allmodels.hf_curation.v1";
 let STARS = new Set(JSON.parse(localStorage.getItem(LS) || "[]"));
+let CUR = (() => {
+  try {
+    const o = JSON.parse(localStorage.getItem(LS_CUR) || "{}");
+    return { suites: new Set(o.hidden_suites||[]), arms: new Set(o.hidden_arms||[]), atlas: new Set(o.hidden_atlas||[]) };
+  } catch(e){ return { suites: new Set(), arms: new Set(), atlas: new Set() }; }
+})();
+if(M.public_mode) document.body.classList.add("public-mode");
 const colorOf = g => g==="winner"?"var(--pick)":g==="reference"?"var(--ref)":g==="baseline"?"var(--mute)":"var(--sat)";
+
+function saveCuration(){
+  const payload = { hidden_suites: [...CUR.suites].sort(), hidden_arms: [...CUR.arms].sort(), hidden_atlas: [...CUR.atlas].sort() };
+  localStorage.setItem(LS_CUR, JSON.stringify(payload));
+  const nh = CUR.suites.size + CUR.arms.size + CUR.atlas.size;
+  if($("#n-hid")) $("#n-hid").textContent = nh;
+  renderCurationBox();
+  updateSuiteHideBtn();
+}
+function toggleHideSuite(sid){ CUR.suites.has(sid) ? CUR.suites.delete(sid) : CUR.suites.add(sid); saveCuration(); renderSuiteCards(); }
+function toggleHideArm(k){ CUR.arms.has(k) ? CUR.arms.delete(k) : CUR.arms.add(k); saveCuration(); renderSuiteCards(); }
+function toggleHideAtlas(aid){ CUR.atlas.has(aid) ? CUR.atlas.delete(aid) : CUR.atlas.add(aid); saveCuration(); renderAtlasGrid(); }
+function updateSuiteHideBtn(){
+  const b = $("#btn-hide-suite"); if(!b || !curSuite) return;
+  const h = CUR.suites.has(curSuite.id);
+  b.textContent = h ? "✕ Hidden from HF (Click to Restore)" : "✓ Keep Suite for HF";
+  b.classList.toggle("hid", h); b.classList.toggle("kept", !h);
+}
+function renderCurationBox(){
+  const el = $("#hf-json"); if(!el) return;
+  const keptS = M.suites.filter(s => !CUR.suites.has(s.id)).length;
+  const keptA = M.atlas_rows.filter(r => !CUR.atlas.has(r.id)).length;
+  if($("#hf-summary")) $("#hf-summary").textContent = `Keeping ${keptS}/${M.suites.length} suites · ${CUR.arms.size} arms hidden · ${keptA}/${M.atlas_rows.length} atlas sheets`;
+  el.value = JSON.stringify({ hidden_suites: [...CUR.suites].sort(), hidden_arms: [...CUR.arms].sort(), hidden_atlas: [...CUR.atlas].sort() }, null, 2);
+}
 
 function saveStars(){ localStorage.setItem(LS, JSON.stringify([...STARS])); $("#n-stars").textContent = STARS.size; renderPicks(); }
 function toggleStar(k){ STARS.has(k) ? STARS.delete(k) : STARS.add(k); saveStars(); renderSuiteTable(); renderSuiteCards(); renderAtlasGrid(); }
@@ -3640,6 +3696,7 @@ function loadSuite(suiteId){
   $("#ab-pane").classList.toggle("wide", isWide);
   document.documentElement.style.setProperty("--ar", s.aspect);
   abStage.resetZoom();
+  updateSuiteHideBtn();
   renderSuiteStage();
   renderSuiteTable();
   renderSuiteCards();
@@ -3711,10 +3768,11 @@ function renderSuiteCards(){
   const s = curSuite, pr = s.prompts[promptIdx] || s.prompts[0], col = s.cols[colIdx] || s.cols[0];
   $("#ab-grid").innerHTML = s.arms.map(r => {
     const sk = `${s.id}:${r.arm}`, u = s.images[pr.id]?.[r.arm]?.[col.id] || "";
+    const isHid = CUR.arms.has(sk) || CUR.suites.has(s.id);
     const mets = s.metric_cols.slice(0, 6).map(([k,lbl,dec]) => `<div><span>${lbl.split(" ")[0]}</span>${r[k]==null?"—":r[k].toFixed(dec)}</div>`).join("");
-    return `<div class="card ${STARS.has(sk)?'sel':''}">
+    return `<div class="card ${STARS.has(sk)?'sel':''} ${isHid?'hidden-hf':''}">
       <img src="${u}" loading="lazy" data-lb="[${s.model}] ${r.label} · ${pr.name} (${col.label})">
-      <div class="ch"><span class="nm"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${colorOf(r.group)};margin-right:6px"></i>${r.label}</span><span class="chip ${r.group}">${r.group}</span><button class="star ${STARS.has(sk)?'on':''}" data-sk="${sk}">★</button></div>
+      <div class="ch"><span class="nm"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${colorOf(r.group)};margin-right:6px"></i>${r.label}</span><span class="chip ${r.group}">${r.group}</span><button class="star ${STARS.has(sk)?'on':''} hf-only" data-sk="${sk}">★</button><button class="hf-btn ${CUR.arms.has(sk)?'hid':'kept'} hf-only" data-hk="${sk}" title="Hide/Keep this arm in HF export">${CUR.arms.has(sk)?'✕':'✓'}</button></div>
       <div class="desc">${r.desc}</div>
       ${mets ? `<div class="mets">${mets}</div>` : ""}
       <div class="acts"><button data-toa="${r.arm}">→ A</button><button data-tob="${r.arm}">→ B</button></div>
@@ -3723,6 +3781,7 @@ function renderSuiteCards(){
   $$("#ab-grid [data-toa]").forEach(b => b.onclick = () => { armA = b.dataset.toa; renderSuiteStage(); window.scrollTo({top:0,behavior:"smooth"}); });
   $$("#ab-grid [data-tob]").forEach(b => b.onclick = () => { armB = b.dataset.tob; renderSuiteStage(); window.scrollTo({top:0,behavior:"smooth"}); });
   $$("#ab-grid [data-sk]").forEach(b => b.onclick = () => toggleStar(b.dataset.sk));
+  $$("#ab-grid [data-hk]").forEach(b => b.onclick = () => toggleHideArm(b.dataset.hk));
 }
 
 // ==================== TAB 2: SPEEDUP & COMPRESSION DASHBOARD ====================
@@ -3777,9 +3836,10 @@ function renderAtlasGrid(){
   $("#at-count").textContent = `${vis.length} of ${M.atlas_rows.length} full sheets & plots shown`;
   $("#at-grid").innerHTML = vis.map(r => {
     const sk = `atlas:${r.id}`;
-    return `<div class="card ${STARS.has(sk)?'sel':''}">
+    const isHid = CUR.atlas.has(r.id);
+    return `<div class="card ${STARS.has(sk)?'sel':''} ${isHid?'hidden-hf':''}">
       <img src="${r.src}" loading="lazy" data-lb="[${r.model}] ${r.title} — ${r.desc}">
-      <div class="ch"><span class="nm">${r.title}</span><span class="chip">${r.model.split(" ")[0]}</span><button class="star ${STARS.has(sk)?'on':''}" data-sk="${sk}">★</button></div>
+      <div class="ch"><span class="nm">${r.title}</span><span class="chip">${r.model.split(" ")[0]}</span><button class="star ${STARS.has(sk)?'on':''} hf-only" data-sk="${sk}">★</button><button class="hf-btn ${isHid?'hid':'kept'} hf-only" data-ha="${r.id}" title="Hide/Keep this figure in HF export">${isHid?'✕':'✓'}</button></div>
       <div class="desc">${r.desc}</div>
       <div class="acts"><button data-toa="${r.id}">→ A</button><button data-tob="${r.id}">→ B</button><button data-open="${r.src}">↗ Full</button></div>
     </div>`;
@@ -3788,6 +3848,7 @@ function renderAtlasGrid(){
   $$("#at-grid [data-tob]").forEach(b => b.onclick = () => { atB = b.dataset.tob; renderAtlasStage(); window.scrollTo({top:0,behavior:"smooth"}); });
   $$("#at-grid [data-open]").forEach(b => b.onclick = () => window.open(b.dataset.open, "_blank"));
   $$("#at-grid [data-sk]").forEach(b => b.onclick = () => toggleStar(b.dataset.sk));
+  $$("#at-grid [data-ha]").forEach(b => b.onclick = () => toggleHideAtlas(b.dataset.ha));
 }
 
 // ==================== TAB 2: SYNCED TEMPORAL DE-ROPE VIDEO A/B PLAYER ====================
@@ -4054,6 +4115,25 @@ $("#at-swap").onclick = () => { [atA, atB] = [atB, atA]; renderAtlasStage(); };
 
 $("#copy-picks").onclick = () => { navigator.clipboard.writeText($("#picks").value); $("#copy-msg").textContent = "Copied!"; setTimeout(()=>$("#copy-msg").textContent="", 1500); };
 $("#clear-picks").onclick = () => { STARS.clear(); saveStars(); renderSuiteTable(); renderSuiteCards(); renderAtlasGrid(); };
+if($("#btn-hide-suite")) $("#btn-hide-suite").onclick = () => curSuite && toggleHideSuite(curSuite.id);
+if($("#hf-preset-core")) $("#hf-preset-core").onclick = () => {
+  const core = m => m.startsWith("Ideogram 4.6") || m.startsWith("MiniMax-H3") || m.startsWith("Pika H3") || m.startsWith("MOSS-Image");
+  M.suites.forEach(s => { if(!core(s.model)) CUR.suites.add(s.id); else CUR.suites.delete(s.id); });
+  M.atlas_rows.forEach(r => { if(!core(r.model) && !r.model.startsWith("All ")) CUR.atlas.add(r.id); else CUR.atlas.delete(r.id); });
+  saveCuration(); renderSuiteCards(); renderAtlasGrid();
+};
+if($("#hf-preset-clean")) $("#hf-preset-clean").onclick = () => {
+  const bad = /(Blowup|Total Melt|Falsified|Over-Saturated)/i;
+  M.suites.forEach(s => s.arms.forEach(a => { if(bad.test(a.label)) CUR.arms.add(`${s.id}:${a.arm}`); }));
+  saveCuration(); renderSuiteCards();
+};
+if($("#hf-preset-reset")) $("#hf-preset-reset").onclick = () => { CUR.suites.clear(); CUR.arms.clear(); CUR.atlas.clear(); saveCuration(); renderSuiteCards(); renderAtlasGrid(); };
+if($("#hf-copy")) $("#hf-copy").onclick = () => { navigator.clipboard.writeText($("#hf-json").value); $("#hf-msg").textContent = "Copied!"; setTimeout(()=>$("#hf-msg").textContent="", 1500); };
+if($("#hf-download")) $("#hf-download").onclick = () => {
+  const blob = new Blob([$("#hf-json").value], {type:"application/json"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "hf_curation.json"; a.click();
+};
+saveCuration();
 
 document.addEventListener("click", e => {
   const im = e.target.closest("img[data-lb]");

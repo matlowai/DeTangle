@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""Bundle a curated, self-contained Hugging Face Static Space (`sdk: static`) from the Review Deck.
+
+Usage:
+  1. Open `http://127.0.0.1:8780/review_deck.html`, use the 1-click ✓ Keep / ✕ Hide buttons (or
+     Tab 5 presets) to prune any oops/off-scope suites or arms, and click `Download hf_curation.json`.
+  2. Stage the clean public Space locally (ZERO automatic push!):
+       python export_hf_space.py --curation /path/to/hf_curation.json --out $DETANGLE_TURBO_OUT/hf_space_staging
+     Or quick-stage Core Models (Ideogram 4.6 + MiniMax-H3 + MOSS-Image) directly:
+       python export_hf_space.py --core-only --out $DETANGLE_TURBO_OUT/hf_space_staging
+  3. Preview locally with `python -m http.server 8782 --directory $DETANGLE_TURBO_OUT/hf_space_staging`,
+     then upload to a Hugging Face Static Space whenever you're ready!
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+from pathlib import Path
+from typing import Any
+
+import build_review_deck as brd
+from moss_turbo_pipe import env_path
+
+
+CORE_PREFIXES = ("Ideogram 4.6", "MiniMax-H3", "Pika H3", "MOSS-Image")
+
+SPACE_README = """---
+title: Turbo Unclamp & Micro-LoRA Basins
+emoji: ⚡
+colorFrom: yellow
+colorTo: indigo
+sdk: static
+app_file: index.html
+pinned: false
+short_description: Interactive A/B wipe & synced slow-mo video showcase for sub-1MB Turbo LoRAs, Step-1 Unclamping, and Zero-Hook DeTangle Basins.
+---
+
+# Turbo Unclamp & Micro-LoRA Basins — Interactive A/B Deck
+
+Browse interactive Wipe / Side-by-Side / Blink comparisons, synced slow-motion Temporal DeRoPE video A/B clips, compression & speedup benchmarks, and mechanistic interpretability plots directly in `index.html`.
+"""
+
+
+def is_core_model(name: str) -> bool:
+    return any(name.startswith(p) for p in CORE_PREFIXES)
+
+
+def filter_manifest(
+    manifest: dict[str, Any],
+    hidden_suites: set[str],
+    hidden_arms: set[str],
+    hidden_atlas: set[str],
+    core_only: bool = False,
+    drop_ltx_derope: bool = False,
+) -> dict[str, Any]:
+    out = dict(manifest)
+    out["public_mode"] = True
+
+    kept_suites = []
+    for s in manifest["suites"]:
+        sid = s["id"]
+        if sid in hidden_suites:
+            continue
+        if core_only and not is_core_model(s["model"]):
+            continue
+        kept_arms = [a for a in s["arms"] if f"{sid}:{a['arm']}" not in hidden_arms]
+        if len(kept_arms) < 1:
+            continue
+        arm_keys = {a["arm"] for a in kept_arms}
+        new_imgs = {
+            pid: {ak: cols for ak, cols in amap.items() if ak in arm_keys}
+            for pid, amap in s["images"].items()
+        }
+        ns = dict(s)
+        ns["arms"] = kept_arms
+        ns["images"] = new_imgs
+        if ns.get("default_a") not in arm_keys:
+            ns["default_a"] = kept_arms[0]["arm"]
+        if ns.get("default_b") not in arm_keys:
+            ns["default_b"] = kept_arms[min(1, len(kept_arms) - 1)]["arm"]
+        kept_suites.append(ns)
+
+    kept_suite_ids = {s["id"] for s in kept_suites}
+    kept_models = ["All Models"] + sorted({s["model"] for s in kept_suites})
+    kept_classes = ["All Classes"] + [c for c in manifest["exp_classes"] if c != "All Classes" and any(s["exp_class"] == c for s in kept_suites)]
+
+    kept_atlas = []
+    for r in manifest["atlas_rows"]:
+        if r["id"] in hidden_atlas:
+            continue
+        if core_only and not (is_core_model(r["model"]) or r["model"].startswith("All ")):
+            continue
+        kept_atlas.append(r)
+
+    kept_speed = [
+        r for r in manifest["speedup_rows"]
+        if (not r.get("suite") or r["suite"] in kept_suite_ids)
+        and (not core_only or is_core_model(r["model"]) or r["model"].startswith("DeTangle"))
+    ]
+
+    derope = manifest.get("derope_video")
+    if derope and (core_only or drop_ltx_derope):
+        new_dr = dict(derope)
+        new_dr["prompts"] = {
+            pk: pv for pk, pv in derope.get("prompts", {}).items()
+            if "ltx25" not in pk
+        }
+        derope = new_dr
+
+    out["models"] = kept_models
+    out["exp_classes"] = kept_classes
+    out["suites"] = kept_suites
+    out["atlas_rows"] = kept_atlas
+    out["speedup_rows"] = kept_speed
+    out["derope_video"] = derope
+    return out
+
+
+def collect_referenced_files(manifest: dict[str, Any]) -> set[str]:
+    refs: set[str] = set()
+    for s in manifest["suites"]:
+        for p in s.get("prompts", []):
+            sh = p.get("sheet", "")
+            if sh:
+                refs.add(sh)
+        for amap in s["images"].values():
+            for cmap in amap.values():
+                for rel in cmap.values():
+                    if rel:
+                        refs.add(rel)
+    for a in manifest["atlas_rows"]:
+        if a.get("src"):
+            refs.add(a["src"])
+    if manifest.get("derope_video"):
+        for pdata in manifest["derope_video"].get("prompts", {}).values():
+            for adata in pdata.get("arms", {}).values():
+                for vk in ("normal_mp4", "derope_mp4", "oracle_mp4"):
+                    if adata.get(vk):
+                        refs.add(adata[vk])
+    return refs
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Stage a curated Hugging Face Static Space bundle locally.")
+    parser.add_argument("--curation", type=str, default="", help="Path to hf_curation.json downloaded from Review Deck Tab 5")
+    parser.add_argument("--core-only", action="store_true", help="Keep only Core Models (Ideogram 4.6, MiniMax-H3, MOSS-Image)")
+    parser.add_argument("--out", type=str, default="", help="Output staging directory (defaults to $DETANGLE_TURBO_OUT/hf_space_staging)")
+    parser.add_argument("--hardlink", action="store_true", help="Use hardlinks instead of copies (instant on same filesystem; safe for git/hf upload)")
+    args = parser.parse_args()
+
+    out_root = env_path("DETANGLE_TURBO_OUT")
+    stage_dir = Path(args.out) if args.out else (out_root / "hf_space_staging")
+
+    hidden_suites: set[str] = set()
+    hidden_arms: set[str] = set()
+    hidden_atlas: set[str] = set()
+    if args.curation:
+        cur = json.loads(Path(args.curation).read_text(encoding="utf-8"))
+        hidden_suites = set(cur.get("hidden_suites", []))
+        hidden_arms = set(cur.get("hidden_arms", []))
+        hidden_atlas = set(cur.get("hidden_atlas", []))
+
+    full_manifest = brd.build_manifest(out_root)
+    pub_manifest = filter_manifest(
+        full_manifest,
+        hidden_suites=hidden_suites,
+        hidden_arms=hidden_arms,
+        hidden_atlas=hidden_atlas,
+        core_only=args.core_only,
+    )
+    refs = collect_referenced_files(pub_manifest)
+
+    if stage_dir.exists():
+        shutil.rmtree(stage_dir)
+    stage_dir.mkdir(parents=True, exist_ok=True)
+
+    missing: list[str] = []
+    total_bytes = 0
+    for rel in sorted(refs):
+        src = out_root / rel
+        if not src.is_file():
+            missing.append(rel)
+            continue
+        dst = stage_dir / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if args.hardlink:
+            dst.hardlink_to(src)
+        else:
+            shutil.copy2(src, dst)
+        total_bytes += src.stat().st_size
+
+    assert not missing, f"Missing referenced media files: {missing[:10]}"
+
+    html_out = brd.HTML_TEMPLATE.replace("__MANIFEST__", json.dumps(pub_manifest))
+    (stage_dir / "index.html").write_text(html_out, encoding="utf-8")
+    (stage_dir / "README.md").write_text(SPACE_README, encoding="utf-8")
+
+    print(
+        f"[HF SPACE STAGED] {stage_dir}\n"
+        f"  Suites: {len(pub_manifest['suites'])} across {len(pub_manifest['models'])-1} models\n"
+        f"  Atlas sheets/plots: {len(pub_manifest['atlas_rows'])}\n"
+        f"  DeRoPE scenes: {len(pub_manifest['derope_video']['prompts']) if pub_manifest.get('derope_video') else 0}\n"
+        f"  Media files copied: {len(refs)} ({total_bytes / 1e6:.1f} MB) | missing=0\n"
+        f"  Ready for local preview or `hf upload` when approved!"
+    )
+
+
+if __name__ == "__main__":
+    main()
