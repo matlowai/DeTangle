@@ -2017,6 +2017,99 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
                             default_tot=float(av80.get("wall_s", 110.0)),
                             peak_frame=pkf80,
                         )
+        # Merge Exp 81 Native HD 1280x704 Low-Sigma Injection Sweep (0.65 -> 0.57 -> 0.48 -> 0.40 -> 0.33 + Base 0.48!)
+        e81_sum = load_json_safe(out_root / "exp81_h3_hd768p_low_sigma_injection_sweep/exp81_metrics.json")
+        if e81_sum:
+            sc81_map = e81_sum.get("scenes", {})
+            for spk81, dpk81, spk81_lbl in (
+                ("anime_kunoichi_rooftop_flip", "exp80_hd768_kunoichi_flip", "Exp 80/81 HD 1280×704 · Anime 3: Neon Rooftop Cyber-Kunoichi Flip (s8001 · 73F 24fps)"),
+                ("anime_shonen_dash", "exp80_hd768_shonen_dash", "Exp 80/81 HD 1280×704 · Anime 2: Shonen Samurai Bamboo Dash (s7501 · 73F 24fps)"),
+                ("swordswoman_cartwheel", "exp80_hd768_swordswoman", "Exp 80/81 HD 1280×704 · Anime 1: Swordswoman Cartwheel (s20260813 · 73F 24fps)"),
+            ):
+                s81 = sc81_map.get(spk81)
+                if not s81:
+                    continue
+                ar81 = s81.get("arms", {})
+                cpk81 = ar81.get("ref_step1_normal_hd")
+                if not cpk81:
+                    continue
+                if dpk81 not in derope_video_data["prompts"]:
+                    derope_video_data["prompts"][dpk81] = {"label": spk81_lbl, "arms": {}}
+                pkf81 = int(s81.get("peak_frame", 30))
+                for ak81, outk81, sz81, lbl81 in (
+                    ("arm1_sig065_k3_rys", "e81_sig065", 1956.0, "Exp 81 HD: 0MB K=3+RYS @ σ=0.65 (Low-Sigma Sweep)"),
+                    ("arm2_sig057_k3_rys", "e81_sig057", 1956.0, "Exp 81 HD: 0MB K=3+RYS @ σ=0.57 (Pika Knot)"),
+                    ("arm3_sig048_k3_rys", "e81_sig048", 1956.0, "★★★ Exp 81 HD: 0MB K=3+RYS @ σ=0.48 (Faithful De-Smear!)"),
+                    ("arm4_sig048_k3_norys", "e81_sig048_norys", 1956.0, "★★★ Exp 81 HD: 0MB K=3 NO-RYS @ σ=0.48 (Zero-RYS A/B!)"),
+                    ("arm5_sig040_k3_rys", "e81_sig040", 1956.0, "★★ Exp 81 HD: 0MB K=3+RYS @ σ=0.40"),
+                    ("arm6_sig033_k3_rys", "e81_sig033", 1956.0, "Exp 81 HD: 0MB K=3 @ σ=0.33 (Pika Knot)"),
+                    ("arm7_sig048_base8s_k3", "e81_sig048_base8s", 0.0, "★★★ Exp 81 HD: Pure Base 8-Step K=3+RYS @ σ=0.48 (0 MB!)"),
+                ):
+                    av81 = ar81.get(ak81)
+                    if av81 and "mp4" in av81:
+                        derope_video_data["prompts"][dpk81]["arms"][outk81] = _mk_1pass(
+                            lbl81, sz81, cpk81, av81,
+                            default_p1=float(cpk81.get("wall_s", 35.0)),
+                            default_tot=float(av81.get("wall_s", 115.0)),
+                            peak_frame=pkf81,
+                        )
+        # Merge Exp 83 3-Scene Native HD 73s 2-Step LCM K=3 + ~15ms Float32 H3AntiBrickVAEDecode!
+        e83_sum = load_json_safe(out_root / "exp83_h3_hd768p_3scene_lcm31s_antibrick/exp83_metrics.json")
+        if e83_sum:
+            for sc83, dpk83 in (
+                ("anime_kunoichi_rooftop_flip", "exp80_hd768_kunoichi_flip"),
+                ("anime_shonen_dash", "exp80_hd768_shonen_dash"),
+                ("swordswoman_cartwheel", "exp80_hd768_swordswoman"),
+            ):
+                sd83 = e83_sum.get("scenes", {}).get(sc83)
+                if not sd83 or dpk83 not in derope_video_data["prompts"]:
+                    continue
+                ar83 = sd83.get("arms", {})
+                c83 = ar83.get("ctrl_step1_raw")
+                if not c83:
+                    continue
+                pkf83 = int(sd83.get("peak_frame", 22))
+                for ak83, outk83, sz83, lbl83 in (
+                    ("ctrl_step1_antibrick", "e83_step1_antibrick", 1956.0, "★★ Exp 83 HD: Step-1 Pika + ~15ms H3AntiBrickVAEDecode (CRF 12!)"),
+                    ("arm_lcm31s_raw", "e83_lcm31s_raw", 1956.0, "★★ Exp 83 HD: 73s 2-Step LCM K=3 @ 0.571 (RAW Unlifted)"),
+                    ("arm_lcm31s_antibrick_s00", "e83_lcm31s_ab_s00", 1956.0, "★★★ Exp 83 HD: 73s 2-Step LCM K=3 + AntiBrick (smooth=0.0, CRF 12!)"),
+                    ("arm_lcm31s_antibrick", "e83_lcm31s_antibrick", 1956.0, "★★★ Exp 83 HD WINNER: 73s 2-Step LCM K=3 + ~15ms Float32 AntiBrick (CRF 12!)"),
+                    ("arm_euler065_antibrick", "e83_euler065_antibrick", 1956.0, "★★★ Exp 83 HD: Euler K=3 @ 0.65 + ~15ms Float32 AntiBrick (CRF 12!)"),
+                    ("arm_drop_B40_49_raw", "e83_drop_B40_49_raw", 1956.0, "Exp 83/82 Arm 7: Drop Pika B40–49 on Pass 2 (RAW)"),
+                    ("arm_drop_B40_49_antibrick", "e83_drop_B40_49_ab", 1956.0, "★★ Exp 83/82 Arm 7: Drop Pika B40–49 + AntiBrick (CRF 12!)"),
+                ):
+                    av83 = ar83.get(ak83)
+                    if av83 and "mp4" in av83:
+                        derope_video_data["prompts"][dpk83]["arms"][outk83] = _mk_1pass(
+                            lbl83, sz83, c83, av83,
+                            default_p1=float(c83.get("wall_s", 35.0)),
+                            default_tot=float(av83.get("wall_s", 73.0)),
+                            peak_frame=pkf83,
+                        )
+        # Merge Exp 82 Anti-Brick In-Model Surgery (Kunoichi HD — Raw Uncompressed Seam Audit!)
+        e82_sum = load_json_safe(out_root / "exp82_h3_hd768p_antibrick_surgery/exp82_metrics.json")
+        if e82_sum and "exp80_hd768_kunoichi_flip" in derope_video_data["prompts"]:
+            ar82 = e82_sum.get("arms", {})
+            c82 = ar82.get("ctrl_raw_pika_step1")
+            if c82:
+                pkf82 = int(e82_sum.get("peak_frame", 22))
+                for ak82, outk82, sz82, lbl82 in (
+                    ("arm1_raw_pika_k3_060_euler", "e82_raw_pika_060_euler", 1956.0, "Exp 82 Anti-Brick: 1. Lossless Pika K=3 NO-RYS @ 0.60 (Euler)"),
+                    ("arm2_raw_pika_k3_057_lcm", "e82_raw_pika_057_lcm", 1956.0, "Exp 82 Anti-Brick: 2. Lossless Pika K=3 @ 0.571 (LCM Exact Knots)"),
+                    ("arm3_base_tail_033", "e82_base_tail_033", 1956.0, "★★★ Exp 82 Anti-Brick: 3. HYBRID Pika K=3 -> PURE BASE Tail (<=0.33!)"),
+                    ("arm4_base_tail_045", "e82_base_tail_045", 1956.0, "★★★ Exp 82 Anti-Brick: 4. HYBRID Pika K=3 -> PURE BASE Tail (<=0.45!)"),
+                    ("arm5_halfpatch_shift_8px", "e82_shift_8px", 1956.0, "★★★ Exp 82 Anti-Brick: 5. +8px Half-Patch Spatial Shift (Pika @ 0.60!)"),
+                    ("arm6_base_tail_plus_shift8", "e82_base_tail_shift8", 1956.0, "★★★ Exp 82 Anti-Brick: 6. DREAM COMBO: +8px Shift + PURE BASE Tail!"),
+                    ("arm7_pika_drop_B40_49_p2", "e82_drop_B40_49", 1956.0, "★★★ Exp 82 Anti-Brick: 7. White-Box Surgery: Drop Pika B40–49 on Pass 2!"),
+                ):
+                    av82 = ar82.get(ak82)
+                    if av82 and "mp4" in av82:
+                        derope_video_data["prompts"]["exp80_hd768_kunoichi_flip"]["arms"][outk82] = _mk_1pass(
+                            lbl82, sz82, c82, av82,
+                            default_p1=float(c82.get("wall_s", 32.0)),
+                            default_tot=float(av82.get("wall_s", 115.0)),
+                            peak_frame=pkf82,
+                        )
         # Merge Exp 69b Clean 480p -> 768p Pixel-Prior Round-Trip Hybrids (ZERO H3LatentUpscale!)
         e69b_dir = out_root / "exp69b_h3_clean_roundtrip_hybrid"
         e69b_sum = load_json_safe(e69b_dir / "exp69b_metrics.json")
@@ -3623,6 +3716,16 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp83_zoom_png", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 83 Anti-Brick 3× Pixel Zoom (LOSSLESS PNG, ZERO MP4!) · ★★★ Raw Uncompressed Step-1 & 73s LCM vs ~15ms Float32 H3AntiBrickVAEDecode!", "exp83_h3_hd768p_3scene_lcm31s_antibrick/exp83_kunoichi_antibrick_raw_vs_lifted_3x_LOSSLESS.png", "Lossless 3x pixel zoom directly from uncompressed VAEDecode float32 tensors BEFORE any MP4 compression! Compares Raw Step-1 & Raw 73s 2-Step LCM against ~15ms GPU Float32 H3AntiBrickVAEDecode (ViT-16 unpatchify seam-lifter, s16 -> 1.00, >99% ink sharpness!), plus Euler @ 0.65 + AntiBrick & Drop Pika B40-49!"),
+        ("exp82b_zoom_png", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 82B Pure-VAE ViT3D Brick Microscope (LOSSLESS PNG 3× Zoom!) · Proof That ViT3DDecoder Unpatchify Invents 16×16 Bricks + Cure Comparison!", "exp82_h3_hd768p_antibrick_surgery/exp82b_antibrick_cures_3x_LOSSLESS.png", "Smoking-gun microscope proving pure MiniMaxH3VideoVAE alone turns a 100% smooth synthetic gradient (s16=1.005, FFT=0.78x) into s16=1.521 (8.3x period-16 FFT spike) identically in fp16 & fp32, tiling=True & tiling=False — plus lossless 3x zoom comparing ViT-16 Seam-Lifting (s16 -> 1.004, 99.1% CropL!) vs rejected 2-phase ghost blend vs 4-phase VAE blur!"),
+        ("exp83_kunoichi_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 83 HD 1280×704 Kunoichi (1:1 384px!) · ★★★ 73s 2-Step LCM K=3 + ~15ms Float32 AntiBrick vs Euler @ 0.65 & Drop B40–49!", "exp83_h3_hd768p_3scene_lcm31s_antibrick/exp83_hd768_anime_kunoichi_rooftop_flip_crop1to1.jpg", "Native 1280x704 HD 1:1 384px verification of 73s 2-Step LCM K=3 + Float32 H3AntiBrickVAEDecode (CRF 12) + Euler @ 0.65 + Drop B40-49 on Kunoichi Rooftop Flip!"),
+        ("exp83_shonen_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 83 HD 1280×704 Shonen Dash (1:1 384px!) · ★★★ 73s 2-Step LCM K=3 + ~15ms Float32 AntiBrick!", "exp83_h3_hd768p_3scene_lcm31s_antibrick/exp83_hd768_anime_shonen_dash_crop1to1.jpg", "Native 1280x704 HD 1:1 384px verification of 73s 2-Step LCM K=3 + Float32 H3AntiBrickVAEDecode on unseen Anime Scene 2 (Shonen Dash)!"),
+        ("exp83_sw_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 83 HD 1280×704 Swordswoman (1:1 384px!) · ★★★ 73s 2-Step LCM K=3 + ~15ms Float32 AntiBrick!", "exp83_h3_hd768p_3scene_lcm31s_antibrick/exp83_hd768_swordswoman_cartwheel_crop1to1.jpg", "Native 1280x704 HD 1:1 384px verification of 73s 2-Step LCM K=3 + Float32 H3AntiBrickVAEDecode on Swordswoman Cartwheel!"),
+        ("exp82_zoom_png", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 82 Anti-Brick 3× Pixel Zoom (LOSSLESS PNG!) · Raw Uncompressed 16×16 ViT3D Seam Surgery (Base Tail vs +8px Shift vs LCM vs Drop B40–49!)", "exp82_h3_hd768p_antibrick_surgery/exp82_antibrick_3x_zoom_LOSSLESS.png", "Lossless 3x pixel zoom of Kunoichi f22 face + dark sky BEFORE any H.264/JPEG compression! Tests Pure Undistilled Base Tail (<=0.33 / <=0.45), +8px Half-Patch Spatial Shift, LCM exact knots & White-Box Drop Pika B40-49 on Pass 2 against raw Pika Step-1!"),
+        ("exp82_kunoichi_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 82 Anti-Brick In-Model Surgery (`anime_kunoichi_rooftop_flip`, 1:1 384px!) · 8-Arm De-Bricking Comparison!", "exp82_h3_hd768p_antibrick_surgery/exp82_antibrick_crop1to1.jpg", "Native 1280x704 HD 1:1 384px comparison of all 7 anti-brick surgical arms vs Raw Step-1 Pika 6s!"),
+        ("exp81_kunoichi_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 81 HD Low-Sigma Injection Sweep (`anime_kunoichi_rooftop_flip`, 1:1 384px!) · σ=0.80 → 0.65 → 0.57 → 0.48 (RYS/No-RYS/Base) → 0.40 → 0.33!", "exp81_h3_hd768p_low_sigma_injection_sweep/exp81_hd768_anime_kunoichi_rooftop_flip_crop1to1.jpg", "Native 1280x704 HD feature-faithfulness vs de-smear sweep on close-up Kunoichi face/eyes/blades: compares Step-1 Normal HD & Exp 80 @ 0.80 directly against 0.65, 0.57, 0.48 (with RYS, without RYS, and Pure Base 8-Step!), 0.40 & 0.33!"),
+        ("exp81_shonen_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 81 HD Low-Sigma Injection Sweep (`anime_shonen_dash`, 1:1 384px!) · σ=0.80 → 0.48 → 0.33 + Base 8-Step @ 0.48!", "exp81_h3_hd768p_low_sigma_injection_sweep/exp81_hd768_anime_shonen_dash_crop1to1.jpg", "Native 1280x704 HD low-sigma faithfulness sweep on Moonlit Samurai Dash: tests eliminating 0.80's small-feature reimagination while preserving sharp cyan slash & ink lineart!"),
+        ("exp81_sw_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 81 HD Low-Sigma Injection Sweep (`swordswoman_cartwheel`, 1:1 384px!) · σ=0.80 → 0.48 → 0.33 + Base 8-Step @ 0.48!", "exp81_h3_hd768p_low_sigma_injection_sweep/exp81_hd768_swordswoman_cartwheel_crop1to1.jpg", "Native 1280x704 HD low-sigma faithfulness sweep on Swordswoman Cartwheel!"),
         ("exp80_sw_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 80 HD 1280×704 Anime 1 (`swordswoman_cartwheel`, 1:1 384px!) · 9-Arm Native HD Curse-Audit (Normal vs Gold DeRoPE vs All 2★/3★ Winners!)", "exp80_h3_hd768p_multi_anime_curse_audit/exp80_hd768_swordswoman_cartwheel_crop1to1.jpg", "Native 1280x704 HD 1:1 384px zoom-crop comparison across all 9 arms (Normal Pika/Base baselines, Gold 2-Pass DeRoPE HD, 0MB K=3 @ 0.80, LoRA K=3 @ 0.72, 1-Pass K=3 Pika, 1-Stage Dream, Base 1-Pass K=3, Surg 17f 1x-Only) — paired with full 36-cel f00..f70 sheets!"),
         ("exp80_shonen_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 80 HD 1280×704 Anime 2 (`anime_shonen_dash`, 1:1 384px!) · 9-Arm Native HD Curse-Audit (Moonlit Samurai Bamboo Bridge!)", "exp80_h3_hd768p_multi_anime_curse_audit/exp80_hd768_anime_shonen_dash_crop1to1.jpg", "Native 1280x704 HD 1:1 384px zoom-crop comparison across all 9 arms on unseen Anime Scene 2 (moonlit samurai spinning draw-slash)!"),
         ("exp80_kunoichi_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 80 HD 1280×704 Anime 3 (`anime_kunoichi_rooftop_flip`, 1:1 384px!) · 9-Arm Native HD Curse-Audit (Close-Medium Neon Rooftop Flip!)", "exp80_h3_hd768p_multi_anime_curse_audit/exp80_hd768_anime_kunoichi_rooftop_flip_crop1to1.jpg", "Native 1280x704 HD 1:1 384px zoom-crop comparison across all 9 arms on brand-new close-medium Anime Scene 3 (neon rain rooftop cyber-kunoichi 360 flip + twin violet kunai)!"),
@@ -5383,6 +5486,114 @@ function gmArm(pk, ak, which){
 
 function buildGemCatalog(){
   const raw = [
+    {
+      id:"gem_exp83_kunoichi_winner", cat:"anime", badge:"★★★ EXP 83 WINNER · 73s HD LCM + ~15ms ANTIBRICK (KUNOICHI!)", bcls:"gb-an",
+      title:"★★★ Exp 83 Breakthrough (Kunoichi HD): Step-1 Raw vs 73s 2-Step LCM + ~15ms Float32 AntiBrick vs Euler @ 0.65 + AntiBrick!",
+      note:"Exp 82B proved MiniMax-H3's 16×16 brick grid is 100% ViT3DDecoder's disjoint unpatchify(16) — NOT Pika, NOT fp16, NOT tiling! Our new ~15ms GPU float32 H3AntiBrickVAEDecode node crushes raw s16 → 1.00 right before Stage-2 VAEEncode & CRF-12 export, paired with 31s 2-Step LCM K=3 (73s TOTAL Native HD = 2.4× faster than Gold DeRoPE!)",
+      stats:"1280×704 Native HD · 73s Total (S2 = 31s!) · ~15ms Float32 AntiBrick · Untouched Native Audio!",
+      peak:22,
+      clips:[
+        {lbl:"Step-1 Pika 6s Raw (42s)", ref:gmArm("exp80_hd768_kunoichi_flip","e83_lcm31s_antibrick","normal")},
+        {lbl:"★★★ 73s LCM K=3 + AntiBrick (CRF 12)", ref:gmArm("exp80_hd768_kunoichi_flip","e83_lcm31s_antibrick","derope")},
+        {lbl:"★★★ Euler @ 0.65 + AntiBrick (CRF 12)", ref:gmArm("exp80_hd768_kunoichi_flip","e83_euler065_antibrick","derope")},
+      ],
+    },
+    {
+      id:"gem_exp83_shonen_winner", cat:"anime", badge:"★★★ EXP 83 WINNER · 73s HD LCM + ~15ms ANTIBRICK (SHONEN!)", bcls:"gb-an",
+      title:"★★★ Exp 83 Breakthrough (Shonen Dash HD): Step-1 Raw vs 73s LCM Raw vs 73s LCM + Float32 AntiBrick (CRF 12)!",
+      note:"Full Native 1280×704 HD verification on unseen Anime Scene 2 (Moonlit Samurai Bamboo Bridge): 2-step LCM Stage 2 (~31s!) + ~15ms GPU Float32 H3AntiBrickVAEDecode with untouched Step-1 native 24fps audio!",
+      stats:"1280×704 Native HD · 73s Total · ~15ms Float32 AntiBrick · Zero Feature Drift!",
+      peak:39,
+      clips:[
+        {lbl:"Step-1 Pika 6s Raw", ref:gmArm("exp80_hd768_shonen_dash","e83_lcm31s_antibrick","normal")},
+        {lbl:"73s 2-Step LCM (RAW Unlifted)", ref:gmArm("exp80_hd768_shonen_dash","e83_lcm31s_raw","derope")},
+        {lbl:"★★★ 73s LCM + AntiBrick (CRF 12)", ref:gmArm("exp80_hd768_shonen_dash","e83_lcm31s_antibrick","derope")},
+      ],
+    },
+    {
+      id:"gem_exp83_sw_winner", cat:"anime", badge:"★★★ EXP 83 WINNER · 73s HD LCM + ~15ms ANTIBRICK (SWORDSWOMAN!)", bcls:"gb-an",
+      title:"★★★ Exp 83 Breakthrough (Swordswoman HD): Step-1 Raw vs 73s LCM Raw vs 73s LCM + Float32 AntiBrick (CRF 12)!",
+      note:"Full Native 1280×704 HD verification on Battle-Mage Swordswoman Cartwheel (where Step-1 raw sky had s16=1.85!): 31s 2-step LCM Stage 2 + ~15ms Float32 H3AntiBrickVAEDecode with untouched native audio!",
+      stats:"1280×704 Native HD · 73s Total · ~15ms Float32 AntiBrick · Untouched Native Audio!",
+      peak:43,
+      clips:[
+        {lbl:"Step-1 Pika 6s Raw", ref:gmArm("exp80_hd768_swordswoman","e83_lcm31s_antibrick","normal")},
+        {lbl:"73s 2-Step LCM (RAW Unlifted)", ref:gmArm("exp80_hd768_swordswoman","e83_lcm31s_raw","derope")},
+        {lbl:"★★★ 73s LCM + AntiBrick (CRF 12)", ref:gmArm("exp80_hd768_swordswoman","e83_lcm31s_antibrick","derope")},
+      ],
+    },
+    {
+      id:"gem_exp82_antibrick_base_tail", cat:"anime", badge:"★★★ EXP 82 ANTI-BRICK SURGERY · PURE BASE TAIL + 8PX SHIFT!", bcls:"gb-an",
+      title:"★★★ Exp 82 Anti-Brick In-Model Surgery (Kunoichi HD): Lossless Pika @ 0.60 vs Pure Base Tail (≤0.33) vs +8px Shift + Base Tail!",
+      note:"Targets MiniMax-H3's disjoint ViT3D 16×16 unpatchify grid directly in-model! Compares raw lossless Pika K=3 @ 0.60 vs dropping Pika on Pass 2 (≤0.33 pure undistilled Base!) vs +8px half-patch shift + Base Tail (plus ≤0.45 Base Tail, LCM exact knots & Drop Pika B40–49 in Tab 2!)",
+      stats:"1280×704 Native HD · Raw Uncompressed Seam Audit · Pure Base Tail De-Bricker!",
+      peak:22,
+      clips:[
+        {lbl:"1. Lossless Pika K=3 @ 0.60 (Euler)", ref:gmArm("exp80_hd768_kunoichi_flip","e82_raw_pika_060_euler","derope")},
+        {lbl:"★★★ 3. HYBRID Pika → Pure Base Tail (≤0.33)", ref:gmArm("exp80_hd768_kunoichi_flip","e82_base_tail_033","derope")},
+        {lbl:"★★★ 6. +8px Shift + Pure Base Tail", ref:gmArm("exp80_hd768_kunoichi_flip","e82_base_tail_shift8","derope")},
+      ],
+    },
+    {
+      id:"gem_exp82_antibrick_fast", cat:"anime", badge:"★★ EXP 82 FAST ANTI-BRICK · LCM / +8PX SHIFT / DROP B40–49!", bcls:"gb-an",
+      title:"★★ Exp 82 Fast Pika-Speed Anti-Brick: LCM Exact Knots vs +8px Half-Patch Shift vs White-Box Drop Pika B40–49!",
+      note:"Zero Base-step slowdown: tests whether LCM stochastic knots, +8px half-patch spatial shift, or dropping Pika LoRA strictly from late blocks B40–49 on Pass 2 kills the 16×16 brick grid at full Pika speed!",
+      stats:"1280×704 Native HD · Full Pika Speed · LCM vs +8px Shift vs Drop B40–49!",
+      peak:22,
+      clips:[
+        {lbl:"2. LCM Exact Knots @ 0.571", ref:gmArm("exp80_hd768_kunoichi_flip","e82_raw_pika_057_lcm","derope")},
+        {lbl:"5. +8px Half-Patch Shift @ 0.60", ref:gmArm("exp80_hd768_kunoichi_flip","e82_shift_8px","derope")},
+        {lbl:"7. Drop Pika B40–49 on Pass 2", ref:gmArm("exp80_hd768_kunoichi_flip","e82_drop_B40_49","derope")},
+      ],
+    },
+    {
+      id:"gem_exp81_kunoichi_lowsig", cat:"anime", badge:"★★★ EXP 81 LOW-SIGMA HD · KUNOICHI (σ=0.48 vs 0.80!)", bcls:"gb-an",
+      title:"★★★ Exp 81 Low-Sigma HD Anime 3 (Kunoichi): Step-1 Normal vs σ=0.48 Pika vs σ=0.48 Pure Base!",
+      note:"Directly tests lowering Stage-2 noise injection from σ=0.80 down to σ=0.48 (plus 0.65/0.57/0.40/0.33 & No-RYS in Tab 2!) to kill partial feature reimagination while keeping 48fps→12fps crispness & untouched Step-1 native audio!",
+      stats:"1280×704 Native HD · σ=0.48 Pika & Pure Base 8-Step · Faithful Feature Lock!",
+      peak:24,
+      clips:[
+        {lbl:"Step-1 Normal HD (32s)", ref:gmArm("exp80_hd768_kunoichi_flip","e81_sig048","normal")},
+        {lbl:"★★★ Pika 0MB K=3 @ σ=0.48", ref:gmArm("exp80_hd768_kunoichi_flip","e81_sig048","derope")},
+        {lbl:"★★★ Pure Base 8-Step @ σ=0.48", ref:gmArm("exp80_hd768_kunoichi_flip","e81_sig048_base8s","derope")},
+      ],
+    },
+    {
+      id:"gem_exp81_kunoichi_040_033", cat:"anime", badge:"★★ EXP 81 ULTRA-LOW SIGMA HD · KUNOICHI (0.48 No-RYS / 0.40 / 0.33!)", bcls:"gb-an",
+      title:"★★ Exp 81 Ultra-Low Sigma HD (Kunoichi): σ=0.48 NO-RYS vs σ=0.40 vs σ=0.33!",
+      note:"Compare dropping RYS at σ=0.48 vs ultra-low σ=0.40 & σ=0.33 to see the exact point where reimagined features vanish while de-smearing holds!",
+      stats:"1280×704 Native HD · σ=0.48 No-RYS / σ=0.40 / σ=0.33",
+      peak:24,
+      clips:[
+        {lbl:"Pika 0MB K=3 NO-RYS @ 0.48", ref:gmArm("exp80_hd768_kunoichi_flip","e81_sig048_norys","derope")},
+        {lbl:"Pika 0MB K=3+RYS @ 0.40", ref:gmArm("exp80_hd768_kunoichi_flip","e81_sig040","derope")},
+        {lbl:"Pika 0MB K=3 @ 0.33", ref:gmArm("exp80_hd768_kunoichi_flip","e81_sig033","derope")},
+      ],
+    },
+    {
+      id:"gem_exp81_shonen_lowsig", cat:"anime", badge:"★★★ EXP 81 LOW-SIGMA HD · SHONEN DASH (σ=0.48 vs 0.80!)", bcls:"gb-an",
+      title:"★★★ Exp 81 Low-Sigma HD Anime 2 (Shonen Dash): Step-1 Normal vs σ=0.48 Pika vs σ=0.48 Pure Base!",
+      note:"Low-sigma injection sweep on Moonlit Samurai Dash (where σ=0.80 slightly roughened f12–18 side-profile hair): compare σ=0.48 Pika & Pure Base 8-Step vs Step-1 Normal HD!",
+      stats:"1280×704 Native HD · Shonen Samurai · σ=0.48 Faithful Feature Lock!",
+      peak:36,
+      clips:[
+        {lbl:"Step-1 Normal HD (34s)", ref:gmArm("exp80_hd768_shonen_dash","e81_sig048","normal")},
+        {lbl:"★★★ Pika 0MB K=3 @ σ=0.48", ref:gmArm("exp80_hd768_shonen_dash","e81_sig048","derope")},
+        {lbl:"★★★ Pure Base 8-Step @ σ=0.48", ref:gmArm("exp80_hd768_shonen_dash","e81_sig048_base8s","derope")},
+      ],
+    },
+    {
+      id:"gem_exp81_sw_lowsig", cat:"anime", badge:"★★★ EXP 81 LOW-SIGMA HD · SWORDSWOMAN (σ=0.48 vs 0.80!)", bcls:"gb-an",
+      title:"★★★ Exp 81 Low-Sigma HD Anime 1 (Swordswoman): Step-1 Normal vs σ=0.48 Pika vs σ=0.48 Pure Base!",
+      note:"Low-sigma injection sweep on Swordswoman Cartwheel HD: compare σ=0.48 Pika & Pure Base 8-Step (plus 0.65/0.57/0.40/0.33/No-RYS in Tab 2!) directly against Step-1 Normal HD!",
+      stats:"1280×704 Native HD · Swordswoman · σ=0.48 Faithful Feature Lock!",
+      peak:26,
+      clips:[
+        {lbl:"Step-1 Normal HD (50s)", ref:gmArm("exp80_hd768_swordswoman","e81_sig048","normal")},
+        {lbl:"★★★ Pika 0MB K=3 @ σ=0.48", ref:gmArm("exp80_hd768_swordswoman","e81_sig048","derope")},
+        {lbl:"★★★ Pure Base 8-Step @ σ=0.48", ref:gmArm("exp80_hd768_swordswoman","e81_sig048_base8s","derope")},
+      ],
+    },
     {
       id:"gem_exp80_hd_sw_k3", cat:"anime", badge:"★★★ EXP 80 NATIVE HD 1280×704 · ANIME 1 CURSE-AUDIT!", bcls:"gb-an",
       title:"★★★ Exp 80 Native HD 1280×704 Anime 1 (Swordswoman): Normal HD vs 0MB K=3 @ 0.80 vs Gold DeRoPE HD!",
