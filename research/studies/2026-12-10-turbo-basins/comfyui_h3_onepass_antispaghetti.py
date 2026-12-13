@@ -348,7 +348,7 @@ class H3MiniJerkGuide(io.ComfyNode):
         )
 
     @classmethod
-    def execute(cls, model, guide_file="", strength=0.85, bell_anneal=True, max_rel_norm=0.40) -> io.NodeOutput:
+    def execute(cls, model, guide_file="", strength=0.85, bell_anneal=False, max_rel_norm=0.40) -> io.NodeOutput:
         mp = model.clone()
         if strength <= 0.0 or not guide_file or guide_file.startswith("("):
             return io.NodeOutput(mp)
@@ -384,9 +384,268 @@ class H3MiniJerkGuide(io.ComfyNode):
         return io.NodeOutput(mp)
 
 
+class H3DualShiftSigmas(io.ComfyNode):
+    """Zero-Cost (+0.0s, Zero Weights!) X-Ray Probe-2 Dual-Shift Tail Scheduler for MiniMax-H3.
+
+    Exp 70 Probe 2 discovered that uniform shift=12.0 spends 20/25 steps above sigma=0.75,
+    starving 4x temporally compressed tokens (which stay unresolved until sigma~0.75) to only
+    4 steps! Smoothly transitioning shift 12.0 -> 4.5 gives sigma in [0.80, 0.10] ~12 steps
+    instead of 4: +23.3% 1:1 CropL on swordswoman (> 200.7s DeRoPE!) and +19.8% on knight at
+    literally +0.0s compute and ZERO hooks/weights. Connect output directly to SamplerCustomAdvanced.
+    """
+
+    @classmethod
+    def define_schema(cls) -> io.Schema:
+        return io.Schema(
+            node_id="H3DualShiftSigmas",
+            display_name="H3 Dual-Shift Anti-Threading Sigmas (+0s!)",
+            category="MAINodes/Motion",
+            description="Zero-cost (+0.0s, zero weights!) scheduler for MiniMax-H3: uses high shift (12.0) early for layout/1f anchors, then transitions to tail_shift (4.5) so 4x compressed fast-motion tokens get ~12 low-sigma resolving steps instead of 4 (+14% to +23% 1:1 sharpness!).",
+            inputs=[
+                io.Int.Input("steps", default=25, min=2, max=100, step=1),
+                io.Float.Input("early_shift", default=12.0, min=1.0, max=25.0, step=0.5,
+                               tooltip="Early high-noise shift for global layout & 1f singleton anchor lock (MiniMax-H3 default = 12.0)."),
+                io.Float.Input("tail_shift", default=4.5, min=1.0, max=15.0, step=0.25,
+                               tooltip="Late low-noise shift giving 4f compressed fast-motion tokens ~3x more steps below sigma=0.75 (4.5 = Exp 71 winner!)."),
+                io.Float.Input("split_frac", default=0.40, min=0.10, max=0.85, step=0.05,
+                               tooltip="Step fraction where shift transitions from early_shift to tail_shift (0.40 = after ~10/25 steps)."),
+                io.Float.Input("denoise", default=1.0, min=0.05, max=1.0, step=0.05,
+                               tooltip="Fraction of tail schedule to keep (<1.0 for round-trip/img2vid passes)."),
+            ],
+            outputs=[io.Sigmas.Output()],
+        )
+
+    @classmethod
+    def execute(cls, steps=25, early_shift=12.0, tail_shift=4.5, split_frac=0.40, denoise=1.0) -> io.NodeOutput:
+        total_steps = max(2, int(round(steps / max(0.05, float(denoise)))))
+        u = torch.linspace(1.0, 0.0, total_steps + 1, dtype=torch.float64)
+        u_mid = 1.0 - float(split_frac)
+        w = torch.sigmoid(10.0 * (u - u_mid))
+        shift = float(tail_shift) + (float(early_shift) - float(tail_shift)) * w
+        sig = (shift * u) / (1.0 + (shift - 1.0) * u)
+        sig[0] = 1.0
+        sig[-1] = 0.0
+        for i in range(1, sig.numel()):
+            if sig[i] >= sig[i - 1]:
+                sig[i] = max(0.0, float(sig[i - 1]) - 1e-4)
+        if float(denoise) < 1.0:
+            sig = sig[-(int(steps) + 1):]
+        return io.NodeOutput(sig.to(torch.float32))
+
+
+class H3AnimeHold4Prepare(io.ComfyNode):
+    """Decimates a 24fps clip to 12fps cels and expands to uniform hold=4 (48fps H3 stream),
+    automatically padding to MiniMax-H3's exact legal `17k + 5` Video VAE frame length (zero truncation!).
+
+    Example: 73f (24fps) -> 36 unique 12fps cels x 4 = 144f + 14 tail copies = 158f (17*9+5, 47 tokens).
+    Uniform hold=4 avoids H3's 4-frame Causal VAE Nyquist Ripple (hold=2 aliases) and cuts Stage-2
+    attention FLOPs ~3x vs 260f dynamic DeRoPE while keeping Step-1 native 24fps audio 100% untouched!
+    """
+
+    @classmethod
+    def define_schema(cls) -> io.Schema:
+        return io.Schema(
+            node_id="H3AnimeHold4Prepare",
+            display_name="H3 Anime 12fps->48fps Hold-4 Prepare (17k+5)",
+            category="MAINodes/Motion",
+            description="Prepares a Step-1 24fps anime clip for lightweight Stage-2 K=3 48fps de-smearing: takes every `step_stride` frame (default 2 = 12fps), repeats each `hold_factor` times (default 4 = 48fps, zero VAE Nyquist ripple!), and pads cleanly to H3's exact legal `17k + 5` length.",
+            inputs=[
+                io.Image.Input("images"),
+                io.Int.Input("step_stride", default=2, min=1, max=4, step=1,
+                             tooltip="2 = 12fps anime on twos (from 24fps Step-1 clip)."),
+                io.Int.Input("hold_factor", default=4, min=2, max=6, step=1,
+                             tooltip="4 = uniform hold=4 (cancels all 4 Causal VAE decoder phases with zero Nyquist stutter!)."),
+            ],
+            outputs=[
+                io.Image.Output(display_name="dilated_images"),
+                io.Int.Output(display_name="orig_frame_count"),
+            ],
+        )
+
+    @classmethod
+    def execute(cls, images: torch.Tensor, step_stride: int = 2, hold_factor: int = 4) -> io.NodeOutput:
+        n_orig = int(images.shape[0])
+        if n_orig <= 1:
+            return io.NodeOutput(images, n_orig)
+        n_cels = max(1, (n_orig - 1) // int(step_stride))
+        idx = [min(n_orig - 1, i * int(step_stride)) for i in range(n_cels)]
+        # Expand each unique cel by hold_factor
+        rep_idx: list[int] = []
+        for ix in idx:
+            rep_idx.extend([ix] * int(hold_factor))
+        # Pad tail cleanly to exact legal MiniMax-H3 Video VAE length: 17*k + 5 >= len(rep_idx) + 1
+        min_len = len(rep_idx) + 1
+        k = max(0, (min_len - 5 + 16) // 17)
+        legal_len = 17 * k + 5
+        while len(rep_idx) < legal_len:
+            rep_idx.append(n_orig - 1)
+        out = images[torch.tensor(rep_idx, dtype=torch.long, device=images.device)]
+        return io.NodeOutput(out, n_orig)
+
+
+class H3AnimeHold4Recover(io.ComfyNode):
+    """Recovers 1 crisp center cel (`4*i + 2`) per uniform hold=4 plateau and doubles (`2x`) back
+    to exact `orig_frame_count` at 24fps on twos — 100% phase-locked to Step-1's untouched native audio!"""
+
+    @classmethod
+    def define_schema(cls) -> io.Schema:
+        return io.Schema(
+            node_id="H3AnimeHold4Recover",
+            display_name="H3 Anime 48fps->12fps Hold-4 Recover (24fps On-Twos)",
+            category="MAINodes/Motion",
+            description="Extracts 1 crisp center cel per uniform hold=4 plateau after Stage-2 K=3 sampling and holds 2x back to exact Step-1 frame count (24fps anime on twos, synced to untouched Step-1 audio!).",
+            inputs=[
+                io.Image.Input("images"),
+                io.Int.Input("orig_frame_count", default=73, min=5, max=1025, step=1),
+                io.Int.Input("step_stride", default=2, min=1, max=4, step=1),
+                io.Int.Input("hold_factor", default=4, min=2, max=6, step=1),
+                io.Int.Input("cel_offset", default=2, min=0, max=5, step=1,
+                             tooltip="Frame offset inside each plateau (2 = exact center of hold=4 plateau!)."),
+            ],
+            outputs=[io.Image.Output(display_name="anime_24fps_images")],
+        )
+
+    @classmethod
+    def execute(
+        cls,
+        images: torch.Tensor,
+        orig_frame_count: int = 73,
+        step_stride: int = 2,
+        hold_factor: int = 4,
+        cel_offset: int = 2,
+    ) -> io.NodeOutput:
+        n_dec = int(images.shape[0])
+        n_orig = max(1, int(orig_frame_count))
+        n_cels = max(1, (n_orig - 1) // int(step_stride))
+        out_idx: list[int] = []
+        for i in range(n_cels):
+            c_idx = min(n_dec - 1, i * int(hold_factor) + min(int(hold_factor) - 1, int(cel_offset)))
+            out_idx.extend([c_idx] * int(step_stride))
+        tail_idx = min(n_dec - 1, n_cels * int(hold_factor) + 1)
+        while len(out_idx) < n_orig:
+            out_idx.append(tail_idx)
+        out_idx = out_idx[:n_orig]
+        out = images[torch.tensor(out_idx, dtype=torch.long, device=images.device)]
+        return io.NodeOutput(out)
+
+
+class H3Anime48fpsK3Clock(io.ComfyNode):
+    """MATLOWAI K=3 Fine-Band Splice + Sigma Handoff + Zero-Training Damped RYS for MiniMax-H3!
+
+    Verified in Exp 77/78 on 158f uniform hold=4 (12fps<->48fps):
+      - Keeps temporal RoPE Bands 0..2 (3.8f, 6.7f, 11.9f) strictly on native stock grid and clocks
+        ONLY Band 3+ (period >= 21.2f) by `t_scale` (default 0.50) -> kills white flashes & vertical buzz!
+      - Automatically reverts to PURE NATIVE STOCK below `handoff_sigma` (default 0.57 for Pika @ 0.80,
+        or 0.65 for Base) -> zero ghost limbs!
+      - Optional zero-training Damped RYS loop over blocks [rys_lo..rys_hi] (default B20..36, alpha=0.20)
+        strictly above `handoff_sigma` -> beats 200.7s Gold DeRoPE at 1:1 in 40s-74s total with 0 MB!
+    """
+
+    @classmethod
+    def define_schema(cls) -> io.Schema:
+        return io.Schema(
+            node_id="H3Anime48fpsK3Clock",
+            display_name="H3 Anime 48fps K=3 Clock + Damped RYS (Zero-Train!)",
+            category="MAINodes/Motion",
+            description="MATLOWAI K=3 Fine-Band Splice (Bands 0-2 stock, Band 3+ scaled) + automatic sigma handoff + zero-training Damped RYS loop for lightweight 2-step 48fps->12fps anime de-smearing (40s-74s total, untouched Step-1 audio!).",
+            inputs=[
+                io.Model.Input("model"),
+                io.Float.Input("t_scale", default=0.50, min=0.25, max=1.0, step=0.02,
+                               tooltip="Temporal RoPE scale on Band 3+ (0.50 = exact 48fps vs 24fps uniform hold=4; 0.58 for 1-pass 121f)."),
+                io.Int.Input("keep_fine_bands", default=3, min=0, max=16, step=1,
+                             tooltip="Number of fine temporal RoPE bands pinned strictly to native stock grid (3 = K=3 anti-flash sweet spot!)."),
+                io.Float.Input("handoff_sigma", default=0.57, min=0.0, max=1.0, step=0.01,
+                               tooltip="Reverts cleanly to pure native stock at sigma <= handoff_sigma (0.57 for 6s Pika @ 0.80; 0.65 for Base 25s)."),
+                io.Float.Input("rys_alpha", default=0.20, min=0.0, max=0.60, step=0.05,
+                               tooltip="Zero-training Damped Repeat-Your-Steps blend weight strictly above handoff_sigma (0.20 = Exp 77/78 winner; 0.0 disables RYS)."),
+                io.Int.Input("rys_block_start", default=20, min=0, max=49),
+                io.Int.Input("rys_block_end", default=36, min=0, max=49),
+            ],
+            outputs=[io.Model.Output()],
+        )
+
+    @classmethod
+    def execute(
+        cls,
+        model,
+        t_scale: float = 0.50,
+        keep_fine_bands: int = 3,
+        handoff_sigma: float = 0.57,
+        rys_alpha: float = 0.20,
+        rys_block_start: int = 20,
+        rys_block_end: int = 36,
+    ) -> io.NodeOutput:
+        mp = model.clone()
+        dm = mp.model.diffusion_model
+        n_blocks = len(dm.blocks)
+        rys_lo = max(0, min(n_blocks - 1, int(rys_block_start)))
+        rys_hi = max(rys_lo, min(n_blocks - 1, int(rys_block_end)))
+        existing_dit = mp.model_options.get("transformer_options", {}).get("patches_replace", {}).get("dit", {})
+        cache: dict[str, Any] = {}
+        rys_state: dict[str, Any] = {}
+
+        for bi in range(n_blocks):
+            prev_patch = existing_dit.get(("double_block", bi))
+
+            def make_patch(b_idx: int, prev_fn):
+                def patch_fn(args, extra):
+                    t_opts = args["transformer_options"]
+                    sig = t_opts.get("sigmas", None)
+                    sval = float(sig.flatten()[0].item()) if isinstance(sig, torch.Tensor) and sig.numel() > 0 else 0.0
+                    if sval <= float(handoff_sigma):
+                        return prev_fn(args, extra) if prev_fn is not None else extra["original_block"](args)
+
+                    if b_idx == 0:
+                        layout = args["layout"]
+                        h = args["img"]
+                        va, vb, _T, _H, _W = _find_video_seg(layout)
+                        key = (va, vb, h.device, h.dtype)
+                        if cache.get("key") != key:
+                            pos = layout.position_ids.to(torch.float32).to(h.device)
+                            inv = mm.cast_to(dm.rope.inv_freq, device=h.device).to(torch.float32)
+                            per_axis = pos.unsqueeze(-1) * inv.view(1, 1, -1)
+                            t_f, h_f, w_f = per_axis.unbind(dim=1)
+                            t_f_k3 = t_f.clone()
+                            t_f_k3[va:vb, int(keep_fine_bands):] = t_f[va:vb, int(keep_fine_bands):] * float(t_scale)
+                            half = torch.cat((t_f_k3, h_f, w_f), dim=-1)
+                            cache["rope"] = rope_rotation_table(torch.cat((half, half), dim=-1), h.dtype)
+                            cache["key"] = key
+                        rys_state.clear()
+
+                    call_args = {**args, "rope_freqs": cache["rope"]}
+                    if float(rys_alpha) > 0.0 and b_idx == rys_lo:
+                        rys_state["args_base"] = call_args
+
+                    out = prev_fn(call_args, extra) if prev_fn is not None else extra["original_block"](call_args)
+
+                    if float(rys_alpha) > 0.0 and b_idx == rys_hi and "args_base" in rys_state:
+                        h_save = out["img"]
+                        h_loop = h_save
+                        ab = rys_state["args_base"]
+                        for rj in range(rys_lo, rys_hi + 1):
+                            h_loop = dm.blocks[rj](
+                                h_loop, ab["t_emb"], ab["mod_segments"], cache["rope"],
+                                transformer_options=t_opts,
+                            )
+                        out = {"img": h_save + float(rys_alpha) * (h_loop - h_save)}
+                        rys_state.clear()
+                    return out
+                return patch_fn
+
+            mp.set_model_patch_replace(make_patch(bi, prev_patch), "dit", "double_block", bi)
+        return io.NodeOutput(mp)
+
+
 class H3OnePassAntiSpaghettiExtension(ComfyExtension):
     async def get_node_list(self) -> list[type[io.ComfyNode]]:
-        return [H3VirtualMicroDeRoPE, H3MiniJerkGuide]
+        return [
+            H3DualShiftSigmas,
+            H3VirtualMicroDeRoPE,
+            H3MiniJerkGuide,
+            H3AnimeHold4Prepare,
+            H3Anime48fpsK3Clock,
+            H3AnimeHold4Recover,
+        ]
 
 
 async def comfy_entrypoint() -> H3OnePassAntiSpaghettiExtension:

@@ -1793,6 +1793,291 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
                             derope_video_data["prompts"][dpk]["arms"][outk] = _mk_1pass(
                                 lbl68, 4.0, hn, hv, default_p1=108.0, default_tot=109.0, peak_frame=40,
                             )
+        # Merge Exp 71 X-Ray-Guided 1-Pass Interventions (Dual-Shift +0s, Co-Moving RoPE, Anchor+Text Attn, Plato's Key Procrustes, Two-Zone v3!)
+        e71_sum = load_json_safe(out_root / "exp71_h3_xray_guided_interventions/exp71_metrics.json")
+        if e71_sum:
+            for pk, pk_f in (("swordswoman_cartwheel", 43), ("knight_sword_arc", 40), ("gymnast_backflip", 64)):
+                if pk in _ood_badges:
+                    _ensure_prompt(pk, _ood_badges[pk])
+                s71 = e71_sum.get("scenes", {}).get(pk, {}).get("arms", {})
+                cn71 = s71.get("ctrl_normal")
+                if cn71 and pk in derope_video_data["prompts"]:
+                    for ak71, outk, sz71, lbl71 in (
+                        ("arm1_dual_shift_tail", "exp71_dual_shift_tail", 0.0, "★ Exp 71 X-Ray #1 (+0.0s! 0 MB!): Dual-Shift Tail (12→4.5)"),
+                        ("arm3_comoving_rope", "exp71_comoving_rope", 0.0, "★ Exp 71 X-Ray #3 (+0.3s, 0 MB): Co-Moving Flow-Warped 3D-RoPE"),
+                        ("arm2_anchor_text_attn", "exp71_anchor_text_attn", 0.0, "★ Exp 71 X-Ray #2 (Probe 4): Anchor+Text+Temp Attn (B12-36)"),
+                        ("arm4_stpag_b26_34", "exp71_stpag_b26_34", 0.0, "★ Exp 71 X-Ray #4 (Probe 4/6): B26-34 Entropy-Cliff ST-PAG"),
+                        ("arm6_platos_key_proc", "exp71_platos_key_proc", 6.8, "★ Exp 71 X-Ray #6 (ZERO SGD!): Plato's Key Procrustes R_128"),
+                        ("arm5_twozone_guide_v3", "exp71_twozone_guide_v3", 5.0, "Exp 71 X-Ray #5 (5.0MB, B22+26 Caution): Two-Zone Guide v3"),
+                        ("arm7_xray_synergy", "exp71_xray_synergy", 5.0, "Exp 71 X-Ray #7 (B22+26 Over-Push Audit): X-Ray Synergy"),
+                    ):
+                        av71 = s71.get(ak71)
+                        if av71 and "mp4" in av71:
+                            derope_video_data["prompts"][pk]["arms"][outk] = _mk_1pass(
+                                lbl71, sz71, cn71, av71, default_p1=36.8, default_tot=36.6, peak_frame=pk_f,
+                            )
+        # Merge Exp 72 Focused Test-Time Compute Ladder (+7% to +140% vs +457% 2-Pass DeRoPE!)
+        e72_sum = load_json_safe(out_root / "exp72_h3_test_time_compute/exp72_metrics.json")
+        if e72_sum:
+            for pk, pk_f in (("swordswoman_cartwheel", 43), ("knight_sword_arc", 40), ("gymnast_backflip", 64)):
+                if pk in _ood_badges:
+                    _ensure_prompt(pk, _ood_badges[pk])
+                s72 = e72_sum.get("scenes", {}).get(pk, {}).get("arms", {})
+                cn72 = s72.get("ctrl_normal")
+                if cn72 and pk in derope_video_data["prompts"]:
+                    for ak72, outk, sz72, lbl72 in (
+                        ("arm2_tail_heun_dualshift", "exp72_tail_heun_dualshift", 0.0, "★ Exp 72 TTC #2 (+35%, 0 MB!): Tail 2nd-Order Heun (σ≤0.88) + Dual-Shift"),
+                        ("arm3_anchor_frozen_sawtooth", "exp72_anchor_frozen_sawtooth", 0.0, "★ Exp 72 TTC #3 (+56%, 0 MB!): 3-Cycle 1f-Anchor-Frozen 4f Sawtooth"),
+                        ("arm5_surgical_17f_burst_dr", "exp72_surgical_17f_burst_dr", 0.0, "★ Exp 72 TTC #5 (+70%, 0 MB!): Surgical 17f Singleton-Seam Local 4× Burst"),
+                        ("arm1_zone12_deep_loop", "exp72_zone12_deep_loop", 0.0, "★ Exp 72 TTC #1 (+20%, 0 MB): Zone-1 (B20-27 K=3) + Zone-2 (B43-48 K=2) Loop"),
+                        ("arm4_heavy_1pass_ttc_combo", "exp72_heavy_1pass_ttc_combo", 4.0, "★ Exp 72 TTC #4 (+129%, 4.0MB): Heavy 1-Pass Combo (Loop+Heun+Sawtooth+Guide v2)"),
+                    ):
+                        av72 = s72.get(ak72)
+                        if av72 and "mp4" in av72:
+                            derope_video_data["prompts"][pk]["arms"][outk] = _mk_1pass(
+                                lbl72, sz72, cn72, av72, default_p1=38.3, default_tot=52.0, peak_frame=pk_f,
+                            )
+        # Merge Exp 73 Fast Swordswoman TTC, Anti-InstaFlip & 1f-Only Zero-Smear Surgical 17f Lab!
+        e73_sum = load_json_safe(out_root / "exp73_h3_swordswoman_ttc_and_1f_anchor_lab/exp73_metrics.json")
+        if e73_sum and "swordswoman_cartwheel" in derope_video_data["prompts"]:
+            s73 = e73_sum.get("arms", {})
+            cn73 = s73.get("ctrl_normal")
+            if cn73:
+                for ak73, outk, lbl73 in (
+                    ("arm4_surg17f_1f_only_zero_smear", "exp73_surg17f_zero_smear", "★ Exp 73 #1 (CropL 27.0 > DeRoPE! 109s, 0 MB!): Surg 17f 4× DyRoPE f34&f51 ONLY Zero-Smear!"),
+                    ("arm3_1f_only_highsig_reroll", "exp73_1f_only_reroll", "★ Exp 73 1-Stage #1 (0 MB, NO Dilation!): 1f-Anchor-ONLY High-σ 0.96 4f Re-Roll (CropL 21.3, tCos 0.866!)"),
+                    ("arm2_antientropy_guidance_ttc", "exp73_antientropy_ttc", "★ Exp 73 1-Stage (78s, 0 MB, #1 SpinCos!): Moving-Token Anti-Entropy Self-Guidance (B20-36)"),
+                    ("arm6_causal_early_anti_instaflip", "exp73_causal_anti_flip", "★ Exp 73 1-Stage Anti-Flip (70s, 0 MB!): Causal-Early (B8-28) → Bidir-Late + DualShift Heun"),
+                    ("arm5_surg17f_dyrope_dualshift", "exp73_surg17f_smeared_ab", "Exp 73 A/B Control (Smeared Init 0.72): Surg 17f 4× DyRoPE w/ Smeared Pass-1"),
+                    ("arm1_focused_attn_loop_heun", "exp73_focused_attn_audit", "Exp 73 Audit (+1.30 Anchor Over-Teleport): Focused 4f→1f Attn + B20-26 Loop"),
+                ):
+                    av73 = s73.get(ak73)
+                    if av73 and "mp4" in av73:
+                        derope_video_data["prompts"]["swordswoman_cartwheel"]["arms"][outk] = _mk_1pass(
+                            lbl73, 0.0, cn73, av73, default_p1=38.4, default_tot=80.0, peak_frame=43,
+                        )
+        # Merge Exp 74 Swordswoman Lab II (1-Stage Dream + 3-Anchor 2x Wide + Static 8fps/12fps Anime Clock!)
+        e74_sum = load_json_safe(out_root / "exp74_h3_1stage_dream_and_anime_clock/exp74_metrics.json")
+        if e74_sum and "swordswoman_cartwheel" in derope_video_data["prompts"]:
+            s74 = e74_sum.get("arms", {})
+            cn74 = s74.get("ctrl_normal")
+            if cn74:
+                for ak74, outk, lbl74 in (
+                    ("arm1_1stage_reroll_antientropy", "exp74_1stage_dream", "★★ Exp 74 1-STAGE WINNER (0 MB, NO Dilation!): 1f-Only 0.96 Re-Roll + Gentle Anti-Entropy (CropL 22.6 > DeRoPE!)"),
+                    ("arm3_surg34f_3anchor_2x_wide", "exp74_3anchor_2x_wide", "★ Exp 74 NOVEL (100s, #1 SpinCos -0.356!): 3-Anchor Wide 35f (f17/34/51 -> k=0,10,20) @ 2× DyRoPE"),
+                    ("arm5_static_anime_12fps_1pass", "exp74_anime_12fps", "★ Exp 74 ANIME CLOCK (1-Pass, 0 Training!): Static 12fps On-Twos (121f, t*0.58 -> BurstL 14.7 > DeRoPE!)"),
+                    ("arm2_surg17f_1f_only_pose_locked", "exp74_surg17f_v2", "★ Exp 74 Surg 17f Zero-Smear V2 (101s, CropL 27.0!): f34&f51 ONLY 4× DyRoPE"),
+                    ("arm4_static_anime_8fps_1pass", "exp74_anime_8fps", "Exp 74 Anime Clock Probe A (Too Slow Zero-Shot): Static 8fps On-Threes (t*0.36)"),
+                ):
+                    av74 = s74.get(ak74)
+                    if av74 and "mp4" in av74:
+                        derope_video_data["prompts"]["swordswoman_cartwheel"]["arms"][outk] = _mk_1pass(
+                            lbl74, 0.0, cn74, av74, default_p1=38.4, default_tot=100.0, peak_frame=43,
+                        )
+        # Merge Exp 75A Fast Euler 12fps Anime Clock (97s, tCos 0.892, 0 MB!)
+        e75_sum = load_json_safe(out_root / "exp75_h3_fast_anime12fps_and_generalization/exp75_metrics.json")
+        if e75_sum and "swordswoman_cartwheel" in derope_video_data["prompts"]:
+            s75a = e75_sum.get("part_a_anime12fps", {})
+            cn75 = s75a.get("ctrl_normal")
+            if cn75:
+                for ak75, outk, sz75, lbl75 in (
+                    ("sw_anime12fps_euler_fast", "exp75_anime12fps_euler", 0.0, "★★ Exp 75 FAST 12fps Anime Clock (97s Euler, 0 MB, #1 tCos 0.892!): 1-Pass On-Twos!"),
+                    ("sw_anime12fps_euler_guide_v2", "exp75_anime12fps_euler_v2", 4.0, "Exp 75 12fps Anime Clock + 4.0MB Guide v2 (94s Euler)"),
+                ):
+                    av75 = s75a.get(ak75)
+                    if av75 and "mp4" in av75:
+                        derope_video_data["prompts"]["swordswoman_cartwheel"]["arms"][outk] = _mk_1pass(
+                            lbl75, sz75, cn75, av75, default_p1=38.4, default_tot=97.0, peak_frame=43,
+                        )
+        # Merge Exp 76 Zero-SGD 3-Bin Plato's Key (Backlog Warm-Start) & 21s Pika 12fps Anime Clock!
+        e76_sum = load_json_safe(out_root / "exp76_h3_22s_anime12fps_platos_key_and_rt_combo/exp76_metrics.json")
+        if e76_sum and "swordswoman_cartwheel" in derope_video_data["prompts"]:
+            s76 = e76_sum.get("arms_480p", {})
+            cn76 = (e73_sum or {}).get("arms", {}).get("ctrl_normal")
+            if cn76:
+                for ak76, outk, sz76, lbl76 in (
+                    ("arm2_platos_key_3bin_dualshift", "exp76_platos_key_3bin", 24.9, "Exp 76 ZERO-SGD 3-Bin Plato's Key (Backlog Warm-Start, 51s — messy standalone)"),
+                    ("arm3_platos_key_3bin_heun", "exp76_platos_key_3bin_heun", 24.9, "Exp 76 ZERO-SGD 3-Bin Plato's Key + Tail Heun (Backlog Warm-Start, 68s)"),
+                    ("arm1_pika6s_anime12fps_turbo", "exp76_pika6s_anime12fps", 21.4, "Exp 76 21s 6s-Pika 12fps Anime Clock (Diagnostic: Band-2 f41 white flash!)"),
+                ):
+                    av76 = s76.get(ak76)
+                    if av76 and "mp4" in av76:
+                        derope_video_data["prompts"]["swordswoman_cartwheel"]["arms"][outk] = _mk_1pass(
+                            lbl76, sz76, cn76, av76, default_p1=38.4, default_tot=51.0, peak_frame=43,
+                        )
+        # Merge Exp 77 MATLOWAI K=3 Fine-Band Splice + Lightweight 2-Step 12fps <-> 48fps Anime Benchmark!
+        e77_sum = load_json_safe(out_root / "exp77_h3_k3_anime48fps_2step_benchmark/exp77_metrics.json")
+        if e77_sum and "swordswoman_cartwheel" in derope_video_data["prompts"]:
+            s77 = e77_sum.get("arms", {})
+            cn77 = (e73_sum or {}).get("arms", {}).get("ctrl_normal")
+            if cn77:
+                for ak77, outk, sz77, lbl77 in (
+                    ("arm4_2step_anime48fps_base25s_k3_lora", "exp77_base25s_k3_48fps", 236.0, "⚠️ Exp 77 Arm 4 (CURSED @ σ=0.88! Sharp f41, BUT f26-34 ribbon-legs & f48-70 backwards face!)"),
+                    ("arm1_k3_pika6s_1pass_12fps", "exp77_pika6s_k3_1pass_12fps", 21.4, "★★ Exp 77 20.1s 1-PASS K=3 Pika 12fps (ALL 36 CELS CLEAN! Cured f41 Flash + Full Cartwheel!)"),
+                    ("arm2_2step_anime48fps_k3_rys_nolora", "exp77_pika6s_k3_nolora", 21.4, "Exp 77 46s 6s-Pika 158f hold=4 K=3+RYS (No LoRA — Diagnostic: σ=0.923 froze pose)"),
+                    ("arm3_2step_anime48fps_k3_hisigma_lora", "exp77_pika6s_k3_lora", 257.4, "Exp 77 49s 6s-Pika 158f hold=4 K=3+RYS+LoRA (Diagnostic: σ=0.923 froze pose)"),
+                ):
+                    av77 = s77.get(ak77)
+                    if av77 and "mp4" in av77:
+                        derope_video_data["prompts"]["swordswoman_cartwheel"]["arms"][outk] = _mk_1pass(
+                            lbl77, sz77, cn77, av77, default_p1=38.4, default_tot=float(av77.get("wall_s", 48.0)), peak_frame=41,
+                        )
+        # Merge Exp 78 Fast 40s-101s K=3 158f hold=4 Anime Recipes & Exact 0MB No-LoRA A/B!
+        e78_sum = load_json_safe(out_root / "exp78_h3_k3_anime48fps_fast_recipe_and_ablation/exp78_metrics.json")
+        if e78_sum and "swordswoman_cartwheel" in derope_video_data["prompts"]:
+            s78 = e78_sum.get("arms", {})
+            cn78 = (e73_sum or {}).get("arms", {}).get("ctrl_normal")
+            if cn78:
+                for ak78, outk, sz78, lbl78 in (
+                    ("arm2_pika6s_s2_sig080_from_dsbase", "exp78_74s_ds_pika26s", 257.4, "★★★ Exp 78 #1 SWEET SPOT (74s Total · 26s Stage-2!, Native Audio!): DS-Base -> 158f hold=4 Pika K=3+RYS+LoRA @ σ=0.80 (CropL 27.1, #1 tCos 0.871!)"),
+                    ("arm5_fullpika6s_end2end_sig080", "exp78_40s_fullpika_e2e", 2192.0, "★★★ Exp 78 40.5s END-TO-END (5× Faster than DeRoPE!, Native Audio!): Full Pika 6s -> 158f hold=4 K=3+RYS+LoRA @ σ=0.80 (BurstL 19.8, CropL 24.5!)"),
+                    ("arm1_base25s_hold4_k3_rys_nolora", "exp78_136s_base_nolora", 0.0, "★★ Exp 78 0 MB ZERO-LORA A/B (136s, Native Audio!): Base 25s 158f hold=4 K=3+RYS WITHOUT K=3 LoRA (CropL 29.1, tCos 0.861!)"),
+                    ("arm4_base_fast8step_s2_k3_lora", "exp78_101s_base8step", 236.0, "★★ Exp 78 101s Fast 8-Step Pure-Base Stage-2 (158f hold=4 K=3+RYS+LoRA, CropL 27.9!)"),
+                    ("arm3_end2end_45s_k3pika_to_sig080", "exp78_49s_k3cartwheel_e2e", 257.4, "★ Exp 78 48.7s End-to-End (20s K=3 Inverted Cartwheel -> 28s Pika S2 @ σ=0.80!)"),
+                ):
+                    av78 = s78.get(ak78)
+                    if av78 and "mp4" in av78:
+                        derope_video_data["prompts"]["swordswoman_cartwheel"]["arms"][outk] = _mk_1pass(
+                            lbl78, sz78, cn78, av78, default_p1=38.4, default_tot=float(av78.get("wall_s", 74.0)), peak_frame=41,
+                        )
+        # Merge Exp 79 Multi-Scene OOD Anime (`anime_shonen_dash`, `parkour_rooftop_flip`) & 37s 0MB No-LoRA / sigma=0.72!
+        e79_sum = load_json_safe(out_root / "exp79_h3_k3_anime48fps_ood_and_nolora_40s/exp79_metrics.json")
+        if e79_sum:
+            cn79 = (e73_sum or {}).get("arms", {}).get("ctrl_normal")
+            s79a = e79_sum.get("part_a_sw_ab", {}).get("arms", {})
+            if cn79 and "swordswoman_cartwheel" in derope_video_data["prompts"]:
+                for ak79, outk, sz79, lbl79 in (
+                    ("sw_fullpika40s_sig072_lora", "exp79_37s_fullpika_sig072", 2192.0, "★★★ Exp 79 37.4s Full Pika @ σ=0.72 (ALL 36 CELS CLEAN! #1 tCos 0.876 > DeRoPE!, Native Audio!)"),
+                    ("sw_fullpika40s_nolora", "exp79_37s_fullpika_0mb_nolora", 1956.0, "★★★ Exp 79 36.8s 0 MB ZERO-CLOCK-LORA Full Pika @ σ=0.80 (ALL 36 CELS CLEAN! tCos 0.866!)"),
+                    ("sw_dsbase_pika26s_nolora", "exp79_83s_dsbase_nolora", 21.4, "Exp 79 83s DS-Base -> Pika26s 0MB No-LoRA @ σ=0.80 (tCos 0.873)"),
+                ):
+                    av79 = s79a.get(ak79)
+                    if av79 and "mp4" in av79:
+                        derope_video_data["prompts"]["swordswoman_cartwheel"]["arms"][outk] = _mk_1pass(
+                            lbl79, sz79, cn79, av79, default_p1=38.4, default_tot=float(av79.get("wall_s", 37.0)), peak_frame=24,
+                        )
+            ood79 = e79_sum.get("ood_scenes", {})
+            for spk79, spk_lbl in (
+                ("anime_shonen_dash", "OOD Anime 2: Shonen Samurai Moonlit Bridge Dash (s7501 · 73F 24fps)"),
+                ("parkour_rooftop_flip", "OOD Action: Rooftop Parkour Vault & Frontflip (s7901 · 73F 24fps)"),
+            ):
+                sc79 = ood79.get(spk79)
+                if not sc79:
+                    continue
+                if spk79 not in derope_video_data["prompts"]:
+                    derope_video_data["prompts"][spk79] = {"label": spk_lbl, "arms": {}}
+                ar79 = sc79.get("arms", {})
+                cpk = ar79.get("ctrl_pika6s_normal")
+                a40 = ar79.get("arm_40s_fullpika_k3_48fps")
+                if cpk and a40:
+                    derope_video_data["prompts"][spk79]["arms"]["exp79_36s_fullpika_k3"] = _mk_1pass(
+                        f"★★★ Exp 79 OOD ({a40.get('wall_s',36):.1f}s, ALL 36 CELS CLEAN!): Full Pika 158f hold=4 K=3+RYS @ σ=0.80 (Native Audio!)",
+                        2192.0, cpk, a40, default_p1=float(cpk.get("wall_s", 10.0)), default_tot=float(a40.get("wall_s", 36.0)), peak_frame=int(sc79.get("peak_frame", 32)),
+                    )
+                cdb = ar79.get("ctrl_dsbase_normal")
+                a74 = ar79.get("arm_74s_dsbase_pika26s_k3")
+                if cdb and a74:
+                    derope_video_data["prompts"][spk79]["arms"]["exp79_69s_dsbase_k3_cursed"] = _mk_1pass(
+                        "⚠️ Exp 79 Diagnostic (CURSED on Shonen!): DS-Base -> Pika R4 S2 (inherited blurry Step-1 torso!)",
+                        257.4, cdb, a74, default_p1=float(cdb.get("wall_s", 43.0)), default_tot=float(a74.get("wall_s", 69.0)), peak_frame=int(sc79.get("peak_frame", 32)),
+                    )
+        # Merge Exp 80 Native HD 1280x704 (768p) Multi-Anime Curse-Audit Suite (incremental per scene!)
+        e80_sum = load_json_safe(out_root / "exp80_h3_hd768p_multi_anime_curse_audit/exp80_metrics.json")
+        if e80_sum:
+            sc80_map = e80_sum.get("scenes", {})
+            for spk80, dpk80, spk80_lbl in (
+                ("swordswoman_cartwheel", "exp80_hd768_swordswoman", "Exp 80 HD 1280×704 · Anime 1: Swordswoman Cartwheel (s20260813 · 73F 24fps)"),
+                ("anime_shonen_dash", "exp80_hd768_shonen_dash", "Exp 80 HD 1280×704 · Anime 2: Shonen Samurai Bamboo Dash (s7501 · 73F 24fps)"),
+                ("anime_kunoichi_rooftop_flip", "exp80_hd768_kunoichi_flip", "Exp 80 HD 1280×704 · Anime 3: Neon Rooftop Cyber-Kunoichi Flip (s8001 · 73F 24fps)"),
+            ):
+                s80 = sc80_map.get(spk80)
+                if not s80:
+                    continue
+                ar80 = s80.get("arms", {})
+                cpk80 = ar80.get("ctrl_pika6s_normal_hd")
+                cb25_80 = ar80.get("ctrl_base25s_normal_hd") or cpk80
+                if not cpk80:
+                    continue
+                pkf80 = int(s80.get("peak_frame", 32))
+                derope_video_data["prompts"][dpk80] = {"label": spk80_lbl, "arms": {}}
+                for ak80, outk80, sz80, ctrl_ref, lbl80 in (
+                    ("ref_pika6s_derope_hd", "e80_gold_derope", 1956.0, cpk80, "Gold Ref: Normal 2-Pass DeRoPE HD (Full Pika 6s)"),
+                    ("arm_k3_48fps_fullpika_0mb_080_hd", "e80_k3_0mb_080", 1956.0, cpk80, "★★★ 0MB No-LoRA K=3 48fps->12fps @ σ=0.80 HD (Native Audio!)"),
+                    ("arm_k3_48fps_fullpika_lora_072_hd", "e80_k3_lora_072", 2192.0, cpk80, "★★★ K=3 48fps->12fps + LoRA @ σ=0.72 HD (Native Audio!)"),
+                    ("arm_k3_1pass_pika12fps_hd", "e80_k3_1pass_pika", 1956.0, cpk80, "★★ 1-Pass K=3+Handoff 0.65 Pika 12fps HD (Zero Stage 2!)"),
+                    ("arm_1stage_dream_hd", "e80_1stage_dream", 0.0, cb25_80, "★★ 1-Stage Dream HD (1f-Only 0.96 Re-Roll + AE, 0 MB, NO Dilation!)"),
+                    ("arm_base_1pass_k3_12fps_hd", "e80_base_1pass_k3", 0.0, cb25_80, "★★ Base 25s 1-Pass K=3 Static 12fps Euler HD (0 MB!)"),
+                    ("arm_surg17f_1f_only_hd", "e80_surg17f_1f", 0.0, cb25_80, "★★ Surg 17f 1×-Only Zero-Smear 4× DyRoPE HD (0 MB!)"),
+                ):
+                    av80 = ar80.get(ak80)
+                    if av80 and "mp4" in av80:
+                        derope_video_data["prompts"][dpk80]["arms"][outk80] = _mk_1pass(
+                            lbl80, sz80, ctrl_ref, av80,
+                            default_p1=float(ctrl_ref.get("wall_s", 30.0)),
+                            default_tot=float(av80.get("wall_s", 110.0)),
+                            peak_frame=pkf80,
+                        )
+        # Merge Exp 69b Clean 480p -> 768p Pixel-Prior Round-Trip Hybrids (ZERO H3LatentUpscale!)
+        e69b_dir = out_root / "exp69b_h3_clean_roundtrip_hybrid"
+        e69b_sum = load_json_safe(e69b_dir / "exp69b_metrics.json")
+        # Support live preview of completed Swordswoman scene even while Knight is still rendering
+        e69b_scenes = (e69b_sum or {}).get("scenes", {})
+        if not e69b_scenes and (e69b_dir / "videos/swordswoman_cartwheel__arm1_lowfreq_prior_anchor.mp4").exists():
+            e69b_scenes = {
+                "swordswoman_cartwheel": {
+                    "p1_s": 11.4, "peak_frame": 45, "p1_mp4": "exp69b_h3_clean_roundtrip_hybrid/videos/swordswoman_cartwheel__p1_480p_baseline.mp4",
+                    "p1_metrics": {"burst_lapRMS": 8.9, "crop_lapRMS": 13.5, "full_lapRMS": 10.5, "motion_L1": 4.74, "tCos": 0.880},
+                    "arms": {
+                        "ctrl_pix_hi_denoise": {"wall_s": 183.6, "total_s": 195.0, "dilated_frames": 243, "dilation_ratio": 3.33, "burst_lapRMS": 14.06, "crop_lapRMS": 22.58, "full_lapRMS": 16.5, "motion_L1": 4.9, "tCos": 0.8847, "mp4": "exp69b_h3_clean_roundtrip_hybrid/videos/swordswoman_cartwheel__ctrl_pix_hi_denoise.mp4"},
+                        "arm1_lowfreq_prior_anchor": {"wall_s": 187.2, "total_s": 198.6, "dilated_frames": 243, "dilation_ratio": 3.33, "burst_lapRMS": 16.27, "crop_lapRMS": 26.69, "full_lapRMS": 19.2, "motion_L1": 5.0, "tCos": 0.9001, "mp4": "exp69b_h3_clean_roundtrip_hybrid/videos/swordswoman_cartwheel__arm1_lowfreq_prior_anchor.mp4"},
+                        "arm4_faithful_plus_pass3": {"wall_s": 161.7, "total_s": 173.1, "dilated_frames": 243, "dilation_ratio": 3.33, "burst_lapRMS": 11.72, "crop_lapRMS": 18.14, "full_lapRMS": 14.5, "motion_L1": 4.8, "tCos": 0.8564, "mp4": "exp69b_h3_clean_roundtrip_hybrid/videos/swordswoman_cartwheel__arm4_faithful_plus_pass3.mp4"},
+                        "arm2_holdmap_softmask_v2": {"wall_s": 191.0, "total_s": 202.4, "dilated_frames": 243, "dilation_ratio": 3.33, "burst_lapRMS": 8.47, "crop_lapRMS": 12.01, "full_lapRMS": 10.2, "motion_L1": 4.7, "tCos": 0.8960, "mp4": "exp69b_h3_clean_roundtrip_hybrid/videos/swordswoman_cartwheel__arm2_holdmap_softmask_v2.mp4"},
+                        "arm3_inv_dyrope_lp_anchor": {"wall_s": 185.1, "total_s": 196.5, "dilated_frames": 243, "dilation_ratio": 3.33, "burst_lapRMS": 12.10, "crop_lapRMS": 20.90, "full_lapRMS": 15.1, "motion_L1": 5.1, "tCos": 0.9049, "mp4": "exp69b_h3_clean_roundtrip_hybrid/videos/swordswoman_cartwheel__arm3_inv_dyrope_lp_anchor.mp4"},
+                    },
+                }
+            }
+        for pk69, dpk69 in (("swordswoman_cartwheel", "swordswoman_hd768p"), ("knight_sword_arc", "knight_hd768p")):
+            s69 = e69b_scenes.get(pk69)
+            if not s69 or dpk69 not in derope_video_data["prompts"]:
+                continue
+            p1_m69 = s69.get("p1_metrics", {"burst_lapRMS": 9.0, "crop_lapRMS": 13.5, "full_lapRMS": 10.5, "motion_L1": 4.7, "tCos": 0.88})
+            p1_mp4_69 = s69.get("p1_480p_mp4") or s69.get("p1_mp4") or f"exp69b_h3_clean_roundtrip_hybrid/videos/{pk69}__p1_480p_baseline.mp4"
+            p1_s69 = float(s69.get("p1_s", next(iter(s69.get("arms", {}).values()), {}).get("p1_s", 11.4)))
+            pkf69 = int(s69.get("peak_frame", 45))
+            arms69 = s69.get("arms", {})
+            for ak69, outk69, sz69, lbl69 in (
+                ("ctrl_pix_hi_denoise", "exp69b_rt_ctrl", 21.4, "Exp 69b 768p RT Ctrl A: Pixel Round-Trip High-Den 0.65"),
+                ("arm1_lowfreq_prior_anchor", "exp69b_rt_lp_anchor", 25.4, "★ Exp 69b 768p RT #1 (CropL 26.7, -13% Jit!): Low-Pass Prior Anchor + 4MB Guide v2"),
+                ("arm4_faithful_plus_pass3", "exp69b_rt_pass3_lock", 25.4, "★ Exp 69b 768p RT #4 (SpdLock +0.68, -22s!): Faithful 0.48 + 2-Step Pass-3"),
+                ("arm2_holdmap_softmask_v2", "exp69b_rt_softmask", 25.4, "Exp 69b 768p RT #2 (SoftMask Audit): Holdmap SoftMask 0.45/0.92"),
+                ("arm3_inv_dyrope_lp_anchor", "exp69b_rt_inv_dyrope", 25.4, "Exp 69b 768p RT #3 (Inv-DyRoPE Audit): B0-27 Physical + LP Anchor"),
+            ):
+                av69 = arms69.get(ak69)
+                if not av69 or not (out_root / av69["mp4"]).exists():
+                    continue
+                b0 = float(p1_m69.get("burst_lapRMS", 9.0))
+                b1 = float(av69.get("burst_lapRMS", b0))
+                c0 = float(p1_m69.get("crop_lapRMS", 13.5))
+                c1 = float(av69.get("crop_lapRMS", c0))
+                derope_video_data["prompts"][dpk69]["arms"][outk69] = {
+                    "label": lbl69,
+                    "size_mb": sz69,
+                    "p1_s": round(p1_s69, 1),
+                    "p2_s": round(float(av69.get("wall_s", 180.0)), 1),
+                    "total_s": round(float(av69.get("total_s", p1_s69 + float(av69.get("wall_s", 180.0)))), 1),
+                    "dilated_frames": int(av69.get("dilated_frames", 243)),
+                    "dilation_ratio": float(av69.get("dilation_ratio", 3.33)),
+                    "peak_frame": pkf69,
+                    "normal_mp4": p1_mp4_69,
+                    "derope_mp4": av69["mp4"],
+                    "oracle_mp4": None,
+                    "normal": p1_m69,
+                    "derope": av69,
+                    "burst_lap_gain_pct": round(100.0 * (b1 - b0) / max(1e-5, b0), 1),
+                    "crop_lap_gain_pct": round(100.0 * (c1 - c0) / max(1e-5, c0), 1),
+                    "keep_luma": round(float(av69.get("p1_struct_cos", 0.90)), 4),
+                    "is_1pass": False,
+                }
         e33_arms_meta = [
             ("pika_full_6s",     "Normal Pika Full 6s (1,956 MB)",   "baseline"),
             ("lx4s_full_4s",     "Normal LightX2V 4s (1,866 MB)",    "baseline"),
@@ -3338,6 +3623,32 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp80_sw_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 80 HD 1280×704 Anime 1 (`swordswoman_cartwheel`, 1:1 384px!) · 9-Arm Native HD Curse-Audit (Normal vs Gold DeRoPE vs All 2★/3★ Winners!)", "exp80_h3_hd768p_multi_anime_curse_audit/exp80_hd768_swordswoman_cartwheel_crop1to1.jpg", "Native 1280x704 HD 1:1 384px zoom-crop comparison across all 9 arms (Normal Pika/Base baselines, Gold 2-Pass DeRoPE HD, 0MB K=3 @ 0.80, LoRA K=3 @ 0.72, 1-Pass K=3 Pika, 1-Stage Dream, Base 1-Pass K=3, Surg 17f 1x-Only) — paired with full 36-cel f00..f70 sheets!"),
+        ("exp80_shonen_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 80 HD 1280×704 Anime 2 (`anime_shonen_dash`, 1:1 384px!) · 9-Arm Native HD Curse-Audit (Moonlit Samurai Bamboo Bridge!)", "exp80_h3_hd768p_multi_anime_curse_audit/exp80_hd768_anime_shonen_dash_crop1to1.jpg", "Native 1280x704 HD 1:1 384px zoom-crop comparison across all 9 arms on unseen Anime Scene 2 (moonlit samurai spinning draw-slash)!"),
+        ("exp80_kunoichi_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 80 HD 1280×704 Anime 3 (`anime_kunoichi_rooftop_flip`, 1:1 384px!) · 9-Arm Native HD Curse-Audit (Close-Medium Neon Rooftop Flip!)", "exp80_h3_hd768p_multi_anime_curse_audit/exp80_hd768_anime_kunoichi_rooftop_flip_crop1to1.jpg", "Native 1280x704 HD 1:1 384px zoom-crop comparison across all 9 arms on brand-new close-medium Anime Scene 3 (neon rain rooftop cyber-kunoichi 360 flip + twin violet kunai)!"),
+        ("exp79_shonen_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 79 OOD Anime 2 (`anime_shonen_dash`, 1:1 + ALL 36 CELS!) · ★★★ 35.5s Full Pika K=3 Hits CropL 25.0 (+30%, ALL 36 CELS CLEAN!) vs DS-Base Cursed Catch!", "exp79_h3_k3_anime48fps_ood_and_nolora_40s/exp79_ood_anime_shonen_dash_crop1to1.jpg", "Brand-new 2nd anime action scene (moonlit samurai spinning slash): Row 2 (35.5s Full Pika 158f hold=4 K=3+RYS @ σ=0.80, untouched native audio!) lifts CropL 19.30->25.02 (+29.6%) with crisp eyes/hands/katana & ZERO cursed frames across all 36 cels! Honest catch on Row 4 (DS-Base -> Pika R4): cursed headless cloth bundle inherited from blurry DS-Base Step-1 — proving Full Pika Step-1 @ σ=0.72–0.80 is dramatically safer than DS-Base->R4!"),
+        ("exp79_shonen_36", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 79 OOD Shonen Dash (ALL 36 CELS f00–f70!) · ★★★ 35.5s Full Pika 158f hold=4 K=3 Verified Clean Start-to-Finish!", "exp79_h3_k3_anime48fps_ood_and_nolora_40s/exp79_shonen_40s_k3_ALL36.jpg", "Full 36-cel audit (f00..f70) of 35.5s Full Pika K=3 on unseen anime_shonen_dash: smooth sprint-in (f00-18), razor-sharp mid-air cyan spinning draw-slash (f20-46), cut bamboo leaves & crisp low-crouch landing (f48-70), ZERO cursed frames!"),
+        ("exp79_parkour_36", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 79 OOD Parkour Frontflip (ALL 36 CELS f00–f70!) · ★★★ 38.0s Full Pika K=3 Clean 360° Mid-Air Flip (tCos 0.913!)", "exp79_h3_k3_anime48fps_ood_and_nolora_40s/exp79_parkour_38s_k3_ALL36.jpg", "Full 36-cel audit on photoreal unseen parkour_rooftop_flip: two-hand vault (f16-24), crisp tucked 360° aerial frontflip with solid white sneakers/hoodie (f26-48), clean dust landing (f50-70), tCos 0.898->0.913 in 38.0s!"),
+        ("exp79_sw_0mb_36", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 79 SW 36.8s 0 MB ZERO-CLOCK-LORA (ALL 36 CELS!) · ★★★ Beats WITH-LoRA tCos (0.866 vs 0.834) With ZERO Clock LoRA!", "exp79_h3_k3_anime48fps_ood_and_nolora_40s/exp79_sw_37s_nolora_ALL36.jpg", "Full 36-cel audit proving 36.8s Full Pika 158f hold=4 K=3+RYS @ σ=0.80 needs ZERO clock LoRA (0 MB!), hitting BurstL 19.63, CropL 24.29 & tCos 0.8664 (+0.0327 higher than WITH-LoRA!) with zero cursed frames; σ=0.72 hits #1 tCos 0.8757 (> Gold DeRoPE!)!"),
+        ("exp78_sw_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 78 (Swordswoman 1:1 BREAKTHROUGH!) · ★★★ 26s Pika Stage-2 @ σ=0.80 (74s Total, CropL 27.1, #1 tCos 0.871!) + 40.5s End-to-End Full Pika + 0 MB No-LoRA Proof!", "exp78_h3_k3_anime48fps_fast_recipe_and_ablation/exp78_k3_anime48fps_fast_crop1to1.jpg", "Lowering Stage-2 entry sigma from 0.923 -> 0.80 100% cured Exp 77's pose freeze! Row 4 (DS-Base + 26.3s Pika S2 = 74.0s total = 2.7x faster than DeRoPE, 6x faster Stage 2!) hits CropL 27.11 (+25.5% > DeRoPE!), #1 tCos 0.8710 & #1 Mot 4.68 with studio-anime crispness and untouched native audio! Row 7 (40.5s END-TO-END Full Pika 6s = 5x faster than DeRoPE!) hits BurstL 19.78 & CropL 24.47 with full swinging blade choreography! Row 3 (0 MB No-LoRA A/B) proves ~95% of quality comes ZERO-TRAINING from 158f hold=4 + K=3 + RYS, while MATLOWAI K=3 LoRA adds +0.0091 tCos!"),
+        ("exp78_sw_b", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 78 (Swordswoman Full Burst) · ★★★ 40.5s End-to-End & 74s Sweet-Spot Anime 48fps->12fps K=3 + Exact LoRA A/B!", "exp78_h3_k3_anime48fps_fast_recipe_and_ablation/exp78_k3_anime48fps_fast_burst.jpg", "Full 832x480 burst comparison across all 5 Exp 78 fast recipes vs 200.7s Gold DeRoPE (Row 1) and Exp 77 Arm 4 (Row 2): Row 4 (74s) & Row 7 (40.5s) deliver crisp studio anime at 2.7x–5.0x speedup over Gold DeRoPE with untouched Step-1 native 24fps audio!"),
+        ("exp77_sw_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 77 (Swordswoman 1:1 STUDIO-ANIME BREAKTHROUGH!) · ★★★ MATLOWAI K=3 158f hold=4 Beats 201s DeRoPE (CropL 29.3 vs 21.6!, Native Audio!) + 20s Anti-Flash 1-Pass!", "exp77_h3_k3_anime48fps_2step_benchmark/exp77_k3_anime48fps_crop1to1.jpg", "MATLOWAI/MiniMax-H3-Variable-Clock K=3 Fine-Band Splice + handoff_sigma=0.65 + Damped RYS (α=0.20) + k3_hisigma_flow_step1000_lateattn_r16 on exact legal 158f=17*9+5 uniform hold=4 (12fps<->48fps, ZERO Nyquist ripple, untouched native 24fps audio!): Row 6 (Base 25s, 132.2s = 1.52x faster than DeRoPE!) crushes 200.7s Gold DeRoPE at 1:1 (CropL 29.26 vs 21.61 = +35% sharper, razor-sharp hair/bows/katana, zero ghosting!). Row 3 (20.1s 1-Pass Pika 12fps w/ K=3+handoff=0.65) 100% CURED Exp 76's f41 white flash with a full inverted handstand cartwheel! Honest catch on Rows 4-5: Pika σ=0.923 froze pose -> Exp 78 testing σ=0.80 & LoRA A/B now!"),
+        ("exp77_sw_b", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 77 (Swordswoman Full Burst) · ★★★ K=3 Anti-Flash Proof (Row 3 20s) + Lightweight 2-Step 48fps->12fps Studio-Anime Ceiling (Row 6 132s)!", "exp77_h3_k3_anime48fps_2step_benchmark/exp77_k3_anime48fps_burst.jpg", "Full 832x480 burst view of Exp 77: Row 3 proves K=3 + handoff=0.65 completely removes Exp 76's f41 white exposure flash and torii rope artifact while executing a full inverted handstand cartwheel in 20.1s! Row 6 proves 158f uniform hold=4 + K=3 + Damped RYS + MATLOWAI HiSigma LoRA beats 200.7s Gold DeRoPE with untouched Step-1 native 24fps audio!"),
+        ("exp76_sw_b", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 76 (Backlog Warm-Start & Band-2 Flash Diagnosis) · 3-Bin Plato's Key (Messy Standalone in Motion -> Backlog Init) + 21s All-Band Flash!", "exp76_h3_22s_anime12fps_platos_key_and_rt_combo/exp76_480p_burst.jpg", "3-Bin closed-form Procrustes Plato's Key (early/mid/late @ B30/38/44, R^T R = I, ZERO SGD): late_B38 subspace cos jumped +0.1517 and static crops hit CropL 21.98, BUT live playback proved still messy in motion standalone -> parked in Backlog as a promising pre-aligned warm-start for training on top! Row 3 exposed the Band-2 f41 white flash cured in Exp 77!"),
+        ("exp75a_sw_b", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 75A (Swordswoman 12fps Anime Clock!) · ★★ Fast 97s Euler Static 12fps On-Twos (0 MB, 1 Pass!) Hits #1 tCos 0.892 (> DeRoPE!) & Full Inverted Cartwheel!", "exp75_h3_fast_anime12fps_and_generalization/exp75_partA_anime12fps_burst.jpg", "Fast 1-pass zero-training Static 12fps Anime Clock (121f = 36 tokens, uniform t*0.58, 1 center cel/token -> 2x hold): Row 3 (Euler 97.2s, 0 MB!) beats 200.7s DeRoPE on BurstL (14.53 vs 14.41) & tCos (0.8923 vs 0.8751!) with a full inverted cartwheel in ONE single pass!"),
+        ("exp74_sw_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 74 (Swordswoman 1:1 BREAKTHROUGH II!) · ★★ PURE 1-STAGE Dream (NO Dilation, 0 MB!) Beats 200.7s DeRoPE (BurstL 15.0, CropL 22.6!) + Zero-Train Static 12fps Anime Clock!", "exp74_h3_1stage_dream_and_anime_clock/exp74_swordswoman_cartwheel_crop1to1.jpg", "Pure 1-stage milestone at 1:1 pixels! Row 3 (1-Stage Dream: 1f-Only 0.96 Re-Roll + Gentle +0.55 Anti-Entropy, 0 MB, ZERO dilation!) beats 200.7s DeRoPE on BurstL (15.04 vs 14.41) & CropL (22.61 vs 21.61) with solid head, twin bows, legs & zero ribbon teleport! Row 5 (3-Anchor f17/34/51 -> k=0,10,20 @ 2x DyRoPE, 100s) hits #1 SpinCos -0.356! Row 7 (Zero-Training Static 12fps On-Twos 121f t*0.58) hits BurstL 14.73 (> DeRoPE!) with full inverted cartwheel in 1 pass!"),
+        ("exp73_sw_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 73 (Swordswoman 1:1 BREAKTHROUGH!) · ★ Surg 17f 1×-Only Zero-Smear DyRoPE Hits CropL 27.0 (+53%, Beats 200.7s DeRoPE!) + 1-Stage 1f-Only Re-Roll Real Legs!", "exp73_h3_swordswoman_ttc_and_1f_anchor_lab/exp73_swordswoman_cartwheel_crop1to1.jpg", "Dylan's 'pin ONLY 1x anchors, zero smeared 4f intermediates' proven at 1:1 pixels! Row 6 (Surg 17f 4x DyRoPE f34&f51 ONLY, inject=0.96, 109s = 1.84x faster than DeRoPE, 0 MB!) hits CropL 26.99 / BurstL 17.59 with 100% solid anime body & katana — crushing Row 7 Smeared-Init A/B! Row 5 (1-Stage 1f-Only 0.96 Re-Roll, NO dilation!) recovers two solid legs & crisp head on f39! Row 4 (Anti-Entropy Self-Guidance) hits #1 SpinCos -0.398; Row 8 (Causal-Early Anti-Flip) lifts BurstL +16% cleanly!"),
+        ("exp69b_sw_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 69b (768p Round-Trip SW, ZERO H3LatentUpscale!) · ★ Hybrid 1 Low-Pass Prior Anchor Hits CropL 26.7 (+18%, -13% Jitter!) & Hybrid 4 Pass-3 Locks Speed (+0.68, -22s)!", "exp69b_h3_clean_roundtrip_hybrid/exp69b_swordswoman_cartwheel_crop1to1.jpg", "Clean pixel-VAE 480p->768p round-trip (ZERO H3LatentUpscale checkerboard!): Row 3 (Hybrid 1: High-Den 0.75 + Early Low-Pass Prior Anchor + 4MB Guide v2) hits razor-sharp CropL 26.69 (+18.2%), -13.2% lower BG jitter (3.42 vs 3.94), & tCos 0.9001! Row 6 (Hybrid 4: Faithful 0.48 + 11.8s 2-Step Pass-3) locks exact Pass-1 speed (+0.678 vs +0.405) 22s faster!"),
+        ("exp69b_kn_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 69b (768p Round-Trip Knight, ZERO H3LatentUpscale!) · ★ Hybrid 1 Hits CropL 20.13 (+17.3%) & Cures Ctrl A's Open-Visor Face Drift! Hybrid 4 Locks Spd +0.95 (-33s!)", "exp69b_h3_clean_roundtrip_hybrid/exp69b_knight_sword_arc_crop1to1.jpg", "Knight 768p 1:1 round-trip proof: Row 2 (Ctrl A high-den 0.65) hallucinates an open visor + random human face on f38-42! Row 3 (Hybrid 1: Early Low-Pass Prior Anchor + 4MB Guide v2) hits #1 CropL 20.13 (+17.3%) while keeping Pass-1's exact closed steel visor & gleaming sword! Row 6 (Hybrid 4: Faithful 0.48 + 12.5s Pass-3) hits SpdCorr +0.953 & lowest HF flicker (2.55) 33s faster!"),
+        ("exp72_sw_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 72 (Swordswoman 1:1 TTC) · ★ Tail Heun + Dual-Shift (+21%, 0 MB) Hits CropL 22.37 (> 200.7s DeRoPE!) + 1f-Frozen Sawtooth tCos 0.870!", "exp72_h3_test_time_compute/exp72_swordswoman_cartwheel_crop1to1.jpg", "Focused Test-Time Compute Ladder at 1:1 pixels: Row 4 (Tail Heun + Dual-Shift, 53.3s = +21%, 0 MB!) crushes Normal 18.45→22.37 (> DeRoPE 21.61!) with clean tCos 0.845; Row 5 (1f-Anchor-Frozen Sawtooth, 62.2s) hits tCos 0.870 (+0.022) with zero artifacts; honest catch on Row 6 Heavy Combo over-cooking cel-shading on f37–39 when stacking Loop+Guide together."),
+        ("exp72_kn_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 72 (Knight 1:1 TTC) · ★ Heavy 1-Pass Combo (85s = 2.4× Faster!) Hits CropL 14.76 (+44.6%, Nearly Tying 200.7s DeRoPE!) + Real Steel Sword!", "exp72_h3_test_time_compute/exp72_knight_sword_arc_crop1to1.jpg", "Knight 1:1 TTC ladder: Row 4 (Tail Heun + Dual-Shift, 51s, 0 MB) lifts CropL 10.21→12.64 (+23.8%) spotless; Row 6 (Heavy 1-Pass Combo w/ 4.0MB Guide v2, 85s) surges +44.6% to CropL 14.76 (vs 200.7s DeRoPE 15.50!) revealing a solid diagonal steel blade across f44; Row 7 (Surgical 17f Burst, 61.5s) renders crisp armored fingers & rivets!"),
+        ("exp72_gm_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 72 (Unseen Gymnast 1:1 TTC) · ★ Surgical 17f Local 4× Burst (62.1s, 0 MB!) Hits #1 Photoreal CropL 14.88 & Heavy Combo 0% Arm-Split!", "exp72_h3_test_time_compute/exp72_gymnast_backflip_crop1to1.jpg", "Unseen OOD Gymnast 1:1 TTC ladder: Row 6 (Surgical 17f Singleton-Seam 4× Burst, 62.1s, 0 MB!) hits #1 CropL 14.88 (+11.7%) with zero contrast shift & zero seam; Row 4 (1f-Frozen Sawtooth) crisp flying hair & tCos 0.9235; Row 5 (Heavy Combo w/ Exp 68 Guide v2) 100% cures Exp 71's B22+26 arm-split while hitting BurstL 17.89 & #1 tCos 0.9277!"),
+        ("exp71_sw_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 71 (Swordswoman 1:1) · ★ +0.0s Zero-Weight Dual-Shift Tail (12→4.5) Hits CropL 22.74 (+23.3% > 200.7s DeRoPE!) + Honest B22+26 Audit!", "exp71_h3_xray_guided_interventions/exp71_swordswoman_cartwheel_crop1to1.jpg", "X-Ray Probe 2 verified at 1:1 pixels: Row 2 (Dual-Shift 12→4.5, 37.8s = +0.0s, 0 MB!) crushes Normal 18.45→22.74 (+23.3% > 200.7s DeRoPE 21.61!) with solid boots/skirt & zero artifacts! Row 4 (Co-Moving RoPE) +7.2% clean. Honest eyeball audit catches B22+26 Zone-1 over-push splitting red skirt in Rows 6 & 8!"),
+        ("exp71_kn_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 71 (Knight 1:1) · ★ Dual-Shift Tail (+19.8% CropL, +0.0s!) + Co-Moving RoPE #1 tCos 0.9361 (> DeRoPE!) + Plato's Key Zero-SGD!", "exp71_h3_xray_guided_interventions/exp71_knight_sword_arc_crop1to1.jpg", "Knight 1:1 sword slash: Dual-Shift Tail (36.0s, 0 MB) lifts CropL 10.21→12.23 (+19.8%) & BurstL 16.16 (> DeRoPE 15.99!) with crisp blade; Co-Moving RoPE hits #1 tCos 0.9361; Two-Zone & Synergy hit 13.21–15.96 (> DeRoPE 15.50) cleanly on armor!"),
+        ("exp71_gm_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 71 (Unseen Gymnast 1:1) · ★ Dual-Shift Tail Hits #1 tCos 0.9275 & Spotless 2-Arm Anatomy (+0.0s) vs B22+26 Arm-Split Catch!", "exp71_h3_xray_guided_interventions/exp71_gymnast_backflip_crop1to1.jpg", "Unseen OOD gymnast backflip: Dual-Shift Tail (36.1s, 0 MB) boosts BurstL 13.95→14.83 & #1 tCos 0.9275 with 100% spotless 2-arm anatomy; Plato's Key R_128 cleanly lifts tCos to 0.9210; honest eyeball audit flags Zone-1 B22+26 arm split in Row 8 (proving learned residuals belong strictly in B30+38+44!)."),
+        ("exp70_xray_dash", "MiniMax-H3 Video (50-blk)", "8-Family MI", "Exp 70 · ★ 6-Probe MiniMax-H3 Inference-Time Motion X-Ray Microscope (Why Fast Motion Threads Out on 4× Tokens!)", "exp70_h3_motion_xray/exp70_xray_dashboard.png", "6-panel scientific X-Ray: (1) VAE holds 87–90% sharpness zero-DiT; (2) shift=12 starves 4f tokens to 4 low-σ steps; (3) 1f anchors are +20% sharper; (4) 4f tokens starve for 1f anchors & <50% text attn + B28–36 entropy spike; (5) B24–49 back-loaded residuals; (6) Exact Two-Zone Bifurcation B20–26 (anatomy) + B44–49 (detail) & B28–34 superposition rank bloat (PR 60.1 vs 48.3)!"),
+        ("exp70_vae_ceil", "MiniMax-H3 Video (50-blk)", "8-Family MI", "Exp 70 Probe 1 · ★ Zero-DiT VAE Compression Ceiling Proof (VAE Holds 87–90% 1:1 Sharpness -> Threading Is 100% DiT Collapse!)", "exp70_h3_motion_xray/exp70_probe1_vae_ceiling.jpg", "1:1 visual proof: running razor-sharp 2-Pass DeRoPE clips through VAE.encode->decode keeps every hair strand, skirt pleat & sword crisp on 4f compressed tokens (33.4–34.6 dB PSNR, 87–90% CropL!) vs Normal 1-Pass threading!"),
+        ("exp70_x0_birth", "MiniMax-H3 Video (50-blk)", "8-Family MI", "Exp 70 Probe 2 · ★ Step-by-Step x0_pred Birth of Threading (1f Anchor f34 Locks @ s14 vs 4f f41 Cross-Hatched Through s20!)", "exp70_h3_motion_xray/exp70_probe2_x0_birth_strip.jpg", "Direct 1:1 evolution across 8 denoising steps: singleton 1f anchor f34 snaps solid by s14 (σ=0.90), while 4f cartwheel f41 stays ghostly cross-hatched through s20 (σ=0.75) — leaving only 4 steps under shift=12 to resolve 4 frames!"),
         ("exp68_p6_pk_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 68 (BRAND-NEW UNSEEN OOD Parkour Flip, 6s Pika!) · ★ 4.1 MiB Single-File Guide v2 (+0.1s!) Lifts BurstL +22.4% (11.86→14.52) & CropL +14.8% (19.81→22.75)!", "exp68_h3_mini_jerk_guide_v2/exp68_pika6s_parkour_rooftop_flip_crop1to1.jpg", "Trained on 10 multi-domain pairs (B30+38+44, single 4.1 MiB BF16 file): Row 4 (Const 0.85x, 10.6s = +0.1s!) turns blurry mid-air frontflip into razor-sharp white sneakers & crisp silhouette with +28.3% motion & higher tCos!"),
         ("exp68_hd_kn_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 68B (Native HD 1280×704 Knight) · ★ Zero-Shot 4.1 MiB Unified Guide v2 (+0.7s!) Hits #1 BurstL 23.32, +13.3% CropL & #1 tCos 0.9062!", "exp68_h3_mini_jerk_guide_v2/exp68_hd768p_knight_sword_arc_crop1to1.jpg", "Native HD 768p 1:1 knight crop: Row 3 (4.1 MiB Guide v2 Bell 0.85x, 107.3s) hits #1 temporal coherence (0.9062) & gleaming visor/chainmail detail vs Normal HD's grey motion-blur soup!"),
         ("exp68_b25_gm_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 68A (Unseen Aerial Gymnast, Base 25s) · ★ 4.1 MiB Guide v2 Cures 1.10× Over-Push Splitting & Hits #1 Synergy tCos 0.9272!", "exp68_h3_mini_jerk_guide_v2/exp68_base25s_gymnast_backflip_crop1to1.jpg", "Norm-capped 10-scene v2 keeps 100% spotless 2-arm anatomy even at 1.10x (Row 3), hits BurstL 17.87 / CropL 14.75 at Const 0.85x (Row 4), and reaches #1 tCos 0.9272 paired with Bell Per-Token Micro-DeRoPE (Row 5)!"),
@@ -3732,6 +4043,22 @@ body.public-mode .hf-only{display:none!important}
 .mpill .mjumps button{font-size:11.5px;padding:3px 9px;border-radius:12px;border-color:rgba(242,201,76,.45);color:var(--pick);background:rgba(242,201,76,.08)}
 .mpill .mjumps button:hover{background:var(--pick);color:#14161a}
 .eqbox{background:#0b0d12;border:1px solid var(--grid);border-left:3px solid var(--pick);border-radius:7px;padding:10px 14px;font:12.5px ui-monospace,monospace;color:#f1f5f9;overflow-x:auto;margin:8px 0}
+/* DeRoPE & 1-Stage Gems Tab */
+.gem-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;margin-top:12px}
+.gem-card{background:var(--bg2);border:1px solid var(--grid);border-radius:10px;padding:12px 14px;cursor:pointer;transition:border-color .15s,background .15s;display:flex;flex-direction:column;gap:6px}
+.gem-card:hover{border-color:rgba(242,201,76,.55);background:var(--bg3)}
+.gem-card.on{border-color:var(--pick);background:rgba(242,201,76,.09);box-shadow:0 0 0 1px rgba(242,201,76,.35)}
+.gem-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.gem-title{font-size:14px;font-weight:700;color:var(--ink)}
+.gem-badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;letter-spacing:.2px;white-space:nowrap}
+.gb-1s{background:rgba(107,227,155,.16);color:#6be39b;border:1px solid rgba(107,227,155,.4)}
+.gb-rr{background:rgba(96,211,255,.16);color:#60d3ff;border:1px solid rgba(96,211,255,.4)}
+.gb-sg{background:rgba(242,201,76,.16);color:#f2c94c;border:1px solid rgba(242,201,76,.45)}
+.gb-an{background:rgba(204,138,255,.18);color:#d7a8ff;border:1px solid rgba(204,138,255,.45)}
+.gb-rt{background:rgba(255,159,107,.16);color:#ffb085;border:1px solid rgba(255,159,107,.45)}
+.gem-desc{font-size:12.5px;color:var(--dim);line-height:1.45}
+.gem-stats{font-size:11.5px;color:var(--ink);font-variant-numeric:tabular-nums;opacity:.92}
+.gem-vtitle{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -3747,7 +4074,8 @@ body.public-mode .hf-only{display:none!important}
 
 <nav class="navtabs" id="navtabs">
   <button class="on" data-tab="t-ab">1. Multi-Model A/B Explorer (<span id="n-suites"></span> Suites)</button>
-  <button data-tab="t-derope">2. 🎬 Temporal DeRoPE Video A/B (Synced Slow-Mo!)</button>
+  <button data-tab="t-gems">💎 DeRoPE &amp; 1-Stage Gems</button>
+  <button data-tab="t-derope">2. 🎬 Full Video Lab (All Dropdowns)</button>
   <button data-tab="t-speed">3. ⚡ Speedup &amp; Compression Benchmarks</button>
   <button data-tab="t-atlas">4. 📊 All Full Sheets, Temporal Strips &amp; 10-Model MI (<span id="n-atlas"></span>)</button>
   <button data-tab="t-method">5. 📖 Methodology, Story &amp; Recipes</button>
@@ -3843,7 +4171,16 @@ body.public-mode .hf-only{display:none!important}
     </span>
     <span class="small" id="dr-basin-badge"></span>
     <div class="vpresets" id="dr-presets">
-      <button class="on" data-p="onepass_vs_derope">★ NEW 1-Pass vs 2-Pass (Base 25s): Normal (36s) | 5.4MB Neural Guide (36.2s!) | 2-Pass DeRoPE (200.7s!)</button>
+      <button class="on" data-p="exp74_dream">★★ NEW Exp 74 1-Stage Dream &amp; 12fps Anime (0 MB!): Normal (38s) | 1-Stage Dream (NO Dil, CropL 22.6!) | Static 12fps Anime Clock!</button>
+      <button data-p="exp74_vs_derope">★ NEW Exp 74 vs Gold DeRoPE: 1-Stage Dream (132s) | 3-Anchor 2× Wide (100s) | 200.7s Gold DeRoPE!</button>
+      <button data-p="exp73_winners">★ Exp 73 Zero-Smear &amp; 1-Stage (0 MB!): Normal (38s) | 1-Stage 1f-Only Re-Roll (103s!) | Surg 17f Zero-Smear DyRoPE (109s, CropL 27.0!)</button>
+      <button data-p="exp73_ab_smear">★ NEW Exp 73 A/B Proof: Smeared Init (0.72) vs 1f-Only Zero-Smear (0.96) vs 200.7s Gold DeRoPE!</button>
+      <button data-p="rt69b_768p">★ NEW Exp 69b 768p Round-Trip (ZERO LatentUpscale!): Ctrl A (0.65) | Hybrid 1 Low-Pass Anchor (CropL 26.7!) | Hybrid 4 Pass-3 Speed-Lock!</button>
+      <button data-p="ttc_winners">★ NEW Exp 72 TTC (0 MB!): Normal (38s) | Tail Heun+DualShift (52s, +15%!) | 1f-Frozen Sawtooth / Surgical 17f!</button>
+      <button data-p="ttc_heavy">★ NEW Exp 72 TTC vs DeRoPE: Normal | Heavy 1-Pass Combo (85s, KN +44.6%!) | 2-Pass DeRoPE (200.7s!)</button>
+      <button data-p="xray_dualshift">★ NEW Exp 71 X-Ray (+0.0s! 0 MB!): Normal (37s) | Dual-Shift Tail (+23.3% CropL!) | 2-Pass DeRoPE (200.7s!)</button>
+      <button data-p="xray_clean3">★ NEW Exp 71 Zero-Weight Trio: Normal | Dual-Shift Tail (+0s) | Co-Moving RoPE (#1 tCos!)</button>
+      <button data-p="onepass_vs_derope">★ 1-Pass vs 2-Pass (Base 25s): Normal (36s) | 5.4MB Neural Guide (36.2s!) | 2-Pass DeRoPE (200.7s!)</button>
       <button data-p="onepass_stack">★ NEW 1-Pass Stacking (Base 25s): Normal | Bell Micro-DeRoPE (+0s!) | Holy Grail / Guide v2 (+0.2s!)</button>
       <button data-p="onepass_hd">★ NEW 1-Pass HD 768p (+1s!): Normal HD | Per-Token Micro-DeRoPE (+24.9%!) | Zero-Shot Neural Guide</button>
       <button data-p="onepass_ood">★ NEW 1-Pass Unseen Parkour (6s Pika, 10.6s!): Normal | 4.0MB Guide v2 (+22.4%!) | Guide v2 + Micro-DeRoPE</button>
@@ -3906,6 +4243,67 @@ body.public-mode .hf-only{display:none!important}
   <div style="overflow-x:auto"><table id="dr-tbl"><thead>
     <tr><th>Arm</th><th>Size</th><th>P1 s ↓</th><th>P2 s ↓</th><th>Total s ↓</th><th>Dilated f</th><th>Mot ↑</th><th>Peak Burst Lap (N→D)</th><th>Full Lap (N→D)</th><th>tCos (N→D)</th><th>Keep ↑</th></tr>
   </thead><tbody></tbody></table></div>
+</section>
+
+<!-- ==================== CURATED TAB: DEROPE & 1-STAGE GEMS (ZERO MASSIVE DROPDOWNS!) ==================== -->
+<section class="tabpane" id="t-gems">
+  <div class="picker-bar">
+    <span class="small" style="color:var(--pick);font-weight:700">💎 Curated Video Gems — Click any card below to load its exact 3-way synced comparison (zero giant dropdown hunting!)</span>
+    <div class="pillbar" id="gem-pills">
+      <button class="on" data-cat="all">All Gems</button>
+      <button data-cat="1stage">True Single-Pass</button>
+      <button data-cat="reroll">1-Latent Re-Roll (No Dilation)</button>
+      <button data-cat="surgical">Local 1× Burst (Mini Stage-2)</button>
+      <button data-cat="anime">12fps Anime Clock</button>
+      <button data-cat="rt768">768p Round-Trip</button>
+      <button data-cat="micro">Micro-LoRA DeRoPE</button>
+    </div>
+  </div>
+
+  <div class="h2h">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+      <div>
+        <div id="gem-active-title" style="font-size:16px;font-weight:700;color:var(--pick)"></div>
+        <div id="gem-active-note" class="small" style="margin-top:2px;color:var(--dim)"></div>
+      </div>
+      <span id="gem-active-badge" class="gem-badge gb-1s"></span>
+    </div>
+    <div class="vgrid cols3" id="gem-vgrid">
+      <div class="vcard" id="gm-card-a">
+        <div class="vtag va"><span>A</span><span class="gem-vtitle" id="gm-lbl-a"></span></div>
+        <video id="gm-vid-a" playsinline loop muted preload="auto"></video>
+        <div class="vmeta" id="gm-meta-a"></div>
+      </div>
+      <div class="vcard" id="gm-card-b">
+        <div class="vtag vb"><span>B</span><span class="gem-vtitle" id="gm-lbl-b"></span></div>
+        <video id="gm-vid-b" playsinline loop muted preload="auto"></video>
+        <div class="vmeta" id="gm-meta-b"></div>
+      </div>
+      <div class="vcard" id="gm-card-c">
+        <div class="vtag vc"><span>C</span><span class="gem-vtitle" id="gm-lbl-c"></span></div>
+        <video id="gm-vid-c" playsinline loop muted preload="auto"></video>
+        <div class="vmeta" id="gm-meta-c"></div>
+      </div>
+    </div>
+
+    <div class="vbar">
+      <button id="gm-play" class="on">▶ Play All</button>
+      <button id="gm-prevf" title="Step back 1 frame">−1f</button>
+      <button id="gm-nextf" title="Step forward 1 frame">+1f</button>
+      <button id="gm-jump-peak" title="Jump straight to peak action burst">⚡ Jump to Peak Action</button>
+      <input type="range" id="gm-scrub" min="0" max="72" step="1" value="0">
+      <span class="small" style="min-width:92px;font-variant-numeric:tabular-nums"><b id="gm-flbl">f00 / 72</b> (<span id="gm-tlbl">0.00s</span>)</span>
+      <span class="seg" id="gm-speed">
+        <button data-r="0.15">0.15×</button>
+        <button data-r="0.25">0.25×</button>
+        <button class="on" data-r="0.5">0.5×</button>
+        <button data-r="1.0">1.0×</button>
+      </span>
+      <label class="small" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" id="gm-loopburst"> Loop Peak Burst</label>
+    </div>
+  </div>
+
+  <div class="gem-grid" id="gem-grid"></div>
 </section>
 
 <!-- ==================== TAB 3: SPEEDUP & COMPRESSION BENCHMARKS ==================== -->
@@ -4465,11 +4863,20 @@ let drBurstLo = 1.2, drBurstHi = 2.6;
 
 const DR_OOD_SCENES = new Set(["gymnast_backflip","parkour_rooftop_flip","skateboard_kickflip","martial_arts_kick","breakdancer_windmill"]);
 const DR_1PASS_PREF = [
+  "exp78_74s_ds_pika26s","exp78_40s_fullpika_e2e","exp78_136s_base_nolora","exp78_101s_base8step","exp78_49s_k3cartwheel_e2e",
+  "exp77_base25s_k3_48fps","exp77_pika6s_k3_1pass_12fps","exp77_pika6s_k3_nolora","exp77_pika6s_k3_lora",
+  "exp75_anime12fps_euler","exp75_anime12fps_euler_v2","exp76_platos_key_3bin","exp76_platos_key_3bin_heun","exp76_pika6s_anime12fps",
+  "exp74_1stage_dream","exp74_anime_12fps","exp74_3anchor_2x_wide","exp74_surg17f_v2","exp74_anime_8fps",
+  "exp73_surg17f_zero_smear","exp73_1f_only_reroll","exp73_antientropy_ttc","exp73_causal_anti_flip","exp73_surg17f_smeared_ab","exp73_focused_attn_audit",
+  "exp72_tail_heun_dualshift","exp72_anchor_frozen_sawtooth","exp72_surgical_17f_burst_dr","exp72_heavy_1pass_ttc_combo","exp72_zone12_deep_loop",
+  "exp71_dual_shift_tail","exp71_comoving_rope","exp71_platos_key_proc","exp71_anchor_text_attn","exp71_stpag_b26_34",
   "exp65_neural_guide_base25s","exp67_holy_grail_combo","exp68_guide_v2_base25s","exp68_guide_v2_combo_base25s",
   "exp67_guide_hidden_085","exp67_bell_frame_t135","exp66a_1pass_vderope_t120","exp67_vderope_t120","exp67_bell_tok_t110",
   "exp63_1pass_dual_rope_base25s","exp68_guide_v2_bell_base25s",
+  "exp71_twozone_guide_v3","exp71_xray_synergy",
   "exp68_guide_v2_pika6s","exp68_guide_v2_combo_pika6s","exp65_neural_guide_pika6s","exp63_1pass_micro_derope_pika6s",
   "exp66b_hd_vderope_tok","exp67_hd_guide_hidden_085","exp68_hd_guide_v2","exp67_hd_holy_grail","exp67_hd_vderope_t120","exp68_hd_guide_v2_combo","exp66b_hd_grand_combo",
+  "exp69b_rt_lp_anchor","exp69b_rt_pass3_lock","exp69b_rt_ctrl","exp69b_rt_softmask","exp69b_rt_inv_dyrope",
 ];
 
 function drClipOptions(pk){
@@ -4477,7 +4884,8 @@ function drClipOptions(pk){
   const arms = DR.prompts[pk].arms;
   const pref = DR_1PASS_PREF.concat(["base_25s","pika_full_6s","lx4s_full_4s","pika_r4_unclamp","pika_r4_0hook_p2","graft5s_lx8r4","pika_r4_basin_c0","pika_r4_basin_c7","hf_base","hf_s08_c0","hf_s08_c7","hf_s11_c0","hf_s11_c7","hf_remap_c0","hf_remap_c7","hd_pika_full","hd_pika_r4_0hook","hd_graft5s_pika0h","hd_768p_r4_all50","hd_768p_r4_c0","hd_768p_r4_c7"]);
   const order = pref.filter(k => k in arms).concat(Object.keys(arms).filter(k => !pref.includes(k)));
-  const opts = [];
+  const resOpts = [], baseOpts = [];
+  const seenBaseSrc = new Set();
   order.forEach(ak => {
     const e = arms[ak]; if(!e) return;
     const is1p = !!(e.is_1pass || e.dilation_ratio === 1.0);
@@ -4485,35 +4893,39 @@ function drClipOptions(pk){
     const dCrop = (e.normal.crop_lapRMS != null && e.derope.crop_lapRMS != null)
       ? ` | cLap ${e.normal.crop_lapRMS.toFixed(1)}→${e.derope.crop_lapRMS.toFixed(1)}${e.crop_lap_gain_pct!=null?` (${e.crop_lap_gain_pct>=0?'+':''}${e.crop_lap_gain_pct}%)`:''}`
       : "";
-    opts.push({
-      id:`${ak}:normal`,
-      label:`${e.label} · Normal Video (${e.p1_s}s)`,
-      src:e.normal_mp4,
-      meta:`Normal 1-Pass: ${e.p1_s}s | ${e.size_mb} MB | bLap ${e.normal.burst_lapRMS.toFixed(1)}${nCrop} | mot ${e.normal.motion_L1.toFixed(2)} | tCos ${e.normal.tCos.toFixed(3)}`,
-      peak:e.peak_frame,
-    });
     if(is1p){
-      opts.push({
+      resOpts.push({
         id:`${ak}:derope`,
-        label:`${e.label} · 1-Pass (${e.total_s}s, bLap ${e.burst_lap_gain_pct>=0?'+':''}${e.burst_lap_gain_pct}%)`,
+        label:`[RESULT ${e.total_s}s] ${e.label}`,
         src:e.derope_mp4,
-        meta:`1-Pass (NO P2!): ${e.total_s}s (73f) | bLap ${e.normal.burst_lapRMS.toFixed(1)}→${e.derope.burst_lapRMS.toFixed(1)} (${e.burst_lap_gain_pct>=0?'+':''}${e.burst_lap_gain_pct}%)${dCrop} | tCos ${e.derope.tCos.toFixed(3)}`,
+        meta:`RESULT (${e.total_s}s, 73f) | bLap ${e.normal.burst_lapRMS.toFixed(1)}→${e.derope.burst_lapRMS.toFixed(1)} (${e.burst_lap_gain_pct>=0?'+':''}${e.burst_lap_gain_pct}%)${dCrop} | tCos ${e.derope.tCos.toFixed(3)}`,
         peak:e.peak_frame,
       });
     } else {
-      opts.push({
+      resOpts.push({
         id:`${ak}:derope`,
-        label:`${e.label} · DeRoPE (${e.total_s}s, ${e.burst_lap_gain_pct>=0?'+':''}${e.burst_lap_gain_pct}%)`,
+        label:`[2-PASS ${e.total_s}s] ${e.label}`,
         src:e.derope_mp4,
-        meta:`2-Pass DeRoPE: ${e.total_s}s (${e.dilated_frames}f) | bLap ${e.normal.burst_lapRMS.toFixed(1)}→${e.derope.burst_lapRMS.toFixed(1)} (${e.burst_lap_gain_pct>=0?'+':''}${e.burst_lap_gain_pct}%) | tCos ${e.derope.tCos.toFixed(3)} | Keep ${e.choreo_cos_p1_p2}`,
+        meta:`2-Pass DeRoPE (${e.total_s}s, ${e.dilated_frames}f) | bLap ${e.normal.burst_lapRMS.toFixed(1)}→${e.derope.burst_lapRMS.toFixed(1)} (${e.burst_lap_gain_pct>=0?'+':''}${e.burst_lap_gain_pct}%) | tCos ${e.derope.tCos.toFixed(3)} | Keep ${e.choreo_cos_p1_p2||e.keep_luma||""}`,
         peak:e.peak_frame,
       });
     }
     if(e.oracle_mp4){
-      opts.push({id:`${ak}:oracle`, label:`${e.label} · Oracle Heatmap`, src:e.oracle_mp4, meta:`H3JerkOracle Heatmap overlay (${e.dilated_frames}f dilated, ${e.dilation_ratio}×)`, peak:e.peak_frame});
+      resOpts.push({id:`${ak}:oracle`, label:`[ORACLE] ${e.label}`, src:e.oracle_mp4, meta:`H3JerkOracle Heatmap overlay (${e.dilated_frames}f dilated, ${e.dilation_ratio}×)`, peak:e.peak_frame});
     }
+    const isNewBase = !seenBaseSrc.has(e.normal_mp4);
+    seenBaseSrc.add(e.normal_mp4);
+    baseOpts.push({
+      id:`${ak}:normal`,
+      label:`[NORMAL BASELINE ${e.p1_s}s] ${isNewBase ? e.label : "(same baseline) " + e.label}`,
+      src:e.normal_mp4,
+      meta:`Normal Baseline (${e.p1_s}s) | bLap ${e.normal.burst_lapRMS.toFixed(1)}${nCrop} | mot ${e.normal.motion_L1.toFixed(2)} | tCos ${e.normal.tCos.toFixed(3)}`,
+      peak:e.peak_frame,
+      _dup:!isNewBase,
+    });
   });
-  return opts;
+  // Put ALL actual results FIRST and only unique baselines at the bottom (presets can still resolve hidden duplicate IDs via _allOpts)
+  return resOpts.concat(baseOpts.filter(o => !o._dup));
 }
 
 function drApplyAudio(){
@@ -4524,14 +4936,20 @@ function drApplyAudio(){
 function drLoadClips(ids){
   const opts = drClipOptions(drPrompt);
   const byId = Object.fromEntries(opts.map(o => [o.id, o]));
+  const arms = (DR && DR.prompts && DR.prompts[drPrompt] && DR.prompts[drPrompt].arms) || {};
   const wasPlaying = drPlaying;
   drPauseAll();
   const peaks = [];
   drSels.forEach((sel, i) => {
-    const pick = ids[i] && byId[ids[i]] ? ids[i] : (opts[i] ? opts[i].id : "");
-    sel.value = pick;
-    const o = byId[pick];
+    let o = ids[i] ? byId[ids[i]] : null;
+    if(!o && ids[i] && ids[i].endsWith(":normal")){
+      const ak = ids[i].slice(0, -7);
+      const src = arms[ak] && arms[ak].normal_mp4;
+      if(src) o = opts.find(x => x.src === src);
+    }
+    if(!o) o = opts[i] || opts[0];
     if(o){
+      sel.value = o.id;
       if(drVids[i].getAttribute("src") !== o.src){ drVids[i].src = o.src; drVids[i].load(); }
       drVids[i].playbackRate = drRate;
       drMetas[i].textContent = o.meta;
@@ -4568,9 +4986,11 @@ function drPauseAll(){
 }
 
 function drApplyPreset(pKey){
-  if((pKey==="hd768" || pKey==="onepass_hd") && !drPrompt.endsWith("_hd768p")){
+  if((pKey==="hd768" || pKey==="onepass_hd" || pKey==="rt69b_768p") && !drPrompt.endsWith("_hd768p")){
     drPrompt = (pKey==="onepass_hd" && DR.prompts.knight_hd768p) ? "knight_hd768p" : (DR.prompts.swordswoman_hd768p ? "swordswoman_hd768p" : drPrompt);
     $("#dr-prompt").value = drPrompt; drPopulatePrompt();
+  } else if(pKey==="rt69b_768p" && !(DR.prompts[drPrompt] && DR.prompts[drPrompt].arms && DR.prompts[drPrompt].arms.exp69b_rt_lp_anchor)){
+    drPrompt = "swordswoman_hd768p"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
   } else if(pKey==="onepass_ood" && !DR_OOD_SCENES.has(drPrompt)){
     drPrompt = DR.prompts.parkour_rooftop_flip ? "parkour_rooftop_flip" : (DR.prompts.gymnast_backflip ? "gymnast_backflip" : drPrompt);
     $("#dr-prompt").value = drPrompt; drPopulatePrompt();
@@ -4578,9 +4998,13 @@ function drApplyPreset(pKey){
     drPrompt = "swordswoman_ltx25"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
   } else if(pKey==="ltx25hd" && DR.prompts.swordswoman_ltx25_hd && !drPrompt.endsWith("_ltx25_hd")){
     drPrompt = "swordswoman_ltx25_hd"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
+  } else if((pKey==="exp74_dream" || pKey==="exp74_vs_derope" || pKey==="exp73_winners" || pKey==="exp73_ab_smear") && drPrompt!=="swordswoman_cartwheel"){
+    drPrompt = "swordswoman_cartwheel"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
+  } else if((pKey==="ttc_winners" || pKey==="ttc_heavy" || pKey==="xray_dualshift" || pKey==="xray_clean3") && !(drPrompt==="swordswoman_cartwheel" || drPrompt==="knight_sword_arc" || drPrompt==="gymnast_backflip")){
+    drPrompt = drPrompt.startsWith("knight_") ? "knight_sword_arc" : "swordswoman_cartwheel"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
   } else if(pKey==="onepass_stack" && (drPrompt.endsWith("_hd768p") || drPrompt.endsWith("_ltx25") || drPrompt.endsWith("_ltx25_hd"))){
     drPrompt = drPrompt.startsWith("knight_") ? "knight_sword_arc" : "swordswoman_cartwheel"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
-  } else if(pKey!=="hd768" && pKey!=="onepass_hd" && pKey!=="onepass_ood" && pKey!=="onepass_stack" && pKey!=="ltx25" && pKey!=="ltx25hd" && (drPrompt.endsWith("_hd768p") || drPrompt.endsWith("_ltx25") || drPrompt.endsWith("_ltx25_hd") || DR_OOD_SCENES.has(drPrompt))){
+  } else if(pKey!=="hd768" && pKey!=="onepass_hd" && pKey!=="rt69b_768p" && pKey!=="onepass_ood" && pKey!=="onepass_stack" && pKey!=="exp74_dream" && pKey!=="exp74_vs_derope" && pKey!=="exp73_winners" && pKey!=="exp73_ab_smear" && pKey!=="ttc_winners" && pKey!=="ttc_heavy" && pKey!=="xray_dualshift" && pKey!=="xray_clean3" && pKey!=="ltx25" && pKey!=="ltx25hd" && (drPrompt.endsWith("_hd768p") || drPrompt.endsWith("_ltx25") || drPrompt.endsWith("_ltx25_hd") || DR_OOD_SCENES.has(drPrompt))){
     drPrompt = drPrompt.startsWith("knight_") ? "knight_sword_arc" : "swordswoman_cartwheel"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
   }
   $$("#dr-presets button").forEach(b => b.classList.toggle("on", b.dataset.p===pKey));
@@ -4588,6 +5012,33 @@ function drApplyPreset(pKey){
   const hdDefault = drPrompt==="knight_hd768p"
     ? [3, ["hd_768p_r4_c0:normal", "hd_768p_r4_c0:derope", "hd_768p_r4_c7:derope"]]
     : [3, ["hd_pika_full:derope", "hd_768p_r4_c0:derope", "hd_768p_r4_c7:derope"]];
+  const exp74Dream = arms.exp74_1stage_dream
+    ? [3, ["exp74_1stage_dream:normal", "exp74_1stage_dream:derope", "exp74_anime_12fps:derope"]]
+    : [3, ["exp73_surg17f_zero_smear:normal", "exp73_1f_only_reroll:derope", "exp73_surg17f_zero_smear:derope"]];
+  const exp74VsDerope = arms.exp74_1stage_dream
+    ? [3, ["exp74_1stage_dream:derope", "exp74_3anchor_2x_wide:derope", "base_25s:derope"]]
+    : exp74Dream;
+  const exp73Winners = arms.exp73_surg17f_zero_smear
+    ? [3, ["exp73_surg17f_zero_smear:normal", "exp73_1f_only_reroll:derope", "exp73_surg17f_zero_smear:derope"]]
+    : [3, ["exp72_tail_heun_dualshift:normal", "exp72_tail_heun_dualshift:derope", "base_25s:derope"]];
+  const exp73AbSmear = arms.exp73_surg17f_zero_smear
+    ? [3, ["exp73_surg17f_smeared_ab:derope", "exp73_surg17f_zero_smear:derope", "base_25s:derope"]]
+    : exp73Winners;
+  const rt69b = arms.exp69b_rt_lp_anchor
+    ? [3, ["exp69b_rt_ctrl:derope", "exp69b_rt_lp_anchor:derope", "exp69b_rt_pass3_lock:derope"]]
+    : hdDefault;
+  const ttcWinners = arms.exp72_tail_heun_dualshift
+    ? [3, ["exp72_tail_heun_dualshift:normal", "exp72_tail_heun_dualshift:derope", drPrompt==="gymnast_backflip" ? "exp72_surgical_17f_burst_dr:derope" : "exp72_anchor_frozen_sawtooth:derope"]]
+    : [3, ["exp71_dual_shift_tail:normal", "exp71_dual_shift_tail:derope", "base_25s:derope"]];
+  const ttcHeavy = arms.exp72_heavy_1pass_ttc_combo
+    ? [3, ["exp72_heavy_1pass_ttc_combo:normal", "exp72_heavy_1pass_ttc_combo:derope", arms.base_25s ? "base_25s:derope" : "exp72_surgical_17f_burst_dr:derope"]]
+    : ttcWinners;
+  const xrayDualShift = arms.exp71_dual_shift_tail
+    ? [3, ["exp71_dual_shift_tail:normal", "exp71_dual_shift_tail:derope", arms.base_25s ? "base_25s:derope" : "exp68_guide_v2_base25s:derope"]]
+    : [3, ["exp65_neural_guide_base25s:normal", "exp65_neural_guide_base25s:derope", "base_25s:derope"]];
+  const xrayClean3 = arms.exp71_dual_shift_tail
+    ? [3, ["exp71_dual_shift_tail:normal", "exp71_dual_shift_tail:derope", arms.exp71_comoving_rope ? "exp71_comoving_rope:derope" : "exp71_platos_key_proc:derope"]]
+    : xrayDualShift;
   const onePassVsDeRoPE = arms.exp65_neural_guide_base25s
     ? [3, ["exp65_neural_guide_base25s:normal", "exp65_neural_guide_base25s:derope", "base_25s:derope"]]
     : [3, ["exp67_holy_grail_combo:normal", "exp67_holy_grail_combo:derope", "base_25s:derope"]];
@@ -4601,6 +5052,15 @@ function drApplyPreset(pKey){
     ? [3, ["exp68_guide_v2_pika6s:normal", "exp68_guide_v2_pika6s:derope", "exp68_guide_v2_combo_pika6s:derope"]]
     : onePassStack;
   const map = {
+    exp74_dream:       exp74Dream,
+    exp74_vs_derope:   exp74VsDerope,
+    exp73_winners:     exp73Winners,
+    exp73_ab_smear:    exp73AbSmear,
+    rt69b_768p:        rt69b,
+    ttc_winners:       ttcWinners,
+    ttc_heavy:         ttcHeavy,
+    xray_dualshift:    xrayDualShift,
+    xray_clean3:       xrayClean3,
     onepass_vs_derope: onePassVsDeRoPE,
     onepass_stack:     onePassStack,
     onepass_hd:        onePassHD,
@@ -4882,6 +5342,10 @@ document.addEventListener("keydown", e => {
     else if(e.key==="+" || e.key==="=") abStage.zoomBy(0.5);
     else if(e.key==="-") abStage.zoomBy(-0.5);
     else if(e.key==="0") abStage.resetZoom();
+  } else if(activeTab==="t-gems"){
+    if(e.key===" "){ e.preventDefault(); $("#gm-play").click(); }
+    else if(e.key==="ArrowLeft"){ e.preventDefault(); $("#gm-prevf").click(); }
+    else if(e.key==="ArrowRight"){ e.preventDefault(); $("#gm-nextf").click(); }
   } else if(activeTab==="t-derope"){
     if(e.key===" "){ e.preventDefault(); $("#dr-play").click(); }
     else if(e.key==="ArrowLeft"){ e.preventDefault(); $("#dr-prevf").click(); }
@@ -4893,11 +5357,437 @@ document.addEventListener("keydown", e => {
   }
 });
 
+// ==================== CURATED TAB: DEROPE & 1-STAGE GEMS ====================
+const gmVids = [$("#gm-vid-a"), $("#gm-vid-b"), $("#gm-vid-c")];
+const gmLbls = [$("#gm-lbl-a"), $("#gm-lbl-b"), $("#gm-lbl-c")];
+const gmMetas = [$("#gm-meta-a"), $("#gm-meta-b"), $("#gm-meta-c")];
+let gmRate = 0.5, gmPlaying = false, gmCur = null, gmCat = "all";
+let gmBurstLo = 1.4, gmBurstHi = 2.1;
+
+function gmArm(pk, ak, which){
+  const a = DR && DR.prompts && DR.prompts[pk] && DR.prompts[pk].arms && DR.prompts[pk].arms[ak];
+  if(!a) return null;
+  if(which === "normal"){
+    return {
+      src: a.normal_mp4,
+      meta: `Baseline (${a.p1_s}s) | bLap ${a.normal.burst_lapRMS.toFixed(1)}${a.normal.crop_lapRMS!=null?" | cLap "+a.normal.crop_lapRMS.toFixed(1):""} | tCos ${a.normal.tCos.toFixed(3)}`,
+      peak: a.peak_frame || 43,
+    };
+  }
+  return {
+    src: a.derope_mp4,
+    meta: `${a.total_s}s | ${a.size_mb} MB | bLap ${a.derope.burst_lapRMS.toFixed(1)}${a.derope.crop_lapRMS!=null?" | cLap "+a.derope.crop_lapRMS.toFixed(1):""} | tCos ${a.derope.tCos.toFixed(3)}`,
+    peak: a.peak_frame || 43,
+  };
+}
+
+function buildGemCatalog(){
+  const raw = [
+    {
+      id:"gem_exp80_hd_sw_k3", cat:"anime", badge:"★★★ EXP 80 NATIVE HD 1280×704 · ANIME 1 CURSE-AUDIT!", bcls:"gb-an",
+      title:"★★★ Exp 80 Native HD 1280×704 Anime 1 (Swordswoman): Normal HD vs 0MB K=3 @ 0.80 vs Gold DeRoPE HD!",
+      note:"Native 768p HD (2.4× pixels!) side-by-side curse audit: Normal 1-Pass Pika HD vs 0 MB No-LoRA K=3 48fps→12fps @ σ=0.80 (untouched native audio!) vs Normal 2-Pass Gold DeRoPE HD!",
+      stats:"1280×704 Native HD · Anime 1 (Swordswoman) · K=3 0MB @ 0.80 vs Gold DeRoPE HD",
+      peak:26,
+      clips:[
+        {lbl:"Ctrl: Normal 1-Pass HD", ref:gmArm("exp80_hd768_swordswoman","e80_k3_0mb_080","normal")},
+        {lbl:"★★★ 0MB K=3 48fps→12fps HD @ 0.80", ref:gmArm("exp80_hd768_swordswoman","e80_k3_0mb_080","derope")},
+        {lbl:"Gold: Normal 2-Pass DeRoPE HD", ref:gmArm("exp80_hd768_swordswoman","e80_gold_derope","derope")},
+      ],
+    },
+    {
+      id:"gem_exp80_hd_sw_1stage", cat:"reroll", badge:"★★ EXP 80 NATIVE HD 1280×704 · ANIME 1 1-STAGE & SURGICAL!", bcls:"gb-rr",
+      title:"★★ Exp 80 Native HD 1280×704 Anime 1: Base Normal HD vs 1-Stage Dream HD vs Surg 17f 1×-Only HD!",
+      note:"Native 768p HD curse audit of our 0 MB Base-25s methods: Base Normal HD vs Pure 1-Stage Dream (NO dilation!) vs Surg 17f 1×-Only Zero-Smear DyRoPE HD!",
+      stats:"1280×704 Native HD · 0 MB Weights · Base Normal vs 1-Stage Dream vs Surg 17f",
+      peak:36,
+      clips:[
+        {lbl:"Ctrl: Base 25s Normal HD", ref:gmArm("exp80_hd768_swordswoman","e80_1stage_dream","normal")},
+        {lbl:"★★ 1-Stage Dream HD (NO Dil)", ref:gmArm("exp80_hd768_swordswoman","e80_1stage_dream","derope")},
+        {lbl:"★★ Surg 17f 1×-Only HD", ref:gmArm("exp80_hd768_swordswoman","e80_surg17f_1f","derope")},
+      ],
+    },
+    {
+      id:"gem_exp80_hd_shonen_k3", cat:"anime", badge:"★★★ EXP 80 NATIVE HD 1280×704 · ANIME 2 CURSE-AUDIT!", bcls:"gb-an",
+      title:"★★★ Exp 80 Native HD 1280×704 Anime 2 (Shonen Samurai Dash): Normal HD vs K=3 0MB @ 0.80 vs Gold DeRoPE HD!",
+      note:"Native 768p HD on unseen Moonlit Bamboo Bridge Samurai Dash: Normal 1-Pass Pika HD vs 0 MB K=3 48fps→12fps @ σ=0.80 vs Gold 2-Pass DeRoPE HD (plus LoRA @ 0.72, 1-Pass K=3, 1-Stage Dream & Surg 17f in Tab 2!)",
+      stats:"1280×704 Native HD · Anime 2 (Shonen Samurai) · Full 9-Arm HD Comparison",
+      peak:30,
+      clips:[
+        {lbl:"Ctrl: Normal 1-Pass HD", ref:gmArm("exp80_hd768_shonen_dash","e80_k3_0mb_080","normal")},
+        {lbl:"★★★ 0MB K=3 48fps→12fps HD @ 0.80", ref:gmArm("exp80_hd768_shonen_dash","e80_k3_0mb_080","derope")},
+        {lbl:"Gold: Normal 2-Pass DeRoPE HD", ref:gmArm("exp80_hd768_shonen_dash","e80_gold_derope","derope")},
+      ],
+    },
+    {
+      id:"gem_exp80_hd_shonen_1stage", cat:"reroll", badge:"★★ EXP 80 NATIVE HD 1280×704 · ANIME 2 1-STAGE & 1-PASS K=3!", bcls:"gb-rr",
+      title:"★★ Exp 80 Native HD 1280×704 Anime 2 (Shonen Samurai): Base Normal HD vs 1-Stage Dream HD vs Base 1-Pass K=3 HD!",
+      note:"Native 768p HD curse audit on Moonlit Bamboo Bridge Samurai Dash: Base 25s Normal HD vs 1-Stage Dream HD (0 MB, NO dilation) vs Base 1-Pass K=3 Static 12fps Euler HD (0 MB)!",
+      stats:"1280×704 Native HD · Anime 2 · 0 MB Base-25s Methods",
+      peak:30,
+      clips:[
+        {lbl:"Ctrl: Base 25s Normal HD", ref:gmArm("exp80_hd768_shonen_dash","e80_1stage_dream","normal")},
+        {lbl:"★★ 1-Stage Dream HD (NO Dil)", ref:gmArm("exp80_hd768_shonen_dash","e80_1stage_dream","derope")},
+        {lbl:"★★ Base 1-Pass K=3 12fps HD", ref:gmArm("exp80_hd768_shonen_dash","e80_base_1pass_k3","derope")},
+      ],
+    },
+    {
+      id:"gem_exp80_hd_kunoichi_k3", cat:"anime", badge:"★★★ EXP 80 NATIVE HD 1280×704 · ANIME 3 CLOSE-UP CURSE-AUDIT!", bcls:"gb-an",
+      title:"★★★ Exp 80 Native HD 1280×704 Anime 3 (Neon Rooftop Kunoichi Flip): Normal HD vs K=3 0MB @ 0.80 vs Gold DeRoPE HD!",
+      note:"Close-medium 1280×704 HD framing on brand-new Neon Rain Rooftop Cyber-Kunoichi 360° Flip + Twin Kunai: face, hands & blades are huge so every curse or fix is crystal clear!",
+      stats:"1280×704 Native HD · Anime 3 (Close-Medium Kunoichi) · Full 9-Arm HD Comparison",
+      peak:34,
+      clips:[
+        {lbl:"Ctrl: Normal 1-Pass HD", ref:gmArm("exp80_hd768_kunoichi_flip","e80_k3_0mb_080","normal")},
+        {lbl:"★★★ 0MB K=3 48fps→12fps HD @ 0.80", ref:gmArm("exp80_hd768_kunoichi_flip","e80_k3_0mb_080","derope")},
+        {lbl:"Gold: Normal 2-Pass DeRoPE HD", ref:gmArm("exp80_hd768_kunoichi_flip","e80_gold_derope","derope")},
+      ],
+    },
+    {
+      id:"gem_exp80_hd_kunoichi_1stage", cat:"reroll", badge:"★★ EXP 80 NATIVE HD 1280×704 · ANIME 3 1-STAGE & 0.72 LoRA!", bcls:"gb-rr",
+      title:"★★ Exp 80 Native HD 1280×704 Anime 3 (Kunoichi Flip): Base Normal HD vs 1-Stage Dream HD vs K=3 LoRA @ 0.72 HD!",
+      note:"Close-medium 1280×704 HD comparison on Cyber-Kunoichi Flip: Base Normal HD vs 1-Stage Dream HD vs K=3+LoRA @ σ=0.72 HD!",
+      stats:"1280×704 Native HD · Anime 3 · Close-Up Curse Audit",
+      peak:34,
+      clips:[
+        {lbl:"Ctrl: Base 25s Normal HD", ref:gmArm("exp80_hd768_kunoichi_flip","e80_1stage_dream","normal")},
+        {lbl:"★★ 1-Stage Dream HD (NO Dil)", ref:gmArm("exp80_hd768_kunoichi_flip","e80_1stage_dream","derope")},
+        {lbl:"★★★ K=3 + LoRA @ 0.72 HD", ref:gmArm("exp80_hd768_kunoichi_flip","e80_k3_lora_072","derope")},
+      ],
+    },
+    {
+      id:"gem_exp79_37s_0mb_and_072", cat:"anime", badge:"★★★ 37s · 0 MB ZERO CLOCK LoRA · ALL 36 CELS CLEAN!", bcls:"gb-an",
+      title:"★★★ Exp 79 36.8s ZERO-CLOCK-LORA & 37.4s σ=0.72 Full Pika Anime (ALL 36 CELS CLEAN, #1 tCos 0.876!)",
+      note:"Zero clock LoRA needed (0 MB!) — Pane B (36.8s, 0 MB No-LoRA @ σ=0.80) actually beat WITH-LoRA on tCos (0.8664 vs 0.8337!), and Pane C (37.4s @ σ=0.72) hits #1 tCos 0.8757 (> 201s Gold DeRoPE!) & #1 Mot 4.82 — BOTH spotless across ALL 36 cels (f00–f70) with untouched Step-1 native audio!",
+      stats:"36.8s (0 MB No-LoRA, tCos 0.866) / 37.4s (σ=0.72, #1 tCos 0.876 > DeRoPE!) · ALL 36 CELS CLEAN!",
+      peak:24,
+      clips:[
+        {lbl:"Normal 1-Pass (38s)", ref:gmArm("swordswoman_cartwheel","exp79_37s_fullpika_0mb_nolora","normal")},
+        {lbl:"★★★ 36.8s 0MB No-LoRA @ 0.80 (tCos 0.866!)", ref:gmArm("swordswoman_cartwheel","exp79_37s_fullpika_0mb_nolora","derope")},
+        {lbl:"★★★ 37.4s @ σ=0.72 (#1 tCos 0.876!)", ref:gmArm("swordswoman_cartwheel","exp79_37s_fullpika_sig072","derope")},
+      ],
+    },
+    {
+      id:"gem_exp79_ood_shonen_dash", cat:"anime", badge:"★★★ OOD ANIME 2 · 35.5s · ALL 36 CELS CLEAN!", bcls:"gb-an",
+      title:"★★★ Exp 79 OOD Anime 2 (`anime_shonen_dash`): 35.5s Full Pika K=3 (+30% CropL, ALL 36 CELS CLEAN!)",
+      note:"Zero-shot on brand-new moonlit samurai bamboo-bridge draw-slash! Pane B (35.5s Full Pika 158f hold=4 K=3+RYS @ σ=0.80, untouched native audio) jumps CropL 19.30 → 25.02 (+29.6%) with razor-sharp face/eyes/hands/cyan slash & ZERO cursed frames across all 36 cels! (Note: DS-Base->Pika R4 failed on this scene because DS-Base Step-1 smeared the torso!)",
+      stats:"35.5s End-to-End · CropL 19.3 → 25.0 (+29.6%!) · ALL 36 CELS CLEAN · Untouched Native Audio!",
+      peak:30,
+      clips:[
+        {lbl:"OOD Normal Full Pika 6s (9.6s)", ref:gmArm("anime_shonen_dash","exp79_36s_fullpika_k3","normal")},
+        {lbl:"★★★ 35.5s Full Pika K=3 48fps→12fps (+30%!)", ref:gmArm("anime_shonen_dash","exp79_36s_fullpika_k3","derope")},
+        {lbl:"⚠️ Diagnostic: DS-Base→Pika R4 (Cursed!)", ref:gmArm("anime_shonen_dash","exp79_69s_dsbase_k3_cursed","derope")},
+      ],
+    },
+    {
+      id:"gem_exp79_ood_parkour", cat:"anime", badge:"★★★ OOD PHOTOREAL FLIP · 38s · ALL 36 CELS CLEAN!", bcls:"gb-an",
+      title:"★★★ Exp 79 OOD Rooftop Parkour Flip: 38.0s Full Pika K=3 (Clean 360° Flip, tCos 0.913!)",
+      note:"Cross-domain stress check on unseen photoreal rooftop frontflip! All 36 cels clean: solid two-hand vault (f16–24), razor-sharp tucked 360° mid-air flip (f26–48, crisp white sneakers, zero extra limbs!) & clean dust landing (f50–70), lifting tCos 0.898 → 0.913 in 38.0s!",
+      stats:"38.0s End-to-End · tCos 0.898 → 0.913 · ALL 36 CELS CLEAN · Untouched Native Audio!",
+      peak:36,
+      clips:[
+        {lbl:"OOD Normal Full Pika 6s (11.1s)", ref:gmArm("parkour_rooftop_flip","exp79_36s_fullpika_k3","normal")},
+        {lbl:"★★★ 38.0s Full Pika K=3 48fps→12fps (tCos 0.913!)", ref:gmArm("parkour_rooftop_flip","exp79_36s_fullpika_k3","derope")},
+      ],
+    },
+    {
+      id:"gem_exp78_40s_end2end", cat:"anime", badge:"★★★ 40.5s END-TO-END · ALL 36 CELS CLEAN · NATIVE AUDIO!", bcls:"gb-an",
+      title:"★★★ Exp 78 40.5s END-TO-END Full Pika 6s Anime DeRoPE (ALL 36 CELS VERIFIED CLEAN!)",
+      note:"Audited across ALL 36 cels (f00–f70): ZERO cursed faces, ZERO leg-spikes, clean 360° inverted cartwheel (f20–28), crisp diagonal blade (f32–46) & clean back-view finish (f48–70)! 11.9s Full Pika Step 1 (untouched native 24fps audio) + 28.6s 158f hold=4 K=3+RYS+LoRA @ σ=0.80 = 5.0× faster than DeRoPE!",
+      stats:"40.5s Total (11.9s P1 + 28.6s S2!) · ALL 36 CELS CLEAN · BurstL 19.78 · CropL 24.47 · Native Audio",
+      peak:24,
+      clips:[
+        {lbl:"Normal 1-Pass (38s)", ref:gmArm("swordswoman_cartwheel","exp78_40s_fullpika_e2e","normal")},
+        {lbl:"★★★ 40.5s Full Pika K=3 @ 0.80 (All 36 Cels Clean!)", ref:gmArm("swordswoman_cartwheel","exp78_40s_fullpika_e2e","derope")},
+        {lbl:"Gold 2-Pass DeRoPE (201s)", ref:gmArm("swordswoman_cartwheel","base_25s","derope")},
+      ],
+    },
+    {
+      id:"gem_exp77_k3_pika20s_antiflash", cat:"anime", badge:"★★ 20.1s 1-PASS K=3 ANIME · ALL 36 CELS CLEAN!", bcls:"gb-an",
+      title:"★★ Exp 77 20.1s 1-Pass Pika 12fps w/ K=3 + Handoff 0.65 (ALL 36 CELS CLEAN · Anti-Flash!)",
+      note:"Audited across ALL 36 cels (f00–f70): ZERO cursed faces, ZERO white flash (100% cured Exp 76's Band-2 f41 flash & torii rope warp!), real handstand cartwheel (f24–42) & clean landing in 20.1 SECONDS!",
+      stats:"20.1s (10× faster than 201s DeRoPE!) · ALL 36 CELS CLEAN · Full Inverted Cartwheel",
+      peak:34,
+      clips:[
+        {lbl:"Exp 76 All-Band (21s · f41 White Flash)", ref:gmArm("swordswoman_cartwheel","exp76_pika6s_anime12fps","derope")},
+        {lbl:"★★ Exp 77 K=3 + Handoff 0.65 (20.1s, All 36 Clean!)", ref:gmArm("swordswoman_cartwheel","exp77_pika6s_k3_1pass_12fps","derope")},
+        {lbl:"Gold 2-Pass DeRoPE (201s)", ref:gmArm("swordswoman_cartwheel","base_25s","derope")},
+      ],
+    },
+    {
+      id:"gem_exp78_74s_sweetspot", cat:"anime", badge:"★ 74s (26s STAGE-2 @ σ=0.80) · CURED BACKWARDS FACE!", bcls:"gb-an",
+      title:"★ Exp 78 74s DS-Base → 26.3s Pika S2 @ σ=0.80 (Cured Arm 4's Backwards Face & Leg-Spike!)",
+      note:"Honest 36-cel audit: lowering σ from 0.88 → 0.80 100% CURED Exp 77 Arm 4's f00–16 sword spike AND f48–70 cursed backwards face! f26–34 still inherits minor handstand smear from DS-Base Step-1 (cleaner than Arm 4; Exp 78 Arm 5 above is cleaner end-to-end!).",
+      stats:"74.0s Total (26.3s S2!) · CropL 27.11 · tCos 0.871 · Cured σ=0.88 cursed face/sword!",
+      peak:41,
+      clips:[
+        {lbl:"⚠️ Exp 77 Arm 4 (σ=0.88 CURSED f48–70 Face!)", ref:gmArm("swordswoman_cartwheel","exp77_base25s_k3_48fps","derope")},
+        {lbl:"★ Exp 78 Arm 2 (σ=0.80 Cured f00 & f48–70!)", ref:gmArm("swordswoman_cartwheel","exp78_74s_ds_pika26s","derope")},
+        {lbl:"Gold 2-Pass DeRoPE (201s)", ref:gmArm("swordswoman_cartwheel","base_25s","derope")},
+      ],
+    },
+    {
+      id:"gem_exp76_platos_key", cat:"1stage", badge:"BACKLOG WARM-START · ZERO SGD (51s)", bcls:"gb-1s",
+      title:"Exp 76 ZERO-SGD 3-Bin Plato's Key (Backlog Warm-Start — Messy Standalone in Motion)",
+      note:"Closed-form SVD Orthogonal Procrustes (R^T R = I) across 3 sigma bins (early/mid/late @ B30/38/44, ZERO backprop!). Late_B38 cos leaped +0.152 and static f39–41 crops sharpened, BUT live motion playback is still messy standalone -> logged to Backlog as a promising pre-aligned warm-start for fine-tuning on top!",
+      stats:"50.8s Euler / 68.1s Heun · ZERO SGD · Static CropL 21.98 · Messy in live motion (needs training on top)",
+      peak:41,
+      clips:[
+        {lbl:"Normal 1-Pass (38s)", ref:gmArm("swordswoman_cartwheel","exp76_platos_key_3bin","normal")},
+        {lbl:"★★ 3-Bin Plato's Key (51s, ZERO SGD!)", ref:gmArm("swordswoman_cartwheel","exp76_platos_key_3bin","derope")},
+        {lbl:"Gold 2-Pass DeRoPE (201s)", ref:gmArm("swordswoman_cartwheel","base_25s","derope")},
+      ],
+    },
+    {
+      id:"gem_exp74_1stage_dream", cat:"reroll", badge:"1-LATENT RE-ROLL (NO Dilation · 0 MB)", bcls:"gb-rr",
+      title:"★★ Exp 74 1-Stage Dream (Beats 201s DeRoPE Inside 73f!)",
+      note:"Watch f37–43! Pinning ONLY crisp 1f anchors + σ=0.96 4f re-roll + gentle +0.55 Anti-Entropy recovers solid legs, head & twin bows inside standard 73f (ZERO temporal dilation, ZERO VAE hop, ZERO weights!).",
+      stats:"132s · 0 MB · BurstL 15.04 (> DeRoPE 14.41) · CropL 22.61 (> DeRoPE 21.61) · tCos 0.866",
+      peak:41,
+      clips:[
+        {lbl:"Normal 1-Pass (38s)", ref:gmArm("swordswoman_cartwheel","exp74_1stage_dream","normal")},
+        {lbl:"★ 1-Stage Dream (132s, NO Dilation!)", ref:gmArm("swordswoman_cartwheel","exp74_1stage_dream","derope")},
+        {lbl:"Gold 2-Pass DeRoPE (201s)", ref:gmArm("swordswoman_cartwheel","base_25s","derope")},
+      ],
+    },
+    {
+      id:"gem_exp75_anime12fps_euler", cat:"anime", badge:"TRUE 1-PASS ANIME CLOCK (97s · 0 MB!)", bcls:"gb-an",
+      title:"★★ Exp 75 FAST 97s Static 12fps On-Twos Anime Clock (Euler, #1 tCos 0.892!)",
+      note:"2.1× faster than 201s DeRoPE, ZERO training, ZERO Stage 2! 121f (36 tokens = 12fps) w/ static t*0.58 -> 1 crisp cel/token held 2× to 24fps. Full inverted cartwheel + #1 tCos 0.8923 (> DeRoPE 0.875)!",
+      stats:"97.2s Euler · 0 MB · BurstL 14.53 (> DeRoPE) · #1 tCos 0.8923!",
+      peak:41,
+      clips:[
+        {lbl:"Normal 1-Pass (38s)", ref:gmArm("swordswoman_cartwheel","exp75_anime12fps_euler","normal")},
+        {lbl:"★ 97s 12fps On-Twos Euler (1-Pass!)", ref:gmArm("swordswoman_cartwheel","exp75_anime12fps_euler","derope")},
+        {lbl:"Gold 2-Pass DeRoPE (201s)", ref:gmArm("swordswoman_cartwheel","base_25s","derope")},
+      ],
+    },
+    {
+      id:"gem_exp74_anime12fps", cat:"anime", badge:"TRUE 1-PASS ANIME CLOCK (Heun · 0 MB)", bcls:"gb-an",
+      title:"★★ Exp 74 Static 12fps On-Twos Anime Clock (1 Pass, 0 LoRA!)",
+      note:"Dylan's anime-clock idea proven zero-shot! 121f (36 tokens = 12 fps) w/ static t*0.58 -> 1 crisp cel per token held 2× to 24fps. Full inverted cartwheel (f37→47), BurstL 14.7 (> DeRoPE), ZERO Stage 2!",
+      stats:"136s Heun (~70s Euler next!) · 0 MB · BurstL 14.73 (> DeRoPE) · tCos 0.871",
+      peak:41,
+      clips:[
+        {lbl:"Normal 1-Pass (38s)", ref:gmArm("swordswoman_cartwheel","exp74_anime_12fps","normal")},
+        {lbl:"★ Static 12fps On-Twos (1-Pass!)", ref:gmArm("swordswoman_cartwheel","exp74_anime_12fps","derope")},
+        {lbl:"Gold 2-Pass DeRoPE (201s)", ref:gmArm("swordswoman_cartwheel","base_25s","derope")},
+      ],
+    },
+    {
+      id:"gem_exp73_surg17f_zero", cat:"surgical", badge:"LOCAL 1× BURST (Mini Stage-2 · 2× Faster)", bcls:"gb-sg",
+      title:"★★ Exp 73 Surg 17f 1×-Only Zero-Smear DyRoPE (CropL 27.0!)",
+      note:"Direct A/B proof of 'pin ONLY 1× anchors, NEVER leak smeared 4f pixels'! Pane A (smeared init 0.72) keeps f37–39 blurry; Pane B (f34 & f51 ONLY, inject 0.96) snaps razor-sharp across every frame!",
+      stats:"109s (1.84× faster than DeRoPE) · 0 MB · BurstL 17.59 (+43%) · CropL 26.99 (+53%!)",
+      peak:41,
+      clips:[
+        {lbl:"A/B: Smeared Init (0.72)", ref:gmArm("swordswoman_cartwheel","exp73_surg17f_smeared_ab","derope")},
+        {lbl:"★ 1×-Only Zero-Smear (0.96, CropL 27!)", ref:gmArm("swordswoman_cartwheel","exp73_surg17f_zero_smear","derope")},
+        {lbl:"Gold 2-Pass DeRoPE (201s)", ref:gmArm("swordswoman_cartwheel","base_25s","derope")},
+      ],
+    },
+    {
+      id:"gem_exp74_3anchor_2x", cat:"surgical", badge:"LOCAL 1× BURST (3 Anchors k=0,10,20)", bcls:"gb-sg",
+      title:"★ Exp 74 3-Anchor Wide 35f (f17/34/51) @ 2× DyRoPE (#1 SpinCos!)",
+      note:"Covers the ENTIRE 35-frame cartwheel in ONE 73f clip (~100s total) with all 3 crisp 1× anchors landing on exact 1f singleton slots (k=0, 10, 20). Smoothest spin continuity of all runs (-0.356)!",
+      stats:"100.5s (2× faster than DeRoPE) · 0 MB · BurstL 14.69 · CropL 22.58 · tCos 0.870",
+      peak:41,
+      clips:[
+        {lbl:"Normal 1-Pass (38s)", ref:gmArm("swordswoman_cartwheel","exp74_3anchor_2x_wide","normal")},
+        {lbl:"★ 3-Anchor 2× Wide (100s, #1 Spin!)", ref:gmArm("swordswoman_cartwheel","exp74_3anchor_2x_wide","derope")},
+        {lbl:"Gold 2-Pass DeRoPE (201s)", ref:gmArm("swordswoman_cartwheel","base_25s","derope")},
+      ],
+    },
+    {
+      id:"gem_true1pass_sched", cat:"1stage", badge:"TRUE SINGLE-PASS (0 MB · Zero Re-Roll)", bcls:"gb-1s",
+      title:"★ True Single-Pass Free/Cheap Wins: Dual-Shift (+0s) & Tail Heun (52s)",
+      note:"100% single pass, zero weights, zero hooks! Dual-Shift (12→4.5) fixes Probe 2's 4-step low-σ starvation for +0.0s; adding 2nd-order Tail Heun (σ≤0.88) smooths curved arcs for +35% time.",
+      stats:"37s (+0s!) / 52s (+35%) · 0 MB · CropL 18.4→22.7 (+23.3%!)",
+      peak:43,
+      clips:[
+        {lbl:"Normal 1-Pass (38s)", ref:gmArm("swordswoman_cartwheel","exp71_dual_shift_tail","normal")},
+        {lbl:"★ Dual-Shift 12→4.5 (+0.0s!)", ref:gmArm("swordswoman_cartwheel","exp71_dual_shift_tail","derope")},
+        {lbl:"★ Tail Heun + Dual-Shift (52s)", ref:gmArm("swordswoman_cartwheel","exp72_tail_heun_dualshift","derope")},
+      ],
+    },
+    {
+      id:"gem_true1pass_attn", cat:"1stage", badge:"TRUE SINGLE-PASS (0 MB · Attention TTC)", bcls:"gb-1s",
+      title:"★ True Single-Pass Attention Fixes: Anti-Entropy (78s) & Causal Anti-Flip (70s)",
+      note:"Zero dilation, zero re-roll! Pane B pushes ODE away from high-entropy wispy smear (#1 SpinCos -0.398); Pane C adds Causal-Early (B8-28) bias to stop past↔future 180° domain-wall flips.",
+      stats:"70–78s · 0 MB · CropL 20.3–21.0 (+16–19%) · tCos 0.856",
+      peak:43,
+      clips:[
+        {lbl:"Normal 1-Pass (38s)", ref:gmArm("swordswoman_cartwheel","exp73_antientropy_ttc","normal")},
+        {lbl:"★ Anti-Entropy Self-Guidance (78s)", ref:gmArm("swordswoman_cartwheel","exp73_antientropy_ttc","derope")},
+        {lbl:"★ Causal-Early Anti-Flip (70s)", ref:gmArm("swordswoman_cartwheel","exp73_causal_anti_flip","derope")},
+      ],
+    },
+    {
+      id:"gem_exp69b_sw", cat:"rt768", badge:"768p ROUND-TRIP (ZERO LatentUpscale!)", bcls:"gb-rt",
+      title:"★ Exp 69b Clean 768p Round-Trip Swordswoman (Low-Pass Anchor & Pass-3)",
+      note:"Clean pixel-VAE 480p→768p (zero H3LatentUpscale checkerboard!). Hybrid 1 hits razor-sharp CropL 26.7 (+18%) & -13% lower BG jitter; Hybrid 4 locks Pass-1 speed (+0.68) 22s faster!",
+      stats:"162–187s · 1280×704 HD · CropL 26.7 (Hybrid 1) · SpdCorr +0.68 (Hybrid 4)",
+      peak:45,
+      clips:[
+        {lbl:"Ctrl A High-Den 0.65 (184s)", ref:gmArm("swordswoman_hd768p","exp69b_rt_ctrl","derope")},
+        {lbl:"★ Hybrid 1 LP-Anchor (CropL 26.7!)", ref:gmArm("swordswoman_hd768p","exp69b_rt_lp_anchor","derope")},
+        {lbl:"★ Hybrid 4 Pass-3 Speed-Lock (-22s!)", ref:gmArm("swordswoman_hd768p","exp69b_rt_pass3_lock","derope")},
+      ],
+    },
+    {
+      id:"gem_exp69b_kn", cat:"rt768", badge:"768p ROUND-TRIP (Cures Face Drift!)", bcls:"gb-rt",
+      title:"★ Exp 69b Clean 768p Round-Trip Knight (Cures Open-Visor Face Drift!)",
+      note:"Look at f38–42! Ctrl A (Pane A) hallucinates an open visor + random human face; Hybrid 1 (Pane B) hits CropL 20.1 (+17%) while keeping the exact closed steel helm & sword; Hybrid 4 runs 33s faster!",
+      stats:"200–244s · 1280×704 HD · CropL 20.1 (Hybrid 1) · SpdCorr +0.95 (Hybrid 4)",
+      peak:38,
+      clips:[
+        {lbl:"Ctrl A 0.65 (Face Hallucination!)", ref:gmArm("knight_hd768p","exp69b_rt_ctrl","derope")},
+        {lbl:"★ Hybrid 1 LP-Anchor (Closed Helm!)", ref:gmArm("knight_hd768p","exp69b_rt_lp_anchor","derope")},
+        {lbl:"★ Hybrid 4 Pass-3 (-33s, Spd +0.95!)", ref:gmArm("knight_hd768p","exp69b_rt_pass3_lock","derope")},
+      ],
+    },
+    {
+      id:"gem_exp68_parkour", cat:"1stage", badge:"TRUE SINGLE-PASS (4.0 MB · 10.6s!)", bcls:"gb-1s",
+      title:"★ Exp 68 Unseen OOD Parkour Flip — 10.6s 6s Pika + 4.0MB Guide v2",
+      note:"Drop-in ComfyUI V3 node scaling zero-shot to unseen parkour front-flip at 6s Pika speed (10.6s = +0.1s overhead!): crisp white sneakers & clean silhouette (+22.4% BurstL!).",
+      stats:"10.6s (+0.1s!) · 4.0 MB · BurstL +22.4% · CropL +14.8%",
+      peak:41,
+      clips:[
+        {lbl:"Normal 6s Pika (10.5s)", ref:gmArm("parkour_rooftop_flip","exp68_guide_v2_pika6s","normal")},
+        {lbl:"★ 4.0MB Guide v2 (10.6s, +22%!)", ref:gmArm("parkour_rooftop_flip","exp68_guide_v2_pika6s","derope")},
+        {lbl:"★ Guide v2 + Micro-DeRoPE (10.8s)", ref:gmArm("parkour_rooftop_flip","exp68_guide_v2_combo_pika6s","derope")},
+      ],
+    },
+    {
+      id:"gem_exp68_hd_knight", cat:"1stage", badge:"TRUE SINGLE-PASS (Native HD 768p)", bcls:"gb-1s",
+      title:"★ Exp 66b/68 Native HD 768p 1-Pass Knight (+0.7s Zero-Shot!)",
+      note:"Zero-shot 480p→1280×704 scaling with +0.7s to +1.7s overhead: Per-Token Micro-DeRoPE (0 MB) lifts CropL +24.9%; 4.0MB Guide v2 hits #1 BurstL 23.3 & #1 tCos 0.906!",
+      stats:"107–109s (+1s!) · 0–4.0 MB · CropL +24.9% · tCos 0.906",
+      peak:40,
+      clips:[
+        {lbl:"Normal HD 768p (107s)", ref:gmArm("knight_hd768p","exp66b_hd_vderope_tok","normal")},
+        {lbl:"★ Per-Token Micro-DeRoPE (+25%, 0MB)", ref:gmArm("knight_hd768p","exp66b_hd_vderope_tok","derope")},
+        {lbl:"★ 4.0MB Guide v2 (#1 tCos 0.906!)", ref:gmArm("knight_hd768p","exp68_hd_guide_v2","derope")},
+      ],
+    },
+    {
+      id:"gem_exp72_gymnast", cat:"surgical", badge:"LOCAL 1× BURST (Photoreal OOD)", bcls:"gb-sg",
+      title:"★ Exp 72 Unseen OOD Gymnast: Surgical 17f 4× (62s) & Heavy Combo (0% Split!)",
+      note:"Spotless 2-arm photoreal anatomy! Surgical 17f Local 4× Burst (62s, 0 MB) hits #1 CropL 14.88 with zero contrast shift & zero seam; Heavy Combo w/ Guide v2 hits #1 tCos 0.928!",
+      stats:"62–87s (2.3–3.2× faster than DeRoPE) · CropL 14.88 · tCos 0.928",
+      peak:62,
+      clips:[
+        {lbl:"Normal 1-Pass (35s)", ref:gmArm("gymnast_backflip","exp72_surgical_17f_burst_dr","normal")},
+        {lbl:"★ Surgical 17f 4× Burst (62s, #1!)", ref:gmArm("gymnast_backflip","exp72_surgical_17f_burst_dr","derope")},
+        {lbl:"★ Heavy Combo w/ Guide v2 (87s)", ref:gmArm("gymnast_backflip","exp72_heavy_1pass_ttc_combo","derope")},
+      ],
+    },
+    {
+      id:"gem_exp33_pika21mb", cat:"micro", badge:"MICRO-LORA DEROPE (91× Smaller!)", bcls:"gb-rt",
+      title:"★ Exp 33 21MB Pika R4 M=0 DeRoPE (91× Smaller, Beats 1,956 MB Original!)",
+      note:"Single-scalar M=0 unclamp + Rank-4 pruning shrinks Pika 6s 91× (1,956 MB → 21.4 MB) and beats the full LoRA inside 2-Pass DeRoPE (+16.4% Peak Burst Lap)!",
+      stats:"64s total · 21.4 MB (91× smaller!) · Peak Burst Lap 17.4→20.2 (+16.4%!)",
+      peak:43,
+      clips:[
+        {lbl:"Normal Pika Full 6s (24s)", ref:gmArm("swordswoman_cartwheel","pika_full_6s","normal")},
+        {lbl:"Full 1,956MB Pika DeRoPE (55s)", ref:gmArm("swordswoman_cartwheel","pika_full_6s","derope")},
+        {lbl:"★ 21MB Pika R4 M=0 DeRoPE (+16%!)", ref:gmArm("swordswoman_cartwheel","pika_r4_unclamp","derope")},
+      ],
+    },
+  ];
+  return raw.filter(g => g.clips.every(c => c.ref && c.ref.src));
+}
+
+let GEMS = [];
+function gmSeekAll(t){
+  gmVids.forEach(v => { try{ v.currentTime = t; }catch(e){} });
+  const fi = Math.round(t * 24);
+  $("#gm-scrub").value = fi;
+  $("#gm-flbl").textContent = `f${String(fi).padStart(2,"0")} / 72`;
+  $("#gm-tlbl").textContent = `${t.toFixed(2)}s`;
+}
+function gmPlayAll(){
+  gmPlaying = true;
+  $("#gm-play").textContent = "⏸ Pause All";
+  const t0 = gmVids[0].currentTime || 0;
+  gmVids.forEach(v => { v.playbackRate = gmRate; try{ v.currentTime = t0; }catch(e){} v.play().catch(()=>{}); });
+}
+function gmPauseAll(){
+  gmPlaying = false;
+  $("#gm-play").textContent = "▶ Play All";
+  gmVids.forEach(v => v.pause());
+}
+function loadGem(gid, jumpPeak){
+  const g = GEMS.find(x => x.id === gid) || GEMS[0];
+  if(!g) return;
+  gmCur = g;
+  $("#gem-active-title").textContent = g.title;
+  $("#gem-active-note").textContent = g.note;
+  const b = $("#gem-active-badge");
+  b.textContent = g.badge;
+  b.className = `gem-badge ${g.bcls}`;
+  gmBurstLo = Math.max(0, (g.peak - 7) / 24);
+  gmBurstHi = Math.min(3.0, (g.peak + 8) / 24);
+  g.clips.forEach((c, i) => {
+    gmLbls[i].textContent = c.lbl;
+    gmVids[i].src = c.ref.src;
+    gmMetas[i].textContent = c.ref.meta;
+  });
+  $$("#gem-grid .gem-card").forEach(el => el.classList.toggle("on", el.dataset.gid === g.id));
+  const startT = jumpPeak ? gmBurstLo : 0;
+  gmSeekAll(startT);
+  if(gmPlaying) setTimeout(() => gmPlayAll(), 120);
+}
+function renderGemGrid(){
+  const list = gmCat === "all" ? GEMS : GEMS.filter(g => g.cat === gmCat);
+  $("#gem-grid").innerHTML = list.map(g => `
+    <div class="gem-card${gmCur && gmCur.id===g.id?' on':''}" data-gid="${g.id}">
+      <div class="gem-top"><span class="gem-title">${g.title}</span><span class="gem-badge ${g.bcls}">${g.badge}</span></div>
+      <div class="gem-stats">${g.stats}</div>
+      <div class="gem-desc">${g.note}</div>
+    </div>
+  `).join("");
+  $$("#gem-grid .gem-card").forEach(el => el.onclick = () => { loadGem(el.dataset.gid, true); gmPlayAll(); window.scrollTo({top:0,behavior:"smooth"}); });
+}
+function initGemsTab(){
+  if(!DR || !$("#gem-grid")) return;
+  GEMS = buildGemCatalog();
+  if(!GEMS.length) return;
+  $$("#gem-pills button").forEach(b => b.onclick = () => {
+    gmCat = b.dataset.cat;
+    $$("#gem-pills button").forEach(x => x.classList.toggle("on", x.dataset.cat === gmCat));
+    renderGemGrid();
+  });
+  $("#gm-play").onclick = () => gmPlaying ? gmPauseAll() : gmPlayAll();
+  $("#gm-prevf").onclick = () => { gmPauseAll(); gmSeekAll(Math.max(0, (gmVids[0].currentTime || 0) - 1/24)); };
+  $("#gm-nextf").onclick = () => { gmPauseAll(); gmSeekAll(Math.min(3.0, (gmVids[0].currentTime || 0) + 1/24)); };
+  $("#gm-jump-peak").onclick = () => { if(gmCur) gmSeekAll(Math.max(0, (gmCur.peak - 5) / 24)); };
+  $("#gm-scrub").oninput = e => { gmPauseAll(); gmSeekAll((+e.target.value) / 24); };
+  $$("#gm-speed button").forEach(b => b.onclick = () => {
+    gmRate = +b.dataset.r;
+    $$("#gm-speed button").forEach(x => x.classList.toggle("on", x === b));
+    gmVids.forEach(v => v.playbackRate = gmRate);
+  });
+  gmVids[0].addEventListener("timeupdate", () => {
+    if(!gmPlaying) return;
+    let t = gmVids[0].currentTime || 0;
+    if($("#gm-loopburst").checked && (t < gmBurstLo || t > gmBurstHi)){ gmSeekAll(gmBurstLo); return; }
+    const fi = Math.round(t * 24);
+    $("#gm-scrub").value = fi;
+    $("#gm-flbl").textContent = `f${String(fi).padStart(2,"0")} / 72`;
+    $("#gm-tlbl").textContent = `${t.toFixed(2)}s`;
+    gmVids.slice(1).forEach(v => { if(Math.abs((v.currentTime||0) - t) > 0.08){ try{ v.currentTime = t; }catch(e){} } });
+  });
+  renderGemGrid();
+  loadGem(GEMS[0].id, false);
+}
+
 populateSuiteDropdown();
 renderSpeedTable();
 renderAtlasStage();
 renderAtlasGrid();
 renderPicks();
+initGemsTab();
 applyHash();
 </script>
 </body>
