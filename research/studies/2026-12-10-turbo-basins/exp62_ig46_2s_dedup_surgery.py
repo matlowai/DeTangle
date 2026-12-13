@@ -127,6 +127,7 @@ def make_sigmas_2s_0888() -> torch.Tensor:
     return torch.tensor([float(s12[0]), float(s12[5]), float(s12[12])], dtype=torch.float32)
 
 
+@torch.inference_mode()
 def sample_2s_custom(
     mp_s1,
     mp_s2,
@@ -138,41 +139,31 @@ def sample_2s_custom(
 ) -> tuple[Image.Image, float]:
     """Run exact 2-step Euler sampling supporting distinct ModelPatchers on Step 1 vs Step 2."""
     set_seed(seed)
-    latent = torch.zeros([1, 16, 128, 128], device="cpu", dtype=torch.float32)
+    latent = torch.zeros([1, 128, 64, 64], device="cpu", dtype=torch.float32)
     noise = comfy.sample.prepare_noise(latent, seed, None)
     sampler = comfy.samplers.sampler_object("euler")
+    torch.cuda.synchronize()
     t0 = time.perf_counter()
 
     if mp_s1 is mp_s2:
-        guider = comfy.samplers.CFGGuider(mp_s1)
-        guider.set_conds(cond, neg)
-        guider.set_cfg(1.0)
-        out_lat = guider.sample(noise, latent, sampler, sigmas, denoise_mask=None, callback=None, disable_pbar=True, seed=seed)
+        out_lat = comfy.sample.sample_custom(
+            mp_s1, noise, 1.0, sampler, sigmas, cond, neg, latent, disable_pbar=True, seed=seed
+        )
     else:
-        # Exact step-wise handoff via CFGGuider using sigmas[:2] then sigmas[1:]!
-        # Step 1: x_0 -> x_1 (sigma[0] -> sigma[1])
+        # Exact step-wise handoff via sample_custom using sigmas[:2] then sigmas[1:]!
         s1_sig = sigmas[:2].clone()
         s2_sig = sigmas[1:].clone()
-        g1 = comfy.samplers.CFGGuider(mp_s1)
-        g1.set_conds(cond, neg)
-        g1.set_cfg(1.0)
-        x1 = g1.sample(noise, latent, sampler, s1_sig, denoise_mask=None, callback=None, disable_pbar=True, seed=seed)
-        # Convert x1 back to unscaled noise-space (process_latent_in) since CFGGuider.sample applies process_latent_out!
-        # Wait: passing `noise=torch.zeros_like(x1)` with `latent_image=x1` makes CFGGuider apply process_latent_in(x1)
-        # and then start Euler directly at x = process_latent_in(x1) + 0 * s2_sig[0] = exact x1_latent!
-        # Verify: in inner_sample, `latent_image = process_latent_in(x1)` and `x = latent_image + noise * s2_sig[0]`.
-        g2 = comfy.samplers.CFGGuider(mp_s2)
-        g2.set_conds(cond, neg)
-        g2.set_cfg(1.0)
-        out_lat = g2.sample(torch.zeros_like(x1), x1, sampler, s2_sig, denoise_mask=None, callback=None, disable_pbar=True, seed=seed)
+        x1 = comfy.sample.sample_custom(
+            mp_s1, noise, 1.0, sampler, s1_sig, cond, neg, latent, disable_pbar=True, seed=seed
+        )
+        out_lat = comfy.sample.sample_custom(
+            mp_s2, torch.zeros_like(x1), 1.0, sampler, s2_sig, cond, neg, x1, disable_pbar=True, seed=seed
+        )
 
     torch.cuda.synchronize()
     dt = time.perf_counter() - t0
-    with torch.no_grad():
-        dec = vae.decode(out_lat)
-        if dec.ndim == 4 and dec.shape[-1] == 3:
-            dec = dec.permute(0, 3, 1, 2)
-    return tensor_to_pil(dec), dt
+    dec = vae.decode(out_lat)[0].detach().float().cpu().numpy()
+    return Image.fromarray((dec * 255.0).round().clip(0, 255).astype(np.uint8)), dt
 
 
 def make_sheet(
@@ -219,12 +210,12 @@ def main() -> None:
     e61_dir = turbo_out / "exp61_ig46_path2_secant_lora"
     conds_dir = e61_dir / "cache" / "conds"
     assert conds_dir.is_dir(), f"Missing cached conds from Exp 61: {conds_dir}"
-    neg = torch.load(conds_dir / "neg_empty.pt", map_location="cpu", weights_only=False)
+    neg = torch.load(conds_dir / "neg_empty.pt", map_location="cpu", weights_only=False)["sched"]
     conds: dict[str, Any] = {}
     for pid in CORE_PROMPTS:
-        conds[pid] = torch.load(conds_dir / f"ev_{pid}.pt", map_location="cpu", weights_only=False)
+        conds[pid] = torch.load(conds_dir / f"ev_{pid}.pt", map_location="cpu", weights_only=False)["sched"]
     for pid in OOD_PROMPTS:
-        conds[pid] = torch.load(conds_dir / f"ood_{pid}.pt", map_location="cpu", weights_only=False)
+        conds[pid] = torch.load(conds_dir / f"ood_{pid}.pt", map_location="cpu", weights_only=False)["sched"]
 
     # 2. Slice component variants of 6.69 MB R1 on CPU
     r1_sd = load_file(str(models_root / "loras" / R1_ALL_PATH))
