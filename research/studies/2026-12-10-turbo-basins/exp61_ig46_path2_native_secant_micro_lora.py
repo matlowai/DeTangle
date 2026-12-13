@@ -442,16 +442,19 @@ def main() -> None:
         return ctx, am
 
     # Exact parity sanity check: manual 12-step Euler vs comfy.sample.sample_custom!
+    zero_lat_in = base_mp.model.process_latent_in(torch.zeros((1, 128, 64, 64), dtype=torch.float32)).to(dev)
+
     @torch.no_grad()
     def teacher_12s_rollout(ctx: torch.Tensor, am: torch.Tensor | None, seed: int) -> dict[int, torch.Tensor]:
         lat = torch.zeros((1, 128, 64, 64), dtype=torch.float32)
         noise = comfy.sample.prepare_noise(lat, seed, None).to(device=dev, dtype=torch.float32)
-        x = noise * float(sig_12[0])
+        s0 = float(sig_12[0])
+        x = s0 * noise + (1.0 - s0) * zero_lat_in
         snaps: dict[int, torch.Tensor] = {0: x.to(torch.bfloat16).cpu()}
         for i in range(12):
             s_cur = float(sig_12[i])
             s_nxt = float(sig_12[i + 1])
-            t_in = torch.tensor([s_cur], device=dev, dtype=torch.bfloat16)
+            t_in = torch.tensor([s_cur], device=dev, dtype=torch.float32)
             v = dm(x.to(torch.bfloat16), t_in, context=ctx, attention_mask=am).float()
             x = x + (s_nxt - s_cur) * v
             if (i + 1) in (4, 5, 6, 8, 12):
@@ -471,11 +474,12 @@ def main() -> None:
             out_comfy = comfy.sample.sample_custom(
                 base_mp, n0, 1.0, comfy.samplers.sampler_object("euler"), sig_12, sched0, neg_sched, lat0, disable_pbar=True, seed=5001
             )
-        diff = float((snaps0[12].float() - out_comfy.float().cpu()).abs().mean().item())
+        snaps0_out = base_mp.model.process_latent_out(snaps0[12].float())
+        diff = float((snaps0_out - out_comfy.float().cpu()).abs().mean().item())
         print(f"[PARITY CHECK] Manual 12s Euler vs comfy.sample.sample_custom MAE = {diff:.6f}")
-        assert diff < 0.05, f"Manual Euler diverged from ComfyUI sample_custom: MAE={diff}"
+        assert diff < 0.02, f"Manual Euler diverged from ComfyUI sample_custom: MAE={diff}"
         parity_flag.write_text(f"MAE={diff:.6f}\n")
-        del ctx0, am0, snaps0, sched0, neg_sched, out_comfy
+        del ctx0, am0, snaps0, snaps0_out, sched0, neg_sched, out_comfy
 
     # Generate 64 prompts x 2 seeds = 128 exact 12-step Teacher trajectories
     traj_specs: list[tuple[str, int, Path]] = []
@@ -562,7 +566,7 @@ def main() -> None:
                     sb = float(sig_12[ib])
                     x_in = x_cur.detach() if rollout_from_student else snaps[ia].to(dev, torch.float32)
                     x_tgt = snaps[ib].to(dev, torch.float32)
-                    t_in = torch.tensor([sa], device=dev, dtype=torch.bfloat16)
+                    t_in = torch.tensor([sa], device=dev, dtype=torch.float32)
 
                     v_pred = dm(x_in.to(torch.bfloat16), t_in, context=ctx, attention_mask=am)
                     v_tgt = (x_tgt - x_in) / (sb - sa)
@@ -666,7 +670,7 @@ def main() -> None:
                 handles.append(mod.register_forward_hook(mk_plain(A_g, B_g)))
         try:
             sa, sb = float(sig_12[0]), float(sig_12[5])
-            t_in = torch.tensor([sa], device=dev, dtype=torch.bfloat16)
+            t_in = torch.tensor([sa], device=dev, dtype=torch.float32)
             v1 = dm(x0.to(torch.bfloat16), t_in, context=ctx, attention_mask=am).float()
             return x0 + (sb - sa) * v1
         finally:
