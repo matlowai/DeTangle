@@ -2645,8 +2645,109 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "spatial2d_c0",
         })
 
+    # 6Z-58: Exp 58 — Ideogram 4.6 (9.3B Zero-Shift) Sub-1 MB Turbo LoRA Pruning Sweep (383 KB – 6.69 MB, 4s Pure & 5s Native Graft!)
+    j58 = load_json_safe(out_root / "exp58_ig46_sub1mb_turbo/exp58_metrics.json")
+    if j58 and (out_root / "exp58_ig46_sub1mb_turbo/tiles/r1_B22_33_w1w3__4s__beach__s5002.jpg").is_file():
+        a58 = j58.get("arms", {})
+        p58 = [
+            ("beach", "89-Word Sunset Beach (s5002 Fixes 3-Woman Cloning!)", "exp58_ig46_sub1mb_turbo/exp58_ig46_4s_pure_beach.jpg", "exp58_ig46_sub1mb_turbo/exp58_ig46_5s_graft_beach.jpg"),
+            ("cafe_sign", "OPEN 24H / FLAT WHITE $4.50 (s5004 Fixes Native 4s OPEE Typo!)", "exp58_ig46_sub1mb_turbo/exp58_ig46_4s_pure_cafe_sign.jpg", "exp58_ig46_sub1mb_turbo/exp58_ig46_5s_graft_cafe_sign.jpg"),
+            ("clockmaker", "65-Word Clockmaker & Tabby Cat", "exp58_ig46_sub1mb_turbo/exp58_ig46_4s_pure_clockmaker.jpg", "exp58_ig46_sub1mb_turbo/exp58_ig46_5s_graft_clockmaker.jpg"),
+        ]
+        # 58A: 4-Step Pure Turbo (Vanilla LoraLoader, 0 Hooks)
+        s58_4_spec = [
+            ("native_12s", "Native IG 4.6 12s Teacher (0 KB)", "reference", "12-step CFG-free Teacher Oracle (4.72 s/img, lap 17.47, 12/12 spotless)."),
+            ("native_4s", "Native IG 4.6 4s Control (0 KB)", "control", "Zero-LoRA 4-step control (1.60s): softer detail & misspells cafe_sign s5004 as 'OPEE 1244H'!"),
+            ("r1_all__4s", "R1 All-34 All-6 (6.69 MB, 127×)", "baseline", "Exp 18 R1 baseline (1.62s): inherits TurboTime IG4->4.6 adaln cloning bug (3 women / headless ghost on beach s5002!)."),
+            ("r1_B17_33_all__4s", "R1 B17-33 All-6 (3.34 MB, 253×)", "baseline", "Late half all-6 projections (1.60s): still shows mild 2-woman split on beach s5002."),
+            ("r1_B17_33_ffn_adaln__4s", "R1 B17-33 FFN+AdaLN (2.39 MB, 354×)", "baseline", "Drops attention completely (1.60s): still shows 2-woman split on beach s5002 from adaln."),
+            ("r1_B22_33_w1w3__4s", "★ SUB-1MB WINNER: 820 KB R1 B22-33 w1+w3 No-AdaLN (1,033×!)", "winner", "12/12 SPOTLESS in 1.59s! Dropping adaln CURES TurboTime's beach s5002 cloning bug AND fixes Native 4s's 'OPEE 1244H' typo -> crisp OPEN 24H (vsTea 14.53 beats 6.69 MB & 847 MB full!)!"),
+            ("r1_B22_33_adaln_w1__4s", "869 KB R1 B22-33 AdaLN+w1 (975×)", "control", "Unbalanced adaln triggers beach double-woman cloning & over-sharpened lap 19.76."),
+            ("r1_all_adaln__4s", "1.30 MB R1 All-34 AdaLN-Only (651×)", "control", "Pure adaln without FFN causes runaway scale gain (lap 20.33), beach clones & chalk glitches."),
+            ("r1_relkick_950kb__4s", "933 KB R1 Top-RelKick (908×, 23 AdaLN)", "control", "Weight-norm greedy picked 23 adaln -> visually falsified in 4s pure (beach clones, COPEN 24H)."),
+            ("r1_B17_33_adaln__4s", "650 KB R1 B17-33 AdaLN-Only (1,302×)", "control", "Pure late adaln in 4s pure: over-sharpened lap 20.29 & beach cloning."),
+            ("r1_relkick_600kb__4s", "593 KB R1 Top-RelKick (1,429×)", "control", "15 adaln + 1 attn.o: beach clones & OPE1 24H in 4s pure."),
+            ("r1_B20_33_adaln__4s", "536 KB R1 B20-33 AdaLN-Only (1,581×)", "control", "14 late adaln in 4s pure: lap 20.49 & beach cloning."),
+            ("r1_B24_33_adaln__4s", "383 KB R1 B24-33 AdaLN-Only (2,213×)", "control", "10 ultra-late adaln in 4s pure: lap 20.71 & SPE4H chalk breakup (use 5s Graft instead!)."),
+        ]
+        e58_4_arms, e58_4_imgs = [], {p[0]: {} for p in p58}
+        for ak, lbl, grp, desc in s58_4_spec:
+            m = a58.get(ak, {})
+            e58_4_arms.append(_arm(
+                ak, lbl, grp, desc,
+                size_kb=m.get("size_kb"), speed=m.get("s_per_img"), clip=m.get("clip_score"),
+                vs_tea=m.get("vs_teacher"), lap=m.get("lap_rms"), dino=m.get("dino_div"),
+            ))
+            for pid, _nm, _s4, _s5 in p58:
+                e58_4_imgs[pid][ak] = {f"s{sd}": f"exp58_ig46_sub1mb_turbo/tiles/{ak}__{pid}__s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
+        suites.append({
+            "id": "ig46_exp58_sub1mb_4s",
+            "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+            "exp_class": "Speedup & Compression",
+            "title": "Exp 58A · ★ Sub-1 MB IG 4.6 Turbo (4s Pure LoraLoader — 820 KB w1+w3 Cures 847 MB Cloning & Native Typo!)",
+            "subtitle": "Mechanistic upset! Pure AdaLN-only triggers IG4->4.6 scale-gain cloning, while 819.6 KB (1,033× smaller!) B22-33 SwiGLU w1+w3 (No AdaLN) runs 1.59s, delivers 12/12 spotless renders, eliminates beach s5002's headless clone & fixes Native 4s's 'OPEE 1244H' typo!",
+            "aspect": "1/1",
+            "col_label": "Seed",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (5001, 5002, 5003, 5004)],
+            "prompts": [{"id": pid, "name": nm, "sheet": s4} for pid, nm, s4, _s5 in p58],
+            "metric_cols": [["size_kb","KB ↓",1,True],["speed","s/img ↓",2,True],["vs_tea","vsTea ↓",2,True],["clip","CLIP ↑",2,False],["lap","Sharp",2,False],["dino","DINO ↑",2,False]],
+            "arms": e58_4_arms,
+            "images": e58_4_imgs,
+            "default_a": "r1_B22_33_w1w3__4s",
+            "default_b": "r1_all__4s",
+        })
+
+        # 58B: 5-Step Native Graft (Step 1 sub-1MB LoRA -> Steps 2-5 0 KB Pure Native IG 4.6 Base!)
+        s58_5_spec = [
+            ("native_12s", "Native IG 4.6 12s Teacher (0 KB)", "reference", "12-step CFG-free Teacher Oracle (4.72 s/img, lap 17.47)."),
+            ("native_5s", "Native IG 4.6 5s Control (0 KB)", "control", "Zero-LoRA 5-step control (2.03s, vsTea 13.80): subtle OPEN 24H smudge on cafe_sign s5001."),
+            ("r1_all__5s_graft", "5s Graft | R1 All-34 (6.69 MB, 127×)", "baseline", "6.69 MB Step-1 graft (2.10s, vsTea 11.66): still leaks slight beach s5002 double-woman from Step-1 adaln."),
+            ("r1_B17_33_all__5s_graft", "5s Graft | R1 B17-33 All-6 (3.34 MB)", "baseline", "Late-half Step-1 graft (2.05s, vsTea 11.65): clean 4/4 beach."),
+            ("r1_B17_33_ffn_adaln__5s_graft", "5s Graft | R1 B17-33 FFN+AdaLN (2.39 MB)", "baseline", "2.09s, vsTea 11.65 (tiny background ghost on beach s5002)."),
+            ("r1_B22_33_w1w3__5s_graft", "★ #1 TEACHER FIDELITY: 820 KB B22-33 w1+w3 5s Graft (1,033×, vsTea 10.24!)", "winner", "CLOSEST TO 12s TEACHER OF ALL 25 ARMS (vsTea 10.24 vs 6.69 MB 11.66 & Native 5s 13.80)! 12/12 spotless in 2.06s, fixing cafe_sign s5001's smudge!"),
+            ("r1_B24_33_adaln__5s_graft", "★ EXTREME 383 KB (2,213×!): B24-33 Pure AdaLN 5s Graft (1.92s!)", "winner", "Just 10 Rank-1 adaln layers (382.6 KB!) on Step 1 -> pure Native Steps 2-5: 12/12 SPOTLESS, 1.92s, CLIP 29.20 > 12s Native, lap 17.44 vs 17.47, vsTea 11.66!"),
+            ("r1_B17_33_adaln__5s_graft", "★ 650 KB B17-33 Pure AdaLN 5s Graft (1,302×, CLIP 29.50!)", "winner", "12/12 spotless in 1.99s with highest 5s Graft CLIP (29.50) & DINO (20.71, +51% vs 12s Native)!"),
+            ("r1_relkick_600kb__5s_graft", "593 KB Top-RelKick 5s Graft (1,429×)", "basin", "2.04s, CLIP 29.24, vsTea 13.34 (mild beach s5001 twin)."),
+            ("r1_B20_33_adaln__5s_graft", "536 KB B20-33 AdaLN 5s Graft (1,581×)", "basin", "2.01s, CLIP 29.35 (mild beach s5001 twin)."),
+            ("r1_B22_33_adaln_w1__5s_graft", "869 KB B22-33 AdaLN+w1 5s Graft (975×)", "control", "2.00s (mild beach s5001 twin)."),
+            ("r1_relkick_950kb__5s_graft", "933 KB Top-RelKick 5s Graft (908×)", "control", "1.96s (mild beach s5001 twin)."),
+            ("r1_all_adaln__5s_graft", "1.30 MB All-34 AdaLN 5s Graft (651×)", "control", "2.00s (mild beach s5001 twin)."),
+        ]
+        e58_5_arms, e58_5_imgs = [], {p[0]: {} for p in p58}
+        for ak, lbl, grp, desc in s58_5_spec:
+            m = a58.get(ak, {})
+            e58_5_arms.append(_arm(
+                ak, lbl, grp, desc,
+                size_kb=m.get("size_kb"), speed=m.get("s_per_img"), clip=m.get("clip_score"),
+                vs_tea=m.get("vs_teacher"), lap=m.get("lap_rms"), dino=m.get("dino_div"),
+            ))
+            for pid, _nm, _s4, _s5 in p58:
+                e58_5_imgs[pid][ak] = {f"s{sd}": f"exp58_ig46_sub1mb_turbo/tiles/{ak}__{pid}__s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
+        suites.append({
+            "id": "ig46_exp58_sub1mb_5s_graft",
+            "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+            "exp_class": "Speedup & Compression",
+            "title": "Exp 58B · ★ Sub-1 MB IG 4.6 Turbo (5s Native Graft — 820 KB vsTea 10.24 & Extreme 383 KB 2,213× AdaLN!)",
+            "subtitle": "Firing sub-1MB LoRAs ONLY on Step 1 -> pure 0 KB Native IG 4.6 Base Steps 2-5: 820 KB w1+w3 hits #1 Teacher fidelity of all 25 arms (vsTea 10.24, 2.06s) AND 383 KB (2,213×!) pure B24-33 AdaLN delivers 12/12 spotless 1024px renders in 1.92s!",
+            "aspect": "1/1",
+            "col_label": "Seed",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (5001, 5002, 5003, 5004)],
+            "prompts": [{"id": pid, "name": nm, "sheet": s5} for pid, nm, _s4, s5 in p58],
+            "metric_cols": [["size_kb","KB ↓",1,True],["speed","s/img ↓",2,True],["vs_tea","vsTea ↓",2,True],["clip","CLIP ↑",2,False],["lap","Sharp",2,False],["dino","DINO ↑",2,False]],
+            "arms": e58_5_arms,
+            "images": e58_5_imgs,
+            "default_a": "r1_B22_33_w1w3__5s_graft",
+            "default_b": "r1_B24_33_adaln__5s_graft",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
+        {"model": "Ideogram 4.6 (9.3B Zero-Shift)", "arm": "★ SUB-1MB: 820 KB R1 B22–33 w1+w3 No-AdaLN (4s Pure & 5s Graft, 1,033×!)", "suite": "ig46_exp58_sub1mb_4s",
+         "orig_mb": 846.8, "new_mb": 0.82, "comp_x": 1033.2, "orig_s": 4.29, "new_s": 1.59, "speed_x": 2.70,
+         "metric_note": "1,033× smaller & 2.70× faster! Cures TurboTime's beach s5002 cloning bug & Native 4s 'OPEE' typo; 5s Graft hits #1 vsTeacher 10.24!"},
+        {"model": "Ideogram 4.6 (9.3B Zero-Shift)", "arm": "★ EXTREME 383 KB R1 B24–33 Pure AdaLN (5s Native Graft, 2,213×!)", "suite": "ig46_exp58_sub1mb_5s_graft",
+         "orig_mb": 846.8, "new_mb": 0.38, "comp_x": 2213.3, "orig_s": 4.29, "new_s": 1.92, "speed_x": 2.23,
+         "metric_note": "2,213× smaller (10 Rank-1 adaln layers only, 383 KB!) Step-1 Graft -> Native Base: 12/12 spotless, CLIP 29.20, lap 17.44, vsTea 11.66!"},
         {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
          "orig_mb": 1134.0, "new_mb": 1.83, "comp_x": 620.0, "orig_s": 1.78, "new_s": 0.98, "speed_x": 1.82,
          "metric_note": "20 OOD prompts: 82% Teacher DINO gap closed, ΔCLIP -0.02, sharper lap 14.23 vs 13.79"},
@@ -2702,6 +2803,11 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp58_pareto", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 58 · ★ Sub-1 MB Ideogram 4.6 Turbo Pruning Pareto (383 KB – 6.69 MB vs 846.8 MB Full R128!)", "exp58_ig46_sub1mb_turbo/exp58_ig46_sub1mb_pareto.png", "3-panel Size (log KB) vs CLIP, lapRMS & vsTeacher across 25 arms: exposes the 4s AdaLN-only runaway spike (lap 20.5) & crowns 820 KB B22-33 w1+w3 (1,033x, #1 vsTea 10.24) + 383 KB B24-33 AdaLN 5s Graft (2,213x)!"),
+        ("exp58_4s_bch", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 58A · Sub-1 MB 4s Pure Beach Sheet (Row 9: 820 KB w1+w3 Eliminates 6.69 MB & AdaLN Cloning!)", "exp58_ig46_sub1mb_turbo/exp58_ig46_4s_pure_beach.jpg", "Eyeball proof: AdaLN-only causes 2-3 cloned women; even 6.69 MB R1 All has a headless dress ghost on s5002; 820 KB B22-33 w1+w3 (No AdaLN) is 4/4 spotless in 1.59s!"),
+        ("exp58_4s_caf", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 58A · Sub-1 MB 4s Pure Cafe Sign Sheet (820 KB w1+w3 Fixes Native 4s 'OPEE 1244H' -> OPEN 24H!)", "exp58_ig46_sub1mb_turbo/exp58_ig46_4s_pure_cafe_sign.jpg", "4/4 museum-grade OPEN 24H / FLAT WHITE $4.50 chalk lettering at 820 KB (1,033x smaller), beating both 0 KB Native 4s and AdaLN-only arms!"),
+        ("exp58_5g_bch", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 58B · Sub-1 MB 5s Native Graft Beach Sheet (820 KB w1+w3 & Extreme 383 KB B24-33 AdaLN Spotless!)", "exp58_ig46_sub1mb_turbo/exp58_ig46_5s_graft_beach.jpg", "Firing sub-1MB LoRA ONLY on Step 1 -> pure 0 KB Native Base Steps 2-5 unlocks spotless 1024px beach renders down to 382.6 KB (2,213x smaller!) in 1.92s!"),
+        ("exp58_5g_caf", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 58B · Sub-1 MB 5s Native Graft Cafe Sign Sheet (820 KB & 383 KB Fix Native 5s s5001 Smudge!)", "exp58_ig46_sub1mb_turbo/exp58_ig46_5s_graft_cafe_sign.jpg", "820 KB w1+w3 5s Graft hits #1 overall Teacher fidelity (vsTea 10.24) and both 820 KB & 383 KB deliver 4/4 razor-sharp OPEN 24H signage!"),
         ("exp55_9panel", "All 8 LIVE DiT Families", "Unseen OOD & Live Nodes", "Exp 55 · ★ FLAGSHIP 3×3 NINE-PANEL 2,864-Item Cross-Family Unseen OOD Master Super-Pareto (ALL 8 LIVE Backbones!)", "exp55_flux2_klein_ood20_9panel/exp55_9panel_master_ood_pareto.png", "Publication centerpiece (95% Bootstrap CIs, 2,864 unseen items!): MOSS 5B, IG 4.6, H3-Image 4MP, 13B Krea 2, 6B Z-Image, H3 39f Video, LTX-2.5 22B 49f AV, Qwen-Image 2.1, & FLUX.2-Klein-9B!"),
         ("exp55_all10_wf", "All 8 LIVE DiT Families", "Unseen OOD & Live Nodes", "Exp 55A · ★ ALL 10/10 Shipped ComfyUI Workflows Verified Live Across ALL 8 LIVE DiT Families (PASS!)", "q15_workflow_smoke/q15_all10_workflows_verified.jpg", "Every single shipped workflow executed live end-to-end on GPU 1 including Workflow #10 FLUX.2-Klein-9B Hybrid Double+Single 2D Basins (15.0s diffusion, 33.5s cold)!"),
         ("exp55b_flx_shw", "FLUX.2-Klein-9B (8D+24S Hybrid)", "Unseen OOD & Live Nodes", "Exp 55B · FLUX.2-Klein-9B Unseen OOD Showcase (s9201 — +2D Spatial Fixes BOLLANGERIE → BOULANGERIE 1924!)", "exp55_flux2_klein_ood20_9panel/exp55b_flux2_unseen6_showcase_s9201.jpg", "2nd straight family fixing Base's bakery typo! Also re-stages glassblower pose/torch angle & +481 KB 0-Hook hits TOP CLIP 29.83 (4th straight family)!"),
