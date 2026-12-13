@@ -2948,6 +2948,76 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "native_12s",
         })
 
+    # ==================== EXP 62: 2-STEP IG 4.6 DEDUP & WARPING CAUSAL SURGERY (ADALN IS 100% THE CLONE BOMB!) ====================
+    j62 = load_json_safe(out_root / "exp62_ig46_2s_dedup_surgery/exp62_metrics.json")
+    if j62 and (out_root / "exp62_ig46_2s_dedup_surgery/tiles").is_dir():
+        a62 = j62.get("arms", {})
+        e62_meta = [
+            ("native_12s", "Ref: Native IG 4.6 12s Teacher (0 KB, 4.52s)", "reference", "Ground-truth 12-step Native IG 4.6 teacher (CLIP6 26.99, lap 18.97)."),
+            ("base_r1_all", "Baseline: 2s 6.69 MB R1 All (0.78s · Sharp, Clones!)", "baseline", "Unmodified 6.69 MB R1 at 2s [0.888]: sharp (lap 19.94), but clones 2-3 beach women, 3-headed snow fox & 'OPE EN' / 'BOULANNERIE'!"),
+            ("no_adaln_all", "★ Winner (Unified 0.80s): 5.39 MB R1 No-AdaLN (0 Clones + Clean BOULANGERIE!)", "winner", "EXACT CAUSAL PROOF: removing ONLY AdaLN kills 100% of clones on beach (4/4 single woman), snow fox (2/2 single fox) & restores letter-perfect 'BOULANGERIE' + 'OPEN 24H' in a single 0.80s file!"),
+            ("no_attn_all", "Control: 4.78 MB R1 No-Attn (Keeps AdaLN -> STILL Clones!)", "control", "Causal double-dissociation: removing ALL attention while keeping AdaLN leaves 2-3 cloned beach women, 3-headed fox & 'OPE EN' completely intact!"),
+            ("ffn_only_all", "Surg: 3.48 MB R1 FFN-Only All-34 (0 AdaLN -> 0 Clones!)", "winner", "0.81s single file: zero AdaLN kills all clones across beach, snow fox, cafe & bakery!"),
+            ("late_B17_all", "Control: 3.34 MB R1 Late B17-33 All (Keeps AdaLN -> STILL Clones!)", "control", "Causal proof: removing ALL early blocks B00-B16 while keeping B17-33 AdaLN STILL produces 3 women & 3-headed fox!"),
+            ("late_B17_no_adaln", "★ Winner (Tiny 2.69 MB 0.81s): Late B17-33 No-AdaLN (0 Clones!)", "winner", "Only 2.69 MB (315x smaller), 0.81s unified: 0 clones on beach, fox & signs!"),
+            ("late_B17_ffn_only", "Surg: 1.74 MB Late B17-33 FFN-Only (0.81s, 0 Clones!)", "winner", "Only 1.74 MB (486x smaller): 0 clones on all prompts, slightly smoother texture (lap 16.44)."),
+            ("s1_noadaln__s2_r1all", "★ Winner (Sharpest 2s): S1 No-AdaLN -> S2 Full R1 (0 Clones + lap 19.60!)", "winner", "Best photo realism at 2 steps (1.32s): S1 No-AdaLN locks single clean subject (0 clones on 4/4 beach & fox), then S2 AdaLN eliminates checkerboard & restores razor-sharp lap 19.60 (>12s teacher 18.97)!"),
+            ("s1_late17__s2_r1all", "Control Split: S1 Late B17 All -> S2 Full R1 (STILL Clones!)", "control", "Confirms S1 AdaLN is the sole cloning trigger even when split across steps."),
+            ("s1_late17na__s2_r1all", "★ Winner (Tiny Sharp 2s): S1 2.69 MB Late No-AdaLN -> S2 Full R1 (0 Clones + lap 19.61!)", "winner", "S1 2.69 MB No-AdaLN prevents all cloning + S2 Full R1 delivers razor-sharp 2-step waves, footprints & arctic fox fur (lap 19.61)!"),
+            ("s1_w1w3__s2_r1all", "Split: S1 820 KB w1+w3 -> S2 Full R1", "control", "0 clones, slightly higher noise texture (vsTea 36.29)."),
+            ("s1_native0__s2_r1all", "Split: S1 Pure Native 0 KB -> S2 Full R1", "control", "Too noisy without S1 FFN/Attn guidance (CLIP6 24.28, vsTea 44.43)."),
+            ("s1_scale05__s2_r1all", "Split: S1 R1 @ 0.50 -> S2 Full R1 @ 1.00", "control", "Half-strength AdaLN at S1 still leaves partial distortion & grain."),
+            ("s1_natsec__s2_r1all", "Hybrid: S1 Exp61 Native Secant -> S2 Full R1 (TOP CLIP6 27.94, vsTea 21.47!)", "winner", "Zero-retraining hybrid: highest 2s CLIP6 (27.94, beats 12s!) & closest 2s match to 12s teacher (vsTea 21.47), 0 clones, slightly soft (lap 13.78)."),
+            ("s1_natsec__s2_noadaln", "Hybrid: S1 Exp61 Native Secant -> S2 No-AdaLN (0 Clones, Clean Text)", "control", "Clean single subjects + warm lighting, softer matte finish (lap 14.29)."),
+            ("s1_natsec__s2_r4all", "Hybrid: S1 Exp61 Native Secant -> S2 26.5 MB R4 (CLIP6 27.93, vsTea 21.46)", "winner", "Matches S2 R1 closely (vsTea 21.46) with slightly richer pastry/wood tones."),
+        ]
+        e62_arms = []
+        for ak, lbl, grp, desc in e62_meta:
+            m = a62.get(ak, {})
+            e62_arms.append(_arm(ak, lbl, grp, desc, steps=m.get("steps"), kb=m.get("size_kb"),
+                                 speed=m.get("s_per_img"), clip=m.get("clip_all6"),
+                                 vs_tea=m.get("vs_tea_all6"), lap=m.get("lap_all6"), dino=m.get("dino_core")))
+        def _e62_tile(ak, pid, sd):
+            if ak == "native_12s":
+                return f"exp61_ig46_path2_secant_lora/tiles/native_12s__{pid}__s{sd}.jpg"
+            return f"exp62_ig46_2s_dedup_surgery/tiles/{ak}__{pid}__s{sd}.jpg"
+        p62_core = [("beach", "89-Word Sunset Beach Woman (3-Clone Stress Test!)"), ("clockmaker", "65-Word Clockmaker"), ("cafe_sign", "OPEN 24H / FLAT WHITE $4.50 Cafe Sign")]
+        e62_core_imgs = {pid: {ak: {f"s{sd}": _e62_tile(ak, pid, sd) for sd in (5001, 5002, 5003, 5004)} for ak, *_ in e62_meta} for pid, _ in p62_core}
+        suites.append({
+            "id": "ig46_exp62_2s_dedup_core",
+            "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+            "exp_class": "Speedup & Compression",
+            "title": "Exp 62 · ★ 2-Step (0.80s) Duplication & Warping Causal Surgery: AdaLN is 100% the Clone Bomb!",
+            "subtitle": "Causal double-dissociation across 16 zero-retraining surgical arms (288 renders)! Removing Attention or Early Blocks B00-16 keeps ALL clones (3 women, 3-headed fox, 'OPE EN'). Removing ONLY Step-1 AdaLN (5.39 MB / 2.69 MB) kills 100% of clones on every seed — and turning AdaLN back ON at Step 2 (S1 No-AdaLN -> S2 Full R1) delivers 0 clones + razor-sharp lap 19.61 photography in 2 steps!",
+            "aspect": "1/1",
+            "col_label": "Seed",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (5001, 5002, 5003, 5004)],
+            "prompts": [{"id": pid, "name": nm, "sheet": f"exp62_ig46_2s_dedup_surgery/exp62_2s_{pid}.jpg"} for pid, nm in p62_core],
+            "metric_cols": [["steps","Steps ↓",0,True],["kb","KB ↓",0,True],["speed","s/img ↓",2,True],["clip","CLIP6 ↑",2,False],["vs_tea","vsTea6 ↓",2,True],["lap","Sharp ↑",2,False]],
+            "arms": e62_arms,
+            "images": e62_core_imgs,
+            "default_a": "base_r1_all",
+            "default_b": "s1_late17na__s2_r1all",
+        })
+        p62_ood = [("bakery_sign", "Unseen OOD: BOULANGERIE 1924"), ("street_sax", "Unseen OOD: New Orleans Jazz Sax"), ("snow_fox", "Unseen OOD: Arctic Red Fox (3-Head Clone Test!)")]
+        e62_ood_imgs = {pid: {ak: {f"s{sd}": _e62_tile(ak, pid, sd) for sd in (9101, 9102)} for ak, *_ in e62_meta} for pid, _ in p62_ood}
+        suites.append({
+            "id": "ig46_exp62_2s_dedup_ood3",
+            "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+            "exp_class": "Unseen OOD & Live Nodes",
+            "title": "Exp 62 (Unseen OOD-3) · ★ 2-Step (0.80s) No-AdaLN Cures 3-Headed Fox & 'BOULANNERIE' Zero-Retraining!",
+            "subtitle": "Wipe Baseline 6.69 MB R1 against 5.39 MB No-AdaLN (0.80s unified: letter-perfect 'BOULANGERIE' & single red fox!) and S1 Late-No-AdaLN -> S2 R1 (razor-sharp 2-step arctic fox & zero clones)!",
+            "aspect": "1/1",
+            "col_label": "OOD Seed",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (9101, 9102)],
+            "prompts": [{"id": pid, "name": nm, "sheet": "exp62_ig46_2s_dedup_surgery/exp62_2s_unseen_ood3.jpg"} for pid, nm in p62_ood],
+            "metric_cols": [["steps","Steps ↓",0,True],["kb","KB ↓",0,True],["speed","s/img ↓",2,True],["clip","CLIP6 ↑",2,False],["vs_tea","vsTea6 ↓",2,True],["lap","Sharp ↑",2,False]],
+            "arms": e62_arms,
+            "images": e62_ood_imgs,
+            "default_a": "base_r1_all",
+            "default_b": "no_adaln_all",
+        })
+
     # ==================== TAB 3: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "Ideogram 4.6 (9.3B Zero-Shift)", "basis": "LoRA→Micro (Merged BF16)", "arm": "★ SUB-1MB: 820 KB R1 B22–33 w1+w3 No-AdaLN (4s Pure, 1,033×!)", "suite": "ig46_exp58_sub1mb_4s",
@@ -3011,6 +3081,9 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp62_pareto", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 62 · ★ 2-Step (0.80s) Duplication & Warping Surgery Pareto (AdaLN is 100% the Clone Bomb!)", "exp62_ig46_2s_dedup_surgery/exp62_2s_dedup_pareto.png", "16 zero-retraining surgical arms proving exact double-dissociation: removing Step-1 AdaLN kills 100% of 2-step cloning, while S2 AdaLN restores lap 19.61 photoreal sharpness (>12s teacher 18.97)!"),
+        ("exp62_bch", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 62 · 2-Step Beach Cloning Double-Dissociation (Row 2: 3 Women -> Row 3/7/9/11: 1 Single Crisp Woman!)", "exp62_ig46_2s_dedup_surgery/exp62_2s_beach.jpg", "Visual smoking gun: Baseline R1, No-Attn, and Late-B17 All (all containing AdaLN) clone 2-3 women; EVERY No-AdaLN arm (Rows 3, 5, 7, 8, 9, 11) renders 4/4 single clean women in 2 steps!"),
+        ("exp62_ood3", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 62 (Unseen OOD-3) · 2-Step No-AdaLN Cures 3-Headed Fox & Restores Clean 'BOULANGERIE' in 0.80s!", "exp62_ig46_2s_dedup_surgery/exp62_2s_unseen_ood3.jpg", "Unseen OOD proof: 5.39 MB No-AdaLN (Row 3, 0.80s) turns 3-headed mutant fox into 1 clean fox & fixes 'BOULANNERIE' -> 'BOULANGERIE'; S1 Late-No-AdaLN -> S2 R1 (Row 11) restores razor-sharp fur & waves!"),
         ("exp61_pareto", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 61 (Path 2 Diagnostic) · Pure L1 Secant Regression vs DMD Sharpness Pareto (3s CLIP 30.03 Haze vs 820 KB Crisp!)", "exp61_ig46_path2_secant_lora/exp61_path2_pareto.png", "Empirical proof of regression vs reverse-KL physics: pure L1/Charbonnier secant LoRAs fix 3s teal crunch & hit CLIP 30.03 / vsTea 14.85, yet soften high-freq texture (lap 13.5–14.5) vs Exp 58 820 KB DMD-derived sharpness (lap 17.2–17.8)!"),
         ("exp61_ood3", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 61 (Unseen OOD-3) · ★ 820 KB 4s/3s Spotless BOULANGERIE 1924, Jazz Sax & Snow Fox vs L1 Secant Matte Haze!", "exp61_ig46_path2_secant_lora/exp61_path2_unseen_ood3.jpg", "Unseen OOD proof: Row 2 (Exp 58 820 KB 4s, 1.61s) & Row 4 (3s, 1.21s) stay museum-crisp across all 3 unseen scenes, while Rows 5–6 & 9–10 visually prove why L1 regression blurs fine detail without reverse-KL/DMD!"),
         ("exp61_bch", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 61 · Path 2 Native Secant Beach Sheet (Warm 12s Color Match vs Matte Softness & Foggy 2s Pastels)", "exp61_ig46_path2_secant_lora/exp61_path2_beach.jpg", "Side-by-side 10-arm beach comparison across 12s, 4s 820 KB, 3s Native/820 KB/L1-Secant, and 2s [0.888] controls vs L1-Secant."),
