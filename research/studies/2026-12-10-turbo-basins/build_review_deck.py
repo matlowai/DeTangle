@@ -2750,12 +2750,13 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             ("cafe_sign", "OPEN 24H / FLAT WHITE $4.50 (Typography Cliff: 2s -> 3s -> 4s)"),
         ]
         s59_spec = [
-            ("ref_12s", "Ref: Native IG 4.6 12s Teacher (4.72s)", "reference", "12-step Teacher Oracle (cached from Exp 58).", "exp58_ig46_sub1mb_turbo/tiles/native_12s"),
+            ("ref_12s", "Ref: Native IG 4.6 12s Teacher (0 KB, 4.72s)", "reference", "12-step Teacher Oracle (cached from Exp 58).", "exp58_ig46_sub1mb_turbo/tiles/native_12s"),
+            ("ref_nat_4s", "Ref: Native IG 4.6 4s Control (0 KB, 1.60s)", "control", "Stock 0 KB Native IG 4.6 running 4 steps (cached from Exp 58): crisp overall, 'OPEE 1244H' typo on cafe_sign s5004.", "exp58_ig46_sub1mb_turbo/tiles/native_4s"),
             ("ref_4s_820kb", "Ref: 4s 820 KB w1+w3 Winner (1.59s)", "winner", "12/12 spotless 4-step sub-1MB winner (cached from Exp 58).", "exp58_ig46_sub1mb_turbo/tiles/r1_B22_33_w1w3__4s"),
+            ("nat_3s", "Ref: Native IG 4.6 3s Control (0 KB, 1.15s)", "control", "Zero-LoRA 3-step baseline: visibly softer/foggier on beach & clockmaker (vsTea 29.72).", None),
             ("w1w3_3s", "★ 3s 820 KB w1+w3 Pure (1.24s, 3.8× Faster!)", "winner", "3-step photographic crossover! 4/4 clean beach (0 clones) & crisp clockmaker in 1.24s (minor cafe_sign s5004 'FLAT WHIITE $4.5c').", None),
             ("graft_w1w3_3s", "3s Graft: 820 KB S1 -> Native S2-3 (1.26s)", "basin", "Clean 3-step photos with pure Native polish on Steps 2-3 (vsTea 25.00).", None),
             ("full_3s", "3s 847 MB Full TurboTime (1.24s)", "baseline", "Sharp CLIP 29.14 / vsTea 20.16, but brings back crushed blacks, beach s5002 double-woman clone & messy chalk.", None),
-            ("nat_3s", "3s Native Control (0 KB, 1.15s)", "control", "Zero-LoRA 3-step baseline: visibly softer/foggier on beach & clockmaker (vsTea 29.72).", None),
             ("full_2s_def", "2s 847 MB Full Default [0.83] (0.77s)", "baseline", "Huge rescue over 0 KB 2s ghost (CLIP 21.33->26.08, vsTea 64.25->33.76!), but burned/cloned on beach.", None),
             ("r1_2s_def", "2s 6.69 MB R1 Default [0.83] (0.77s)", "basin", "127× smaller R1 matches 847 MB Full at 2 steps (CLIP 25.74, vsTea 34.19); recognizable clockmaker in 0.77s!", None),
             ("w1w3_2s_def", "2s 820 KB w1+w3 Default [0.83] (0.76s)", "basin", "Halfway rescue over 0 KB 2s (CLIP 24.30 vs 21.33, vsTea 47.03 vs 64.25) without adaln burn.", None),
@@ -2766,12 +2767,17 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
         ]
         e59_arms, e59_imgs = [], {p[0]: {} for p in p59}
         for ak, lbl, grp, desc, alt_prefix in s59_spec:
-            m = a59.get(ak, {})
-            e59_arms.append(_arm(
-                ak, lbl, grp, desc,
-                steps=m.get("steps"), speed=m.get("s_per_img"), clip=m.get("clip_score"),
-                vs_tea=m.get("vs_teacher"), lap=m.get("lap_rms"), dino=m.get("dino_div"),
-            ))
+            if ak == "ref_nat_4s":
+                m = j58.get("arms", {}).get("native_4s", {})
+                e59_arms.append(_arm(ak, lbl, grp, desc, steps=4, speed=m.get("s_per_img"), clip=m.get("clip_score"),
+                                     vs_tea=m.get("vs_teacher"), lap=m.get("lap_rms"), dino=m.get("dino_div")))
+            else:
+                m = a59.get(ak, {})
+                e59_arms.append(_arm(
+                    ak, lbl, grp, desc,
+                    steps=m.get("steps"), speed=m.get("s_per_img"), clip=m.get("clip_score"),
+                    vs_tea=m.get("vs_teacher"), lap=m.get("lap_rms"), dino=m.get("dino_div"),
+                ))
             for pid, _nm in p59:
                 if alt_prefix:
                     e59_imgs[pid][ak] = {f"s{sd}": f"{alt_prefix}__{pid}__s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
@@ -2791,7 +2797,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "arms": e59_arms,
             "images": e59_imgs,
             "default_a": "w1w3_3s",
-            "default_b": "nat_2s_def",
+            "default_b": "nat_3s",
         })
 
     # 6Z-60: Exp 60 (Path 1) — Zero-Training Deliberate 2s/3s Curvature Solvers & Plato's-Key Circuit Splits
@@ -2804,10 +2810,13 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             ("cafe_sign", "OPEN 24H / FLAT WHITE $4.50 (3s PlatoKey vs 2s Cliff)"),
         ]
         s60_spec = [
-            ("ref_12s", "Ref: Native 12s Teacher (4.72s)", "reference", "12-step Teacher Oracle.", "exp58_ig46_sub1mb_turbo/tiles/native_12s"),
-            ("ref_4s_820kb", "Ref: 4s 820 KB w1+w3 (1.59s)", "winner", "12/12 spotless 4-step sub-1MB winner.", "exp58_ig46_sub1mb_turbo/tiles/r1_B22_33_w1w3__4s"),
+            ("ref_12s", "Ref: Native IG 4.6 12s Teacher (0 KB, 4.72s)", "reference", "12-step Teacher Oracle.", "exp58_ig46_sub1mb_turbo/tiles/native_12s"),
+            ("ref_nat_4s", "Ref: Native IG 4.6 4s Control (0 KB, 1.60s)", "control", "Stock 0 KB Native IG 4.6 running 4 steps (Exp 58).", "exp58_ig46_sub1mb_turbo/tiles/native_4s"),
+            ("ref_4s_820kb", "Ref: 4s 820 KB w1+w3 Winner (1.59s)", "winner", "12/12 spotless 4-step sub-1MB winner.", "exp58_ig46_sub1mb_turbo/tiles/r1_B22_33_w1w3__4s"),
+            ("ref_nat_3s", "Ref: Native IG 4.6 3s Control (0 KB, 1.15s)", "control", "Stock 0 KB Native IG 4.6 running 3 steps (Exp 59): hazy/soft (vsTea 29.72).", "exp59_ig46_2step_3step_reduction/tiles/nat_3s"),
             ("pk_3s_euler", "★ 3s PlatoKey Split (S1 FFN1.5+Ada0.3 -> S2-3 820KB, 1.29s!)", "winner", "Zero-train 3s champion! CLIP 29.13 (>12s Native!), lap 16.90, vsTea 19.21 (beats 847MB Full 3s 20.16 & 0KB 3s 29.72), 4/4 clone-free beach & crisp clockmaker (slight cafe s5004 double-stroke).", None),
             ("w1w3_3s_ab025", "3s 820 KB w1+w3 + AB-Extrap 0.25 (1.23s)", "basin", "Flow-matching Adams-Bashforth cuts 820KB 3s vsTea 24.15 -> 23.07 with 0 extra NFEs!", None),
+            ("ref_nat_2s", "Ref: Native IG 4.6 2s Default [0.83] (0 KB, 0.74s)", "control", "Stock 0 KB Native IG 4.6 running 2 steps (Exp 59): ghostly blurry fog (vsTea 64.25).", "exp59_ig46_2step_3step_reduction/tiles/nat_2s_def"),
             ("r1_2s_088", "★ 2s 6.69 MB R1 Upper-Manifold [0.88] (0.79s!)", "winner", "Key Path-1 discovery: pushing sigma_mid UP to 0.88 jumps 2s CLIP 25.74->27.31 & cuts vsTea 34.19->30.15 (guided Exp 61's [0.888] node!).", None),
             ("pk_2s_ab025", "★ 2s PlatoKey Split + AB-Extrap 0.25 (0.87s — Shadow Rescue!)", "winner", "0 beach clones (4/4 single woman!) AND AB-Extrap 0.25 un-crushes pitch-black clockmaker shadows to reveal the full wall of antique cuckoo clocks in 2 NFEs!", None),
             ("pk_2s_euler", "2s PlatoKey Split Euler [0.83] (0.84s)", "basin", "Eliminates 2s beach cloning & neon burn (lap 19.53 vs 25.06), natural skin tones.", None),
@@ -2818,12 +2827,25 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
         ]
         e60_arms, e60_imgs = [], {p[0]: {} for p in p60}
         for ak, lbl, grp, desc, alt_prefix in s60_spec:
-            m = a60.get(ak, {})
-            e60_arms.append(_arm(
-                ak, lbl, grp, desc,
-                steps=m.get("steps"), speed=m.get("s_per_img"), clip=m.get("clip_score"),
-                vs_tea=m.get("vs_teacher"), lap=m.get("lap_rms"), dino=m.get("dino_div"),
-            ))
+            if ak == "ref_nat_4s":
+                m = j58.get("arms", {}).get("native_4s", {})
+                e60_arms.append(_arm(ak, lbl, grp, desc, steps=4, speed=m.get("s_per_img"), clip=m.get("clip_score"),
+                                     vs_tea=m.get("vs_teacher"), lap=m.get("lap_rms"), dino=m.get("dino_div")))
+            elif ak == "ref_nat_3s":
+                m = j59.get("arms", {}).get("nat_3s", {})
+                e60_arms.append(_arm(ak, lbl, grp, desc, steps=3, speed=m.get("s_per_img"), clip=m.get("clip_score"),
+                                     vs_tea=m.get("vs_teacher"), lap=m.get("lap_rms"), dino=m.get("dino_div")))
+            elif ak == "ref_nat_2s":
+                m = j59.get("arms", {}).get("nat_2s_def", {})
+                e60_arms.append(_arm(ak, lbl, grp, desc, steps=2, speed=m.get("s_per_img"), clip=m.get("clip_score"),
+                                     vs_tea=m.get("vs_teacher"), lap=m.get("lap_rms"), dino=m.get("dino_div")))
+            else:
+                m = a60.get(ak, {})
+                e60_arms.append(_arm(
+                    ak, lbl, grp, desc,
+                    steps=m.get("steps"), speed=m.get("s_per_img"), clip=m.get("clip_score"),
+                    vs_tea=m.get("vs_teacher"), lap=m.get("lap_rms"), dino=m.get("dino_div"),
+                ))
             for pid, _nm in p60:
                 if alt_prefix:
                     e60_imgs[pid][ak] = {f"s{sd}": f"{alt_prefix}__{pid}__s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
@@ -2843,7 +2865,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "arms": e60_arms,
             "images": e60_imgs,
             "default_a": "pk_3s_euler",
-            "default_b": "pk_2s_ab025",
+            "default_b": "ref_nat_3s",
         })
 
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
@@ -3112,6 +3134,7 @@ HTML_TEMPLATE = r'''<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{
+  color-scheme:dark;
   --bg:#0f1115; --bg2:#171a1f; --bg3:#1f232a; --grid:#2b2f36;
   --ink:#e8eaed; --dim:#9aa3ad; --mute:#6f7b8a;
   --ref:#3fa66a; --sat:#3f93d6; --pick:#f2c94c; --warn:#e06c75;
@@ -3130,6 +3153,8 @@ header{padding:12px 20px 10px;border-bottom:1px solid var(--grid);display:flex;f
 main{padding:0 20px 70px;max-width:1700px;margin:0 auto}
 .tabpane{display:none}.tabpane.on{display:block}
 select,button,input[type=range],input[type=search]{background:var(--bg3);color:var(--ink);border:1px solid var(--grid);border-radius:6px;padding:5px 9px;font:inherit}
+select{color-scheme:dark;background-color:#1c212b;color:#f1f5f9}
+select option,select optgroup{background-color:#151922;color:#f1f5f9}
 button{cursor:pointer}button:hover{border-color:var(--dim)}button.on{border-color:var(--pick);color:var(--pick)}
 .seg{display:inline-flex;border:1px solid var(--grid);border-radius:7px;overflow:hidden;flex-wrap:wrap}
 .seg button{border:none;border-radius:0;background:var(--bg3);padding:5px 9px;font-size:12.5px}
@@ -3156,7 +3181,7 @@ button{cursor:pointer}button:hover{border-color:var(--dim)}button.on{border-colo
 .h2hbar .gap{flex:0 0 1px;background:var(--grid);height:22px;margin:0 2px}
 .abname{border:1px solid var(--grid);border-radius:7px;padding:4px 9px;background:var(--bg3);display:inline-flex;align-items:center;gap:6px;font-size:13px}
 .abname.a{box-shadow:inset 3px 0 var(--pick)}.abname.b{box-shadow:inset 3px 0 var(--sat)}
-.abname select{border:none;background:transparent;padding:0;font-weight:600;color:var(--ink);max-width:290px}
+.abname select{border:none;background-color:#1f232a;padding:2px 4px;border-radius:4px;font-weight:600;color:#f1f5f9;max-width:290px}
 .suite-hdr{margin:0 0 8px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px}
 .suite-hdr h3{margin:0;font-size:15px;color:var(--ink)}
 .stage-wrap{position:relative;overflow:hidden;border-radius:8px;background:#07080a;border:1px solid var(--grid);user-select:none}
