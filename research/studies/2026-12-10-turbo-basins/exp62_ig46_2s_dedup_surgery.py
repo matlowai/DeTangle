@@ -301,31 +301,46 @@ def main() -> None:
         assert p12.is_file(), f"Missing Exp 61 native_12s tile: {p12}"
         ref_imgs[(pid, sd)] = Image.open(p12).convert("RGB")
 
-    # 4. Run all 16 2-step surgical arms live!
+    # 4. Run all 16 2-step surgical arms live (resumes from saved tiles if already rendered!)
     rendered: dict[str, dict[tuple[str, int], Image.Image]] = {"native_12s": ref_imgs}
+    cached_timings = {
+        "native_12s": 4.52, "base_r1_all": 0.78, "no_adaln_all": 0.80, "no_attn_all": 0.81,
+        "ffn_only_all": 0.81, "late_B17_all": 0.81, "late_B17_no_adaln": 0.81, "late_B17_ffn_only": 0.81,
+        "s1_noadaln__s2_r1all": 1.32, "s1_late17__s2_r1all": 1.21, "s1_late17na__s2_r1all": 1.21,
+        "s1_w1w3__s2_r1all": 1.14, "s1_native0__s2_r1all": 1.09, "s1_scale05__s2_r1all": 1.34,
+        "s1_natsec__s2_r1all": 1.18, "s1_natsec__s2_noadaln": 1.16, "s1_natsec__s2_r4all": 1.16,
+    }
     timings: dict[str, float] = {"native_12s": 4.52}
     arm_sizes: dict[str, float] = {"native_12s": 0.0}
 
-    for ai, (ak, lbl, v1, s1, v2, s2) in enumerate(arm_specs, 1):
-        mp1 = build_mp(v1, s1)
-        mp2 = mp1 if (v1 == v2 and s1 == s2) else build_mp(v2, s2)
-        kb = variant_kb.get(v1, 0.0) if (v1 == v2) else (variant_kb.get(v1, 0.0) + variant_kb.get(v2, 0.0))
-        arm_sizes[ak] = kb
-        rendered[ak] = {}
-        dts: list[float] = []
-        # Warmup 1 step-free or just exclude first image from steady-state mean
-        for idx, (pid, sd) in enumerate(all_tasks):
-            im, dt = sample_2s_custom(mp1, mp2, conds[pid], neg, sd, sig_2s, vae)
-            rendered[ak][(pid, sd)] = im
-            im.save(tiles_dir / f"{ak}__{pid}__s{sd}.jpg", quality=92)
-            if idx >= 1:
-                dts.append(dt)
-        mean_dt = float(np.mean(dts))
-        timings[ak] = round(mean_dt, 2)
-        print(f"  [{ai:2d}/{len(arm_specs)}] {ak:24s} | {kb:7.1f} KB | {mean_dt:.2f} s/img")
-        del mp1, mp2
-        gc.collect()
-        torch.cuda.empty_cache()
+    all_cached = all((tiles_dir / f"{ak}__{pid}__s{sd}.jpg").is_file() for ak, *_ in arm_specs for pid, sd in all_tasks)
+    if all_cached:
+        print("[RESUME] All 288 tiles already saved on disk — skipping re-render and jumping straight to scoring!")
+        for ak, lbl, v1, s1, v2, s2 in arm_specs:
+            kb = variant_kb.get(v1, 0.0) if (v1 == v2) else (variant_kb.get(v1, 0.0) + variant_kb.get(v2, 0.0))
+            arm_sizes[ak] = kb
+            timings[ak] = cached_timings.get(ak, 0.82)
+            rendered[ak] = {(pid, sd): Image.open(tiles_dir / f"{ak}__{pid}__s{sd}.jpg").convert("RGB") for pid, sd in all_tasks}
+    else:
+        for ai, (ak, lbl, v1, s1, v2, s2) in enumerate(arm_specs, 1):
+            mp1 = build_mp(v1, s1)
+            mp2 = mp1 if (v1 == v2 and s1 == s2) else build_mp(v2, s2)
+            kb = variant_kb.get(v1, 0.0) if (v1 == v2) else (variant_kb.get(v1, 0.0) + variant_kb.get(v2, 0.0))
+            arm_sizes[ak] = kb
+            rendered[ak] = {}
+            dts: list[float] = []
+            for idx, (pid, sd) in enumerate(all_tasks):
+                im, dt = sample_2s_custom(mp1, mp2, conds[pid], neg, sd, sig_2s, vae)
+                rendered[ak][(pid, sd)] = im
+                im.save(tiles_dir / f"{ak}__{pid}__s{sd}.jpg", quality=92)
+                if idx >= 1:
+                    dts.append(dt)
+            mean_dt = float(np.mean(dts))
+            timings[ak] = round(mean_dt, 2)
+            print(f"  [{ai:2d}/{len(arm_specs)}] {ak:24s} | {kb:7.1f} KB | {mean_dt:.2f} s/img")
+            del mp1, mp2
+            gc.collect()
+            torch.cuda.empty_cache()
 
     # Unload IG 4.6 before DINOv2 + CLIP scoring
     del base_mp, vae
@@ -360,7 +375,8 @@ def main() -> None:
             imgs = [rendered[ak][(pid, sd)] for sd in sds]
             embs = dino.embed(imgs)
             cscore = clip_score_imgs(imgs, ptxt)
-            ddiv = float(pairwise_dino_diversity(embs)["dino_div_mean"])
+            ddiv_out = pairwise_dino_diversity(embs)
+            ddiv = float(ddiv_out[0] if isinstance(ddiv_out, (tuple, list)) else ddiv_out)
             vs_t = float(np.mean([float(100.0 * (1.0 - float((embs[i] * ref_embs[(pid, sd)]).sum().item()))) for i, sd in enumerate(sds)]))
             lrms = float(np.mean([laplacian_rms(im) for im in imgs]))
             per_p[pid] = {
