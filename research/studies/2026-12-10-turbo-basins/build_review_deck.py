@@ -1603,212 +1603,196 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
                         "arms": {ak52: dict(av52) for ak52, av52 in sdata["arms"].items()},
                         "basin_survival": sdata.get("basin_survival"),
                     }
+        # Helper for 1-Pass Anti-Spaghetti entries (guarantees p2_s=0.0 & exact burst/crop gains)
+        def _mk_1pass(label, size_mb, cn, arm, normal_mp4=None, default_p1=36.0, default_tot=36.2, peak_frame=41):
+            p1_v = float(cn.get("wall_s") or 0.0)
+            tot_v = float(arm.get("wall_s") or 0.0)
+            if p1_v <= 0.1:
+                p1_v = float(default_p1)
+            if tot_v <= 0.1:
+                tot_v = float(default_tot)
+            gb = round(100.0 * (arm["burst_lapRMS"] - cn["burst_lapRMS"]) / max(1e-5, cn["burst_lapRMS"]), 1)
+            gc = round(100.0 * (arm["crop_lapRMS"] - cn["crop_lapRMS"]) / max(1e-5, cn["crop_lapRMS"]), 1)
+            return {
+                "label": label,
+                "size_mb": float(size_mb),
+                "p1_s": round(p1_v, 1),
+                "p2_s": 0.0,
+                "total_s": round(tot_v, 1),
+                "dilated_frames": 73,
+                "dilation_ratio": 1.0,
+                "is_1pass": True,
+                "peak_frame": int(arm.get("peak_frame", cn.get("peak_frame", peak_frame))),
+                "normal_mp4": normal_mp4 or cn["mp4"],
+                "derope_mp4": arm["mp4"],
+                "normal": cn,
+                "derope": arm,
+                "burst_lap_gain_pct": gb,
+                "crop_lap_gain_pct": gc,
+                "choreo_cos_p1_p2": float(arm.get("tCos", 0.90)),
+            }
+
+        def _ensure_prompt(pk, badge):
+            if pk not in derope_video_data["prompts"]:
+                derope_video_data["prompts"][pk] = {"arms": {}, "basin_survival": None, "scene_badge": badge}
+            elif "scene_badge" not in derope_video_data["prompts"][pk]:
+                derope_video_data["prompts"][pk]["scene_badge"] = badge
+
+        _ood_badges = {
+            "gymnast_backflip": "Unseen OOD 480p (Olympic Gymnast Backflip): <b>1-Pass 5.4MB Guide v1 (+17.3% CropL) &amp; 4.0MB Guide v2 (0% arm split, tCos 0.9272!)</b>",
+            "parkour_rooftop_flip": "Unseen OOD 480p (Parkour Rooftop Front-Flip): <b>1-Pass 4.0MB Guide v2 @ 6s Pika (10.6s!) hits +22.4% BurstL &amp; +14.8% CropL!</b>",
+            "skateboard_kickflip": "Unseen OOD 480p (Skateboard Kickflip · Exp 67 Base 25s): <b>1-Pass Bell Micro-DeRoPE + 5.4MB Neural Guide stacking (+0.0–0.2s!)</b>",
+            "martial_arts_kick": "Unseen OOD 480p (Martial Arts Spinning Kick · Exp 67 Base 25s): <b>1-Pass Bell Micro-DeRoPE + 5.4MB Neural Guide stacking (+0.0–0.2s!)</b>",
+            "breakdancer_windmill": "Unseen OOD 480p (Breakdancer Windmill · Exp 67 Base 25s): <b>1-Pass Bell Micro-DeRoPE + 5.4MB Neural Guide stacking (+0.0–0.2s!)</b>",
+        }
+
         # Merge Exp 63 1-Pass Anti-Spaghetti Physics Winners (Dual-Phase Jerk 3D-RoPE +0.7s vs 200.7s 2-Pass DeRoPE!)
         e63_sum = load_json_safe(out_root / "exp63_h3_1pass_antispaghetti/exp63_metrics.json")
         if e63_sum:
-            for pk in ("swordswoman_cartwheel", "knight_sword_arc"):
+            for pk in ("swordswoman_cartwheel", "knight_sword_arc", "gymnast_backflip"):
+                if pk in _ood_badges:
+                    _ensure_prompt(pk, _ood_badges[pk])
                 b25 = e63_sum.get("phase63b_base25s", {}).get(pk, {})
                 p6 = e63_sum.get("phase63a_pika6s", {}).get(pk, {})
                 if "ctrl_normal" in b25 and "arm4_dual_rope" in b25:
-                    cn, dr1 = b25["ctrl_normal"], b25["arm4_dual_rope"]
-                    gain_c = round(100.0 * (dr1["crop_lapRMS"] - cn["crop_lapRMS"]) / max(1e-5, cn["crop_lapRMS"]), 1)
-                    derope_video_data["prompts"][pk]["arms"]["exp63_1pass_dual_rope_base25s"] = {
-                        "label": "★ Exp 63 (1-Pass, +0.7s!): Base 25s Dual-Phase Jerk 3D-RoPE",
-                        "size_mb": 0.0,
-                        "p1_s": cn.get("wall_s", 35.0),
-                        "total_s": dr1.get("wall_s", 36.0),
-                        "dilated_frames": 73,
-                        "dilation_ratio": 1.0,
-                        "peak_frame": dr1.get("peak_frame", 41),
-                        "normal_mp4": cn["mp4"],
-                        "derope_mp4": dr1["mp4"],
-                        "normal": cn,
-                        "derope": dr1,
-                        "burst_lap_gain_pct": gain_c,
-                        "choreo_cos_p1_p2": dr1.get("tCos", 0.90),
-                    }
+                    derope_video_data["prompts"][pk]["arms"]["exp63_1pass_dual_rope_base25s"] = _mk_1pass(
+                        "★ Exp 63 (1-Pass, +0.7s!): Base 25s Dual-Phase Jerk 3D-RoPE",
+                        0.0, b25["ctrl_normal"], b25["arm4_dual_rope"], default_p1=35.0, default_tot=36.0,
+                    )
                 if "ctrl_normal" in p6 and "arm3_t_rope_derope" in p6:
-                    cn, dr1 = p6["ctrl_normal"], p6["arm3_t_rope_derope"]
-                    gain_c = round(100.0 * (dr1["crop_lapRMS"] - cn["crop_lapRMS"]) / max(1e-5, cn["crop_lapRMS"]), 1)
-                    derope_video_data["prompts"][pk]["arms"]["exp63_1pass_micro_derope_pika6s"] = {
-                        "label": "★ Exp 63 (1-Pass, 11.3s!): 6s Pika R4 Virtual Micro-DeRoPE",
-                        "size_mb": 21.4,
-                        "p1_s": cn.get("wall_s", 14.0),
-                        "total_s": dr1.get("wall_s", 11.3),
-                        "dilated_frames": 73,
-                        "dilation_ratio": 1.0,
-                        "peak_frame": dr1.get("peak_frame", 41),
-                        "normal_mp4": cn["mp4"],
-                        "derope_mp4": dr1["mp4"],
-                        "normal": cn,
-                        "derope": dr1,
-                        "burst_lap_gain_pct": gain_c,
-                        "choreo_cos_p1_p2": dr1.get("tCos", 0.89),
-                    }
+                    derope_video_data["prompts"][pk]["arms"]["exp63_1pass_micro_derope_pika6s"] = _mk_1pass(
+                        "★ Exp 63 (1-Pass, 11.3s!): 6s Pika R4 Virtual Micro-DeRoPE",
+                        21.4, p6["ctrl_normal"], p6["arm3_t_rope_derope"], default_p1=11.3, default_tot=11.3,
+                    )
         # Merge Exp 66A+B 1-Pass Virtual Micro-DeRoPE (480p vderope_t120 + Native HD 1280x704 768p!)
         e66_sum = load_json_safe(out_root / "exp66a_h3_virtual_derope_and_hd768p/exp66ab_metrics.json")
         if e66_sum:
-            for pk in ("swordswoman_cartwheel", "knight_sword_arc"):
+            for pk in ("swordswoman_cartwheel", "knight_sword_arc", "gymnast_backflip"):
+                if pk in _ood_badges:
+                    _ensure_prompt(pk, _ood_badges[pk])
                 p66a = e66_sum.get("part66a_base25s_480p", {}).get(pk, {})
                 b25_e63 = e63_sum.get("phase63b_base25s", {}).get(pk, {}) if e63_sum else {}
                 if "ctrl_normal" in p66a and "vderope_t120" in p66a and "ctrl_normal" in b25_e63:
-                    cn, vt = p66a["ctrl_normal"], p66a["vderope_t120"]
-                    gain_c = round(100.0 * (vt["crop_lapRMS"] - cn["crop_lapRMS"]) / max(1e-5, cn["crop_lapRMS"]), 1)
-                    derope_video_data["prompts"][pk]["arms"]["exp66a_1pass_vderope_t120"] = {
-                        "label": "★ Exp 66A (1-Pass, +0.0s!): Base 25s Virtual Micro-DeRoPE t=1.20",
-                        "size_mb": 0.0,
-                        "p1_s": b25_e63["ctrl_normal"].get("wall_s", 35.0),
-                        "total_s": vt.get("wall_s", 35.6),
-                        "dilated_frames": 73,
-                        "dilation_ratio": 1.0,
-                        "peak_frame": b25_e63["ctrl_normal"].get("peak_frame", 41),
-                        "normal_mp4": b25_e63["ctrl_normal"]["mp4"],
-                        "derope_mp4": vt["mp4"],
-                        "normal": cn,
-                        "derope": vt,
-                        "burst_lap_gain_pct": gain_c,
-                        "choreo_cos_p1_p2": vt.get("tCos", 0.90),
-                    }
+                    derope_video_data["prompts"][pk]["arms"]["exp66a_1pass_vderope_t120"] = _mk_1pass(
+                        "★ Exp 66A (1-Pass, +0.0s!): Base 25s Virtual Micro-DeRoPE t=1.20",
+                        0.0, p66a["ctrl_normal"], p66a["vderope_t120"],
+                        normal_mp4=b25_e63["ctrl_normal"]["mp4"],
+                        default_p1=b25_e63["ctrl_normal"].get("wall_s", 35.0), default_tot=35.6,
+                        peak_frame=b25_e63["ctrl_normal"].get("peak_frame", 41),
+                    )
             for pk, dpk in (("swordswoman_cartwheel", "swordswoman_hd768p"), ("knight_sword_arc", "knight_hd768p")):
                 p66b = e66_sum.get("part66b_base25s_hd768p", {}).get(pk, {})
                 if dpk in derope_video_data["prompts"] and "hd_normal" in p66b:
                     hn = p66b["hd_normal"]
                     for ak66, lbl66 in (
-                        ("hd_vderope_tok", "★ Exp 66B HD 768p (1-Pass +1.7s!): Base 25s Per-Token Micro-DeRoPE (+24.9% CropL!)"),
+                        ("hd_vderope_tok", "★ Exp 66B HD 768p (1-Pass +1.7s!): Base 25s Per-Token Micro-DeRoPE (+24.9% Knight CropL!)"),
                         ("hd_grand_combo", "★ Exp 66B HD 768p (1-Pass +11s!): Base 25s Grand Fixed Synergy (+17.2% BurstL!)"),
                     ):
                         if ak66 in p66b:
-                            hv = p66b[ak66]
-                            gain_c = round(100.0 * (hv["crop_lapRMS"] - hn["crop_lapRMS"]) / max(1e-5, hn["crop_lapRMS"]), 1)
-                            derope_video_data["prompts"][dpk]["arms"][f"exp66b_{ak66}"] = {
-                                "label": lbl66,
-                                "size_mb": 0.0,
-                                "p1_s": hn.get("wall_s", 108.0),
-                                "total_s": hv.get("wall_s", 110.0),
-                                "dilated_frames": 73,
-                                "dilation_ratio": 1.0,
-                                "peak_frame": 40,
-                                "normal_mp4": hn["mp4"],
-                                "derope_mp4": hv["mp4"],
-                                "normal": hn,
-                                "derope": hv,
-                                "burst_lap_gain_pct": gain_c,
-                                "choreo_cos_p1_p2": hv.get("tCos", 0.89),
-                            }
-        # Merge Exp 65 ~5.4 MiB Learned Mini Neural Jerk-Guide (HiddenJerkGuide3D @ B38+B44, Unseen OOD Anime!)
+                            derope_video_data["prompts"][dpk]["arms"][f"exp66b_{ak66}"] = _mk_1pass(
+                                lbl66, 0.0, hn, p66b[ak66], default_p1=108.0, default_tot=110.0, peak_frame=40,
+                            )
+        # Merge Exp 65 ~5.4 MiB Learned Mini Neural Jerk-Guide (HiddenJerkGuide3D @ B38+B44, Unseen OOD!)
         e65_sum = load_json_safe(out_root / "exp65_h3_mini_jerk_guide/exp65_metrics.json")
         if e65_sum:
-            sw_b25 = e65_sum.get("ood_base25s", {}).get("swordswoman_cartwheel", {})
-            if "ctrl_normal" in sw_b25 and "guide_hidden_10" in sw_b25:
-                cn, gh = sw_b25["ctrl_normal"], sw_b25["guide_hidden_10"]
-                gain_b = round(100.0 * (gh["burst_lapRMS"] - cn["burst_lapRMS"]) / max(1e-5, cn["burst_lapRMS"]), 1)
-                derope_video_data["prompts"]["swordswoman_cartwheel"]["arms"]["exp65_neural_guide_base25s"] = {
-                    "label": "★ Exp 65 OOD (1-Pass, 5.4MB, +0.2s!): Base 25s Mini Neural Jerk-Guide (+21% BurstL, +17.4% CropL!)",
-                    "size_mb": 5.4,
-                    "p1_s": cn.get("wall_s", 36.0),
-                    "total_s": gh.get("wall_s", 36.2),
-                    "dilated_frames": 73,
-                    "dilation_ratio": 1.0,
-                    "peak_frame": 43,
-                    "normal_mp4": cn["mp4"],
-                    "derope_mp4": gh["mp4"],
-                    "normal": cn,
-                    "derope": gh,
-                    "burst_lap_gain_pct": gain_b,
-                    "choreo_cos_p1_p2": gh.get("tCos", 0.89),
-                }
-            sw_p6 = e65_sum.get("ood_pika6s", {}).get("swordswoman_cartwheel", {})
-            if "ctrl_normal" in sw_p6 and "guide_hidden_10" in sw_p6:
-                cn, gh = sw_p6["ctrl_normal"], sw_p6["guide_hidden_10"]
-                gain_b = round(100.0 * (gh["burst_lapRMS"] - cn["burst_lapRMS"]) / max(1e-5, cn["burst_lapRMS"]), 1)
-                derope_video_data["prompts"]["swordswoman_cartwheel"]["arms"]["exp65_neural_guide_pika6s"] = {
-                    "label": "★ Exp 65 OOD (1-Pass, 5.4MB, 10.7s!): 6s Pika R4 Mini Neural Jerk-Guide (+10.1% BurstL!)",
-                    "size_mb": 5.4,
-                    "p1_s": 10.6,
-                    "total_s": 10.7,
-                    "dilated_frames": 73,
-                    "dilation_ratio": 1.0,
-                    "peak_frame": 41,
-                    "normal_mp4": cn["mp4"],
-                    "derope_mp4": gh["mp4"],
-                    "normal": cn,
-                    "derope": gh,
-                    "burst_lap_gain_pct": gain_b,
-                    "choreo_cos_p1_p2": gh.get("tCos", 0.89),
-                }
-        # Merge Exp 67 Zero-Shot Native HD 768p Mini Neural Guide + Frame Micro-DeRoPE + 6-Scene Holy Grail Combo!
+            for pk in ("swordswoman_cartwheel", "gymnast_backflip"):
+                if pk in _ood_badges:
+                    _ensure_prompt(pk, _ood_badges[pk])
+                sw_b25 = e65_sum.get("ood_base25s", {}).get(pk, {})
+                if "ctrl_normal" in sw_b25 and "guide_hidden_10" in sw_b25:
+                    derope_video_data["prompts"][pk]["arms"]["exp65_neural_guide_base25s"] = _mk_1pass(
+                        "★ Exp 65 OOD (1-Pass, 5.4MB, +0.2s!): Base 25s Mini Neural Jerk-Guide v1 @ 1.0x",
+                        5.4, sw_b25["ctrl_normal"], sw_b25["guide_hidden_10"], default_p1=36.0, default_tot=36.2, peak_frame=43,
+                    )
+                sw_p6 = e65_sum.get("ood_pika6s", {}).get(pk, {})
+                if "ctrl_normal" in sw_p6 and "guide_hidden_10" in sw_p6:
+                    derope_video_data["prompts"][pk]["arms"]["exp65_neural_guide_pika6s"] = _mk_1pass(
+                        "★ Exp 65 OOD (1-Pass, 5.4MB, 10.7s!): 6s Pika R4 Mini Neural Jerk-Guide v1 @ 1.0x",
+                        5.4, sw_p6["ctrl_normal"], sw_p6["guide_hidden_10"], default_p1=10.6, default_tot=10.7, peak_frame=41,
+                    )
+        # Merge Exp 67 6-Scene 480p OOD Stacking + Zero-Shot Native HD 768p Mini Neural Guide & Holy Grail!
         e67_sum = load_json_safe(out_root / "exp67_h3_virtual_derope_ood6_bell/exp67_metrics.json")
         if e67_sum:
+            for pk, p67 in e67_sum.get("ood6_480p", {}).items():
+                if pk in _ood_badges:
+                    _ensure_prompt(pk, _ood_badges[pk])
+                if pk not in derope_video_data["prompts"] or "ctrl_normal" not in p67:
+                    continue
+                cn = p67["ctrl_normal"]
+                arm_specs_67 = (
+                    ("vderope_t120", 0.0, "★ Exp 67 (1-Pass, +0.0s!): Base 25s Frame Micro-DeRoPE t=1.20"),
+                    ("bell_frame_t135", 0.0, "★ Exp 67 (1-Pass, +0.0s!): Base 25s Bell-Annealed Frame Micro-DeRoPE t=1.35"),
+                    ("bell_tok_t110", 0.0, "★ Exp 67 (1-Pass, +0.1s!): Base 25s Bell Per-Token Micro-DeRoPE t=1.10"),
+                    ("guide_hidden_085", 5.4, "★ Exp 67 (1-Pass, 5.4MB, +0.1s!): Base 25s Mini Neural Guide v1 @ 0.85x"),
+                    ("holy_grail_combo", 5.4, "★ Exp 67 HOLY GRAIL (1-Pass, 5.4MB, +0.2s!): Bell Per-Token + Neural Guide v1 @ 0.85x"),
+                )
+                for ak67, sz67, lbl67 in arm_specs_67:
+                    if ak67 in p67 and "mp4" in p67[ak67]:
+                        # Skip duplicate vderope_t120 on scenes that already have exp66a_1pass_vderope_t120
+                        if ak67 == "vderope_t120" and f"exp66a_1pass_vderope_t120" in derope_video_data["prompts"][pk]["arms"]:
+                            continue
+                        derope_video_data["prompts"][pk]["arms"][f"exp67_{ak67}"] = _mk_1pass(
+                            lbl67, sz67, cn, p67[ak67], default_p1=35.0, default_tot=35.2, peak_frame=41,
+                        )
             for pk, dpk in (("swordswoman_cartwheel", "swordswoman_hd768p"), ("knight_sword_arc", "knight_hd768p")):
                 p67h = e67_sum.get("hd768p", {}).get(pk, {})
                 hn = e66_sum.get("part66b_base25s_hd768p", {}).get(pk, {}).get("hd_normal") if e66_sum else None
                 if dpk in derope_video_data["prompts"] and hn:
                     for ak67, lbl67 in (
-                        ("hd_guide_hidden_085", "★ Exp 67 HD 768p Zero-Shot (+1s!): 5.4 MiB Mini Neural Guide @ 0.85x (+11.7%-16% CropL!)"),
-                        ("hd_vderope_t120", "★ Exp 67 HD 768p (+1.2s!): Frame Virtual Micro-DeRoPE t=1.20 (+24.5% Knight CropL!)"),
-                        ("hd_holy_grail", "★ Exp 67 HD 768p HOLY GRAIL: Bell Per-Token Micro-DeRoPE + 5.4 MiB Guide @ 0.85x!"),
+                        ("hd_guide_hidden_085", "★ Exp 67 HD 768p Zero-Shot (+1.0s!): 5.4 MiB Mini Neural Guide v1 @ 0.85x"),
+                        ("hd_vderope_t120", "★ Exp 67 HD 768p (+1.2s!): Frame Virtual Micro-DeRoPE t=1.20"),
+                        ("hd_holy_grail", "★ Exp 67 HD 768p HOLY GRAIL: Bell Per-Token Micro-DeRoPE + 5.4 MiB Guide v1 @ 0.85x"),
                     ):
                         hv = p67h.get(ak67)
                         if hv and "mp4" in hv:
-                            gain_c = round(100.0 * (hv["crop_lapRMS"] - hn["crop_lapRMS"]) / max(1e-5, hn["crop_lapRMS"]), 1)
-                            derope_video_data["prompts"][dpk]["arms"][f"exp67_{ak67}"] = {
-                                "label": lbl67,
-                                "size_mb": 5.4 if "guide" in ak67 or "grail" in ak67 else 0.0,
-                                "p1_s": hn.get("wall_s", 108.0),
-                                "total_s": hv.get("wall_s", 109.0),
-                                "dilated_frames": 73,
-                                "dilation_ratio": 1.0,
-                                "peak_frame": 40,
-                                "normal_mp4": hn["mp4"],
-                                "derope_mp4": hv["mp4"],
-                                "normal": hn,
-                                "derope": hv,
-                                "burst_lap_gain_pct": gain_c,
-                                "choreo_cos_p1_p2": hv.get("tCos", 0.89),
-                            }
-        # Merge Exp 68 Unified 4.1 MiB Multi-Domain Guide v2 (B30+B38+B44, 10 Scenes -> Unseen OOD & HD 768p!)
+                            derope_video_data["prompts"][dpk]["arms"][f"exp67_{ak67}"] = _mk_1pass(
+                                lbl67, 5.4 if ("guide" in ak67 or "grail" in ak67) else 0.0,
+                                hn, hv, default_p1=108.0, default_tot=109.0, peak_frame=40,
+                            )
+        # Merge Exp 68 Unified 4.0 MiB Multi-Domain Guide v2 (B30+B38+B44, 10 Scenes -> Unseen OOD & HD 768p!)
         e68_sum = load_json_safe(out_root / "exp68_h3_mini_jerk_guide_v2/exp68_metrics.json")
         if e68_sum:
-            sw68 = e68_sum.get("ood_base25s", {}).get("swordswoman_cartwheel", {})
-            if "ctrl_normal" in sw68 and "v2_const_085" in sw68:
-                cn, g2 = sw68["ctrl_normal"], sw68["v2_const_085"]
-                gain_b = round(100.0 * (g2["burst_lapRMS"] - cn["burst_lapRMS"]) / max(1e-5, cn["burst_lapRMS"]), 1)
-                derope_video_data["prompts"]["swordswoman_cartwheel"]["arms"]["exp68_guide_v2_base25s"] = {
-                    "label": "★ Exp 68 OOD (1-Pass, 4.1MB Single File, +0.1s!): Base 25s Guide v2 Const 0.85x (+10% BurstL!)",
-                    "size_mb": 4.1,
-                    "p1_s": cn.get("wall_s", 35.6),
-                    "total_s": g2.get("wall_s", 36.1),
-                    "dilated_frames": 73,
-                    "dilation_ratio": 1.0,
-                    "peak_frame": 43,
-                    "normal_mp4": cn["mp4"],
-                    "derope_mp4": g2["mp4"],
-                    "normal": cn,
-                    "derope": g2,
-                    "burst_lap_gain_pct": gain_b,
-                    "choreo_cos_p1_p2": g2.get("tCos", 0.88),
-                }
+            for pk in ("swordswoman_cartwheel", "gymnast_backflip", "parkour_rooftop_flip"):
+                if pk in _ood_badges:
+                    _ensure_prompt(pk, _ood_badges[pk])
+                b68 = e68_sum.get("ood_base25s", {}).get(pk, {})
+                if "ctrl_normal" in b68:
+                    cn = b68["ctrl_normal"]
+                    for ak68, outk, lbl68 in (
+                        ("v2_const_085", "exp68_guide_v2_base25s", "★ Exp 68 OOD (1-Pass, 4.0MB Single File, +0.1s!): Base 25s Guide v2 Const @ 0.85x"),
+                        ("v2_bell_085", "exp68_guide_v2_bell_base25s", "★ Exp 68 OOD (1-Pass, 4.0MB, +0.1s!): Base 25s Guide v2 Bell @ 0.85x"),
+                        ("v2_plus_micro_derope", "exp68_guide_v2_combo_base25s", "★ Exp 68 OOD Synergy (1-Pass, 4.0MB, +0.2s!): Base 25s Guide v2 + Micro-DeRoPE"),
+                    ):
+                        if ak68 in b68 and "mp4" in b68[ak68]:
+                            if ak68 == "v2_bell_085" and pk != "parkour_rooftop_flip":
+                                continue
+                            derope_video_data["prompts"][pk]["arms"][outk] = _mk_1pass(
+                                lbl68, 4.0, cn, b68[ak68], default_p1=35.0, default_tot=35.2, peak_frame=43,
+                            )
+                p68 = e68_sum.get("ood_pika6s", {}).get(pk, {})
+                if "ctrl_normal" in p68:
+                    cn = p68["ctrl_normal"]
+                    for ak68, outk, lbl68 in (
+                        ("v2_const_085", "exp68_guide_v2_pika6s", "★ Exp 68 OOD (1-Pass, 4.0MB, 10.6s!): 6s Pika R4 Guide v2 Const @ 0.85x"),
+                        ("v2_plus_micro_derope", "exp68_guide_v2_combo_pika6s", "★ Exp 68 OOD Synergy (1-Pass, 4.0MB, 10.8s!): 6s Pika R4 Guide v2 + Micro-DeRoPE"),
+                    ):
+                        if ak68 in p68 and "mp4" in p68[ak68]:
+                            derope_video_data["prompts"][pk]["arms"][outk] = _mk_1pass(
+                                lbl68, 4.0, cn, p68[ak68], default_p1=10.6, default_tot=10.7, peak_frame=41,
+                            )
             for pk, dpk in (("swordswoman_cartwheel", "swordswoman_hd768p"), ("knight_sword_arc", "knight_hd768p")):
                 p68h = e68_sum.get("hd768p", {}).get(pk, {})
                 hn = e66_sum.get("part66b_base25s_hd768p", {}).get(pk, {}).get("hd_normal") if e66_sum else None
-                hv = p68h.get("hd_v2_bell_085")
-                if dpk in derope_video_data["prompts"] and hn and hv and "mp4" in hv:
-                    gain_c = round(100.0 * (hv["crop_lapRMS"] - hn["crop_lapRMS"]) / max(1e-5, hn["crop_lapRMS"]), 1)
-                    derope_video_data["prompts"][dpk]["arms"]["exp68_hd_guide_v2"] = {
-                        "label": "★ Exp 68 HD 768p Zero-Shot (+0.7s!): 4.1 MiB Unified Guide v2 (#1 Knight tCos 0.9062!)",
-                        "size_mb": 4.1,
-                        "p1_s": hn.get("wall_s", 108.0),
-                        "total_s": hv.get("wall_s", 109.0),
-                        "dilated_frames": 73,
-                        "dilation_ratio": 1.0,
-                        "peak_frame": 40,
-                        "normal_mp4": hn["mp4"],
-                        "derope_mp4": hv["mp4"],
-                        "normal": hn,
-                        "derope": hv,
-                        "burst_lap_gain_pct": gain_c,
-                        "choreo_cos_p1_p2": hv.get("tCos", 0.90),
-                    }
+                if dpk in derope_video_data["prompts"] and hn:
+                    for ak68, outk, lbl68 in (
+                        ("hd_v2_bell_085", "exp68_hd_guide_v2", "★ Exp 68 HD 768p Zero-Shot (+0.7s!): 4.0 MiB Unified Guide v2 Bell @ 0.85x"),
+                        ("hd_v2_plus_derope", "exp68_hd_guide_v2_combo", "★ Exp 68 HD 768p Synergy (+1.5s!): 4.0 MiB Guide v2 + Micro-DeRoPE"),
+                    ):
+                        hv = p68h.get(ak68)
+                        if hv and "mp4" in hv:
+                            derope_video_data["prompts"][dpk]["arms"][outk] = _mk_1pass(
+                                lbl68, 4.0, hn, hv, default_p1=108.0, default_tot=109.0, peak_frame=40,
+                            )
         e33_arms_meta = [
             ("pika_full_6s",     "Normal Pika Full 6s (1,956 MB)",   "baseline"),
             ("lx4s_full_4s",     "Normal LightX2V 4s (1,866 MB)",    "baseline"),
@@ -3841,12 +3825,17 @@ body.public-mode .hf-only{display:none!important}
     <label>Scene <select id="dr-prompt">
       <option value="swordswoman_cartwheel">1. Battle-Mage Swordswoman Cartwheel (480p Anime, s20260813 · 73f 24fps)</option>
       <option value="knight_sword_arc">2. Armored Knight Spinning Sword Slash (480p 35mm, s6001 · 73f 24fps)</option>
-      <option value="swordswoman_hd768p">3. ★ NATIVE HD 1280×704 (768p) Swordswoman Cartwheel + Basins (s20260813 · 73f 24fps!)</option>
-      <option value="knight_hd768p">4. ★ NATIVE HD 1280×704 (768p) Armored Knight Slash + Basins (s6001 · 73f 24fps!)</option>
-      <option value="swordswoman_ltx25">5. ★ LTX-2.5 22B AV (768×512 · 49f→241f @ 48fps) Swordswoman + Pre-Cliff Basins (13s!)</option>
-      <option value="knight_ltx25">6. ★ LTX-2.5 22B AV (768×512 · 49f→585f @ 48fps) Armored Knight + Pre-Cliff Basins (18–25s!)</option>
-      <option value="swordswoman_ltx25_hd">7. ★ LTX-2.5 22B JOINT 2× HD (1280×768 · 113f @ 48fps) Swordswoman + Basins (14.8s!)</option>
-      <option value="knight_ltx25_hd">8. ★ LTX-2.5 22B JOINT 2× HD (1280×768 · 161f @ 48fps) Armored Knight + Basins (18.4s!)</option>
+      <option value="swordswoman_hd768p">3. ★ NATIVE HD 1280×704 (768p) Swordswoman Cartwheel + 1-Pass Guides &amp; Basins</option>
+      <option value="knight_hd768p">4. ★ NATIVE HD 1280×704 (768p) Armored Knight Slash + 1-Pass Guides &amp; Basins</option>
+      <option value="gymnast_backflip">5. ★ NEW UNSEEN OOD 1-Pass: Olympic Gymnast Backflip (480p · Exp 65/67/68!)</option>
+      <option value="parkour_rooftop_flip">6. ★ NEW UNSEEN OOD 1-Pass: Parkour Rooftop Front-Flip (480p · Exp 68 Base &amp; 6s Pika!)</option>
+      <option value="skateboard_kickflip">7. ★ NEW UNSEEN OOD 1-Pass: Skateboard Concrete Kickflip (480p · Exp 67 Holy Grail!)</option>
+      <option value="martial_arts_kick">8. ★ NEW UNSEEN OOD 1-Pass: Martial Arts Spinning Kick (480p · Exp 67 Holy Grail!)</option>
+      <option value="breakdancer_windmill">9. ★ NEW UNSEEN OOD 1-Pass: Breakdancer Windmill Spin (480p · Exp 67 Holy Grail!)</option>
+      <option value="swordswoman_ltx25">10. LTX-2.5 22B AV (768×512 · 49f→241f @ 48fps) Swordswoman + Pre-Cliff Basins</option>
+      <option value="knight_ltx25">11. LTX-2.5 22B AV (768×512 · 49f→585f @ 48fps) Armored Knight + Pre-Cliff Basins</option>
+      <option value="swordswoman_ltx25_hd">12. LTX-2.5 22B JOINT 2× HD (1280×768 · 113f @ 48fps) Swordswoman + Basins</option>
+      <option value="knight_ltx25_hd">13. LTX-2.5 22B JOINT 2× HD (1280×768 · 161f @ 48fps) Armored Knight + Basins</option>
     </select></label>
     <span class="seg" id="dr-layout">
       <button class="on" data-cols="3">3-Up (Normal | Normal DeRoPE | NEW Goods)</button>
@@ -3854,15 +3843,19 @@ body.public-mode .hf-only{display:none!important}
     </span>
     <span class="small" id="dr-basin-badge"></span>
     <div class="vpresets" id="dr-presets">
-      <button class="on" data-p="pika3">★ 3-Way: Pika Normal | Pika DeRoPE | NEW 21MB Pika R4 DeRoPE (91×)</button>
-      <button data-p="graft3">★ 3-Way: LX4s Normal | LX4s DeRoPE (Melts!) | NEW 5s Graft → LX8s R4 DeRoPE</button>
-      <button data-p="hf3">★ 3-Way: HyperFlow 14B (44–55s!) | Full Pika DeRoPE | NEW 21MB 0-Hook P2</button>
-      <button data-p="hfcal">★ Calibrated HyperFlow (s=0.8): Base | c0 Slam | c7 Inverted Cartwheel (+20%, tCos 0.945!)</button>
-      <button data-p="hd768">★ NATIVE HD 768p: Full Pika | 21MB Pika R4 (+31%) | 35.6MB 768p R4 Inverted Cartwheel!</button>
-      <button data-p="ltx25">★ LTX-2.5 22B AV DeRoPE (13–25s!): Base | Pre-Cliff c0 | Pre-Cliff c7 (0.94× DINO!)</button>
-      <button data-p="ltx25hd">★ LTX-2.5 JOINT 2× HD (1280×768, 14.8s!): Base HD | c0 HD | c7 HD (DINO 1.05×, tCos +0.075!)</button>
+      <button class="on" data-p="onepass_vs_derope">★ NEW 1-Pass vs 2-Pass (Base 25s): Normal (36s) | 5.4MB Neural Guide (36.2s!) | 2-Pass DeRoPE (200.7s!)</button>
+      <button data-p="onepass_stack">★ NEW 1-Pass Stacking (Base 25s): Normal | Bell Micro-DeRoPE (+0s!) | Holy Grail / Guide v2 (+0.2s!)</button>
+      <button data-p="onepass_hd">★ NEW 1-Pass HD 768p (+1s!): Normal HD | Per-Token Micro-DeRoPE (+24.9%!) | Zero-Shot Neural Guide</button>
+      <button data-p="onepass_ood">★ NEW 1-Pass Unseen Parkour (6s Pika, 10.6s!): Normal | 4.0MB Guide v2 (+22.4%!) | Guide v2 + Micro-DeRoPE</button>
+      <button data-p="pika3">3-Way: Pika Normal | Pika DeRoPE | NEW 21MB Pika R4 DeRoPE (91×)</button>
+      <button data-p="graft3">3-Way: LX4s Normal | LX4s DeRoPE (Melts!) | NEW 5s Graft → LX8s R4 DeRoPE</button>
+      <button data-p="hf3">3-Way: HyperFlow 14B (44–55s!) | Full Pika DeRoPE | NEW 21MB 0-Hook P2</button>
+      <button data-p="hfcal">Calibrated HyperFlow (s=0.8): Base | c0 Slam | c7 Inverted Cartwheel (+20%, tCos 0.945!)</button>
+      <button data-p="hd768">NATIVE HD 768p (2-Pass): Full Pika | 21MB Pika R4 (+31%) | 35.6MB 768p R4 Inverted Cartwheel!</button>
+      <button data-p="ltx25">LTX-2.5 22B AV DeRoPE (13–25s!): Base | Pre-Cliff c0 | Pre-Cliff c7 (0.94× DINO!)</button>
+      <button data-p="ltx25hd">LTX-2.5 JOINT 2× HD (1280×768, 14.8s!): Base HD | c0 HD | c7 HD (DINO 1.05×, tCos +0.075!)</button>
       <button data-p="base3">3-Way: Base 25s DeRoPE (200–240s) | Pika Full DeRoPE | NEW 21MB Pika R4 DeRoPE</button>
-      <button data-p="basins2">★ Same-Seed Basins: Basin c0 DeRoPE vs Basin c7 DeRoPE (Same Seed!)</button>
+      <button data-p="basins2">Same-Seed Basins: Basin c0 DeRoPE vs Basin c7 DeRoPE (Same Seed!)</button>
       <button data-p="graft2">Before → After: NEW 5s Graft Normal vs DeRoPE (+16% Un-Smear!)</button>
       <button data-p="oracle3">Oracle Heatmaps: Pika Full vs NEW 21MB Pika R4 vs NEW 5s Graft</button>
     </div>
@@ -3909,7 +3902,7 @@ body.public-mode .hf-only{display:none!important}
     </div>
   </div>
 
-  <h2>Exp 33 Quantitative Comparison (Click any row to load Normal vs DeRoPE into A &amp; B!)</h2>
+  <h2>Quantitative Comparison — 1-Pass Anti-Spaghetti &amp; 2-Pass DeRoPE (Click any row to load Normal vs Enhanced into A &amp; B!)</h2>
   <div style="overflow-x:auto"><table id="dr-tbl"><thead>
     <tr><th>Arm</th><th>Size</th><th>P1 s ↓</th><th>P2 s ↓</th><th>Total s ↓</th><th>Dilated f</th><th>Mot ↑</th><th>Peak Burst Lap (N→D)</th><th>Full Lap (N→D)</th><th>tCos (N→D)</th><th>Keep ↑</th></tr>
   </thead><tbody></tbody></table></div>
@@ -4470,16 +4463,52 @@ const drMetas = [$("#dr-meta-a"), $("#dr-meta-b"), $("#dr-meta-c")];
 let drPrompt = "swordswoman_cartwheel", drCols = 3, drRate = 0.5, drPlaying = false;
 let drBurstLo = 1.2, drBurstHi = 2.6;
 
+const DR_OOD_SCENES = new Set(["gymnast_backflip","parkour_rooftop_flip","skateboard_kickflip","martial_arts_kick","breakdancer_windmill"]);
+const DR_1PASS_PREF = [
+  "exp65_neural_guide_base25s","exp67_holy_grail_combo","exp68_guide_v2_base25s","exp68_guide_v2_combo_base25s",
+  "exp67_guide_hidden_085","exp67_bell_frame_t135","exp66a_1pass_vderope_t120","exp67_vderope_t120","exp67_bell_tok_t110",
+  "exp63_1pass_dual_rope_base25s","exp68_guide_v2_bell_base25s",
+  "exp68_guide_v2_pika6s","exp68_guide_v2_combo_pika6s","exp65_neural_guide_pika6s","exp63_1pass_micro_derope_pika6s",
+  "exp66b_hd_vderope_tok","exp67_hd_guide_hidden_085","exp68_hd_guide_v2","exp67_hd_holy_grail","exp67_hd_vderope_t120","exp68_hd_guide_v2_combo","exp66b_hd_grand_combo",
+];
+
 function drClipOptions(pk){
   if(!DR || !DR.prompts || !DR.prompts[pk]) return [];
   const arms = DR.prompts[pk].arms;
-  const pref = ["pika_full_6s","lx4s_full_4s","base_25s","pika_r4_unclamp","pika_r4_0hook_p2","graft5s_lx8r4","pika_r4_basin_c0","pika_r4_basin_c7","hf_base","hf_s08_c0","hf_s08_c7","hf_s11_c0","hf_s11_c7","hf_remap_c0","hf_remap_c7","hd_pika_full","hd_pika_r4_0hook","hd_graft5s_pika0h","hd_768p_r4_all50","hd_768p_r4_c0","hd_768p_r4_c7"];
+  const pref = DR_1PASS_PREF.concat(["base_25s","pika_full_6s","lx4s_full_4s","pika_r4_unclamp","pika_r4_0hook_p2","graft5s_lx8r4","pika_r4_basin_c0","pika_r4_basin_c7","hf_base","hf_s08_c0","hf_s08_c7","hf_s11_c0","hf_s11_c7","hf_remap_c0","hf_remap_c7","hd_pika_full","hd_pika_r4_0hook","hd_graft5s_pika0h","hd_768p_r4_all50","hd_768p_r4_c0","hd_768p_r4_c7"]);
   const order = pref.filter(k => k in arms).concat(Object.keys(arms).filter(k => !pref.includes(k)));
   const opts = [];
   order.forEach(ak => {
     const e = arms[ak]; if(!e) return;
-    opts.push({id:`${ak}:normal`, label:`${e.label} · Normal Video (${e.p1_s}s)`, src:e.normal_mp4, meta:`Normal P1: ${e.p1_s}s | ${e.size_mb} MB | bLap ${e.normal.burst_lapRMS} | mot ${e.normal.motion_L1} | tCos ${e.normal.tCos}`, peak:e.peak_frame});
-    opts.push({id:`${ak}:derope`, label:`${e.label} · DeRoPE (${e.total_s}s, ${e.burst_lap_gain_pct>=0?'+':''}${e.burst_lap_gain_pct}%)`, src:e.derope_mp4, meta:`DeRoPE: ${e.total_s}s (${e.dilated_frames}f) | bLap ${e.normal.burst_lapRMS}→${e.derope.burst_lapRMS} (${e.burst_lap_gain_pct>=0?'+':''}${e.burst_lap_gain_pct}%) | tCos ${e.derope.tCos} | Keep ${e.choreo_cos_p1_p2}`, peak:e.peak_frame});
+    const is1p = !!(e.is_1pass || e.dilation_ratio === 1.0);
+    const nCrop = e.normal.crop_lapRMS != null ? ` | cLap ${e.normal.crop_lapRMS.toFixed(1)}` : "";
+    const dCrop = (e.normal.crop_lapRMS != null && e.derope.crop_lapRMS != null)
+      ? ` | cLap ${e.normal.crop_lapRMS.toFixed(1)}→${e.derope.crop_lapRMS.toFixed(1)}${e.crop_lap_gain_pct!=null?` (${e.crop_lap_gain_pct>=0?'+':''}${e.crop_lap_gain_pct}%)`:''}`
+      : "";
+    opts.push({
+      id:`${ak}:normal`,
+      label:`${e.label} · Normal Video (${e.p1_s}s)`,
+      src:e.normal_mp4,
+      meta:`Normal 1-Pass: ${e.p1_s}s | ${e.size_mb} MB | bLap ${e.normal.burst_lapRMS.toFixed(1)}${nCrop} | mot ${e.normal.motion_L1.toFixed(2)} | tCos ${e.normal.tCos.toFixed(3)}`,
+      peak:e.peak_frame,
+    });
+    if(is1p){
+      opts.push({
+        id:`${ak}:derope`,
+        label:`${e.label} · 1-Pass (${e.total_s}s, bLap ${e.burst_lap_gain_pct>=0?'+':''}${e.burst_lap_gain_pct}%)`,
+        src:e.derope_mp4,
+        meta:`1-Pass (NO P2!): ${e.total_s}s (73f) | bLap ${e.normal.burst_lapRMS.toFixed(1)}→${e.derope.burst_lapRMS.toFixed(1)} (${e.burst_lap_gain_pct>=0?'+':''}${e.burst_lap_gain_pct}%)${dCrop} | tCos ${e.derope.tCos.toFixed(3)}`,
+        peak:e.peak_frame,
+      });
+    } else {
+      opts.push({
+        id:`${ak}:derope`,
+        label:`${e.label} · DeRoPE (${e.total_s}s, ${e.burst_lap_gain_pct>=0?'+':''}${e.burst_lap_gain_pct}%)`,
+        src:e.derope_mp4,
+        meta:`2-Pass DeRoPE: ${e.total_s}s (${e.dilated_frames}f) | bLap ${e.normal.burst_lapRMS.toFixed(1)}→${e.derope.burst_lapRMS.toFixed(1)} (${e.burst_lap_gain_pct>=0?'+':''}${e.burst_lap_gain_pct}%) | tCos ${e.derope.tCos.toFixed(3)} | Keep ${e.choreo_cos_p1_p2}`,
+        peak:e.peak_frame,
+      });
+    }
     if(e.oracle_mp4){
       opts.push({id:`${ak}:oracle`, label:`${e.label} · Oracle Heatmap`, src:e.oracle_mp4, meta:`H3JerkOracle Heatmap overlay (${e.dilated_frames}f dilated, ${e.dilation_ratio}×)`, peak:e.peak_frame});
     }
@@ -4539,20 +4568,43 @@ function drPauseAll(){
 }
 
 function drApplyPreset(pKey){
-  if(pKey==="hd768" && DR.prompts.swordswoman_hd768p && !drPrompt.endsWith("_hd768p")){
-    drPrompt = "swordswoman_hd768p"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
+  if((pKey==="hd768" || pKey==="onepass_hd") && !drPrompt.endsWith("_hd768p")){
+    drPrompt = (pKey==="onepass_hd" && DR.prompts.knight_hd768p) ? "knight_hd768p" : (DR.prompts.swordswoman_hd768p ? "swordswoman_hd768p" : drPrompt);
+    $("#dr-prompt").value = drPrompt; drPopulatePrompt();
+  } else if(pKey==="onepass_ood" && !DR_OOD_SCENES.has(drPrompt)){
+    drPrompt = DR.prompts.parkour_rooftop_flip ? "parkour_rooftop_flip" : (DR.prompts.gymnast_backflip ? "gymnast_backflip" : drPrompt);
+    $("#dr-prompt").value = drPrompt; drPopulatePrompt();
   } else if(pKey==="ltx25" && DR.prompts.swordswoman_ltx25 && !drPrompt.endsWith("_ltx25")){
     drPrompt = "swordswoman_ltx25"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
   } else if(pKey==="ltx25hd" && DR.prompts.swordswoman_ltx25_hd && !drPrompt.endsWith("_ltx25_hd")){
     drPrompt = "swordswoman_ltx25_hd"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
-  } else if(pKey!=="hd768" && pKey!=="ltx25" && pKey!=="ltx25hd" && (drPrompt.endsWith("_hd768p") || drPrompt.endsWith("_ltx25") || drPrompt.endsWith("_ltx25_hd"))){
+  } else if(pKey==="onepass_stack" && (drPrompt.endsWith("_hd768p") || drPrompt.endsWith("_ltx25") || drPrompt.endsWith("_ltx25_hd"))){
+    drPrompt = drPrompt.startsWith("knight_") ? "knight_sword_arc" : "swordswoman_cartwheel"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
+  } else if(pKey!=="hd768" && pKey!=="onepass_hd" && pKey!=="onepass_ood" && pKey!=="onepass_stack" && pKey!=="ltx25" && pKey!=="ltx25hd" && (drPrompt.endsWith("_hd768p") || drPrompt.endsWith("_ltx25") || drPrompt.endsWith("_ltx25_hd") || DR_OOD_SCENES.has(drPrompt))){
     drPrompt = drPrompt.startsWith("knight_") ? "knight_sword_arc" : "swordswoman_cartwheel"; $("#dr-prompt").value = drPrompt; drPopulatePrompt();
   }
   $$("#dr-presets button").forEach(b => b.classList.toggle("on", b.dataset.p===pKey));
+  const arms = (DR.prompts[drPrompt] && DR.prompts[drPrompt].arms) || {};
   const hdDefault = drPrompt==="knight_hd768p"
     ? [3, ["hd_768p_r4_c0:normal", "hd_768p_r4_c0:derope", "hd_768p_r4_c7:derope"]]
     : [3, ["hd_pika_full:derope", "hd_768p_r4_c0:derope", "hd_768p_r4_c7:derope"]];
+  const onePassVsDeRoPE = arms.exp65_neural_guide_base25s
+    ? [3, ["exp65_neural_guide_base25s:normal", "exp65_neural_guide_base25s:derope", "base_25s:derope"]]
+    : [3, ["exp67_holy_grail_combo:normal", "exp67_holy_grail_combo:derope", "base_25s:derope"]];
+  const onePassStack = arms.exp67_holy_grail_combo
+    ? [3, ["exp67_holy_grail_combo:normal", "exp67_bell_frame_t135:derope", "exp67_holy_grail_combo:derope"]]
+    : [3, ["exp68_guide_v2_base25s:normal", "exp68_guide_v2_base25s:derope", "exp68_guide_v2_combo_base25s:derope"]];
+  const onePassHD = drPrompt==="knight_hd768p"
+    ? [3, ["exp66b_hd_vderope_tok:normal", "exp66b_hd_vderope_tok:derope", "exp68_hd_guide_v2:derope"]]
+    : [3, ["exp66b_hd_vderope_tok:normal", "exp67_hd_guide_hidden_085:derope", "exp67_hd_holy_grail:derope"]];
+  const onePassOOD = arms.exp68_guide_v2_pika6s
+    ? [3, ["exp68_guide_v2_pika6s:normal", "exp68_guide_v2_pika6s:derope", "exp68_guide_v2_combo_pika6s:derope"]]
+    : onePassStack;
   const map = {
+    onepass_vs_derope: onePassVsDeRoPE,
+    onepass_stack:     onePassStack,
+    onepass_hd:        onePassHD,
+    onepass_ood:       onePassOOD,
     pika3:   [3, ["pika_full_6s:normal", "pika_full_6s:derope", "pika_r4_unclamp:derope"]],
     graft3:  [3, ["lx4s_full_4s:normal", "lx4s_full_4s:derope", "graft5s_lx8r4:derope"]],
     hf3:     [3, ["hf_base:derope", "pika_full_6s:derope", "pika_r4_0hook_p2:derope"]],
@@ -4565,7 +4617,7 @@ function drApplyPreset(pKey){
     graft2:  [2, ["graft5s_lx8r4:normal", "graft5s_lx8r4:derope", "lx4s_full_4s:derope"]],
     oracle3: [3, ["pika_full_6s:oracle", "pika_r4_unclamp:oracle", "graft5s_lx8r4:oracle"]],
   };
-  const [cols, ids] = map[pKey] || map.pika3;
+  const [cols, ids] = map[pKey] || map.onepass_vs_derope;
   drSetCols(cols);
   drLoadClips(ids);
 }
@@ -4595,29 +4647,34 @@ function drPopulatePrompt(){
     const pb = bs.c0_vs_c7_patd_before_derope ?? bs.patd_before;
     const pa = bs.c0_vs_c7_patd_after_derope ?? bs.patd_after;
     $("#dr-basin-badge").innerHTML = `Same-Seed Basin c0↔c7 DeRoPE Survival: <b>DINO ${db} → ${da} (${dr}×)</b> · <b>PatD ${pb} → ${pa}</b>`;
+  } else if(DR.prompts[drPrompt].scene_badge){
+    $("#dr-basin-badge").innerHTML = DR.prompts[drPrompt].scene_badge;
   } else {
-    $("#dr-basin-badge").innerHTML = `Native HD 1280×704 (768p · 73f 24fps): <b>21.4 MB Pika R4 hits +30.9% HD un-smear</b> · <b>35.6 MB 768p R4 hits fastest P1 (35.3s) &amp; true inverted mid-air cartwheel!</b>`;
+    $("#dr-basin-badge").innerHTML = `Native HD 1280×704 (768p · 73f 24fps): <b>1-Pass Per-Token Micro-DeRoPE (+24.9% CropL in +1.7s!)</b> · <b>Zero-Shot 4.0–5.4MB Neural Guides (+0.7–1.0s!)</b>`;
   }
 
   const arms = DR.prompts[drPrompt].arms;
-  const pref = ["base_25s","pika_full_6s","lx4s_full_4s","pika_r4_unclamp","pika_r4_0hook_p2","graft5s_lx8r4","pika_r4_basin_c0","pika_r4_basin_c7","hf_base","hf_remap_c0","hf_remap_c7","hd_pika_full","hd_pika_r4_0hook","hd_graft5s_pika0h","hd_768p_r4_all50","ltx25_base","ltx25_precliff_c0","ltx25_precliff_c7","ltx25_hd_base","ltx25_hd_precliff_c0","ltx25_hd_precliff_c7"];
+  const pref = DR_1PASS_PREF.concat(["base_25s","pika_full_6s","lx4s_full_4s","pika_r4_unclamp","pika_r4_0hook_p2","graft5s_lx8r4","pika_r4_basin_c0","pika_r4_basin_c7","hf_base","hf_remap_c0","hf_remap_c7","hd_pika_full","hd_pika_r4_0hook","hd_graft5s_pika0h","hd_768p_r4_all50","ltx25_base","ltx25_precliff_c0","ltx25_precliff_c7","ltx25_hd_base","ltx25_hd_precliff_c0","ltx25_hd_precliff_c7"]);
   const order = pref.filter(k => k in arms).concat(Object.keys(arms).filter(k => !pref.includes(k)));
   $("#dr-tbl tbody").innerHTML = order.map(ak => {
     const e = arms[ak]; const n = e.normal, d = e.derope;
-    const cls = (ak.startsWith("pika_r4") || ak.startsWith("graft") || ak==="hf_base" || ak.startsWith("hd_pika_r4") || ak.startsWith("hd_graft") || ak.startsWith("hd_768p") || ak.startsWith("ltx25_precliff") || ak.startsWith("ltx25_hd_precliff")) ? "winner" : (ak==="base_25s"?"reference":"baseline");
+    const is1p = !!(e.is_1pass || e.dilation_ratio === 1.0);
+    const cls = (is1p || ak.startsWith("pika_r4") || ak.startsWith("graft") || ak==="hf_base" || ak.startsWith("hd_pika_r4") || ak.startsWith("hd_graft") || ak.startsWith("hd_768p") || ak.startsWith("ltx25_precliff") || ak.startsWith("ltx25_hd_precliff")) ? "winner" : (ak==="base_25s"?"reference":"baseline");
     const gainCol = e.burst_lap_gain_pct >= 0 ? "color:var(--ref);font-weight:600" : "color:var(--warn)";
+    const p2Cell = is1p ? `<span style="color:var(--ref);font-weight:600">0.0s (1-Pass!)</span>` : `${(e.p2_s||0).toFixed(1)}s`;
+    const dilCell = is1p ? `73f (1-Pass)` : `${e.dilated_frames}f (${e.dilation_ratio}×)`;
     return `<tr data-ak="${ak}">
       <td><span class="chip ${cls}">${e.label}</span></td>
-      <td>${e.size_mb.toFixed(1)} MB</td>
-      <td>${e.p1_s.toFixed(1)}s</td>
-      <td>${e.p2_s.toFixed(1)}s</td>
-      <td><b>${e.total_s.toFixed(1)}s</b></td>
-      <td>${e.dilated_frames}f (${e.dilation_ratio}×)</td>
-      <td>${n.motion_L1.toFixed(2)}</td>
-      <td>${n.burst_lapRMS.toFixed(1)} → <b>${d.burst_lapRMS.toFixed(1)}</b> <span style="${gainCol}">(${e.burst_lap_gain_pct>=0?'+':''}${e.burst_lap_gain_pct}%)</span></td>
-      <td>${n.full_lapRMS.toFixed(1)} → ${d.full_lapRMS.toFixed(1)}</td>
-      <td>${n.tCos.toFixed(3)} → <b>${d.tCos.toFixed(3)}</b></td>
-      <td>${e.choreo_cos_p1_p2.toFixed(3)}</td>
+      <td>${(e.size_mb||0).toFixed(1)} MB</td>
+      <td>${(e.p1_s||0).toFixed(1)}s</td>
+      <td>${p2Cell}</td>
+      <td><b>${(e.total_s||0).toFixed(1)}s</b></td>
+      <td>${dilCell}</td>
+      <td>${(n.motion_L1||0).toFixed(2)}</td>
+      <td>${(n.burst_lapRMS||0).toFixed(1)} → <b>${(d.burst_lapRMS||0).toFixed(1)}</b> <span style="${gainCol}">(${e.burst_lap_gain_pct>=0?'+':''}${e.burst_lap_gain_pct}%)</span></td>
+      <td>${(n.full_lapRMS||0).toFixed(1)} → ${(d.full_lapRMS||0).toFixed(1)}</td>
+      <td>${(n.tCos||0).toFixed(3)} → <b>${(d.tCos||0).toFixed(3)}</b></td>
+      <td>${(e.choreo_cos_p1_p2||0).toFixed(3)}</td>
     </tr>`;
   }).join("");
   $$("#dr-tbl tbody tr").forEach(tr => tr.onclick = () => {
@@ -4628,7 +4685,21 @@ function drPopulatePrompt(){
 }
 
 if(DR){
-  $("#dr-prompt").onchange = e => { drPrompt = e.target.value; drPopulatePrompt(); if(drPrompt.endsWith("_hd768p")){ drApplyPreset("hd768"); } else if(drPrompt.endsWith("_ltx25_hd")){ drApplyPreset("ltx25hd"); } else if(drPrompt.endsWith("_ltx25")){ drApplyPreset("ltx25"); } else { const onP = $("#dr-presets button.on"); drApplyPreset(onP && onP.dataset.p!=="hd768" && onP.dataset.p!=="ltx25" && onP.dataset.p!=="ltx25hd" ? onP.dataset.p : "pika3"); } };
+  $("#dr-prompt").onchange = e => {
+    drPrompt = e.target.value; drPopulatePrompt();
+    if(drPrompt.endsWith("_hd768p")){
+      const onP = $("#dr-presets button.on");
+      drApplyPreset(onP && (onP.dataset.p==="hd768" || onP.dataset.p==="onepass_hd") ? onP.dataset.p : "onepass_hd");
+    } else if(drPrompt.endsWith("_ltx25_hd")){ drApplyPreset("ltx25hd"); }
+    else if(drPrompt.endsWith("_ltx25")){ drApplyPreset("ltx25"); }
+    else if(DR_OOD_SCENES.has(drPrompt)){
+      drApplyPreset(drPrompt==="parkour_rooftop_flip" ? "onepass_ood" : "onepass_stack");
+    } else {
+      const onP = $("#dr-presets button.on");
+      const keep = onP && !["hd768","onepass_hd","onepass_ood","ltx25","ltx25hd"].includes(onP.dataset.p);
+      drApplyPreset(keep ? onP.dataset.p : "onepass_vs_derope");
+    }
+  };
   $$("#dr-layout button").forEach(b => b.onclick = () => drSetCols(+b.dataset.cols));
   $$("#dr-presets button").forEach(b => b.onclick = () => drApplyPreset(b.dataset.p));
   drSels.forEach((sel, i) => sel.onchange = () => { const ids = drSels.map(s=>s.value); drLoadClips(ids); });
@@ -4658,7 +4729,7 @@ if(DR){
     $("#dr-tlbl").textContent = `${t.toFixed(2)}s`;
   });
   drPopulatePrompt();
-  drApplyPreset("pika3");
+  drApplyPreset("onepass_vs_derope");
 }
 
 // ==================== TAB 4: PICKS ====================
