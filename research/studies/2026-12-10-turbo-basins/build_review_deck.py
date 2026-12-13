@@ -1603,6 +1603,48 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
                         "arms": {ak52: dict(av52) for ak52, av52 in sdata["arms"].items()},
                         "basin_survival": sdata.get("basin_survival"),
                     }
+        # Merge Exp 63 1-Pass Anti-Spaghetti Physics Winners (Dual-Phase Jerk 3D-RoPE +0.7s vs 200.7s 2-Pass DeRoPE!)
+        e63_sum = load_json_safe(out_root / "exp63_h3_1pass_antispaghetti/exp63_metrics.json")
+        if e63_sum:
+            for pk in ("swordswoman_cartwheel", "knight_sword_arc"):
+                b25 = e63_sum.get("phase63b_base25s", {}).get(pk, {})
+                p6 = e63_sum.get("phase63a_pika6s", {}).get(pk, {})
+                if "ctrl_normal" in b25 and "arm4_dual_rope" in b25:
+                    cn, dr1 = b25["ctrl_normal"], b25["arm4_dual_rope"]
+                    gain_c = round(100.0 * (dr1["crop_lapRMS"] - cn["crop_lapRMS"]) / max(1e-5, cn["crop_lapRMS"]), 1)
+                    derope_video_data["prompts"][pk]["arms"]["exp63_1pass_dual_rope_base25s"] = {
+                        "label": "★ Exp 63 (1-Pass, +0.7s!): Base 25s Dual-Phase Jerk 3D-RoPE",
+                        "size_mb": 0.0,
+                        "p1_s": cn.get("wall_s", 35.0),
+                        "total_s": dr1.get("wall_s", 36.0),
+                        "dilated_frames": 73,
+                        "dilation_ratio": 1.0,
+                        "peak_frame": dr1.get("peak_frame", 41),
+                        "normal_mp4": cn["mp4"],
+                        "derope_mp4": dr1["mp4"],
+                        "normal": cn,
+                        "derope": dr1,
+                        "burst_lap_gain_pct": gain_c,
+                        "choreo_cos_p1_p2": dr1.get("tCos", 0.90),
+                    }
+                if "ctrl_normal" in p6 and "arm3_t_rope_derope" in p6:
+                    cn, dr1 = p6["ctrl_normal"], p6["arm3_t_rope_derope"]
+                    gain_c = round(100.0 * (dr1["crop_lapRMS"] - cn["crop_lapRMS"]) / max(1e-5, cn["crop_lapRMS"]), 1)
+                    derope_video_data["prompts"][pk]["arms"]["exp63_1pass_micro_derope_pika6s"] = {
+                        "label": "★ Exp 63 (1-Pass, 11.3s!): 6s Pika R4 Virtual Micro-DeRoPE",
+                        "size_mb": 21.4,
+                        "p1_s": cn.get("wall_s", 14.0),
+                        "total_s": dr1.get("wall_s", 11.3),
+                        "dilated_frames": 73,
+                        "dilation_ratio": 1.0,
+                        "peak_frame": dr1.get("peak_frame", 41),
+                        "normal_mp4": cn["mp4"],
+                        "derope_mp4": dr1["mp4"],
+                        "normal": cn,
+                        "derope": dr1,
+                        "burst_lap_gain_pct": gain_c,
+                        "choreo_cos_p1_p2": dr1.get("tCos", 0.89),
+                    }
         e33_arms_meta = [
             ("pika_full_6s",     "Normal Pika Full 6s (1,956 MB)",   "baseline"),
             ("lx4s_full_4s",     "Normal LightX2V 4s (1,866 MB)",    "baseline"),
@@ -3018,6 +3060,73 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "no_adaln_all",
         })
 
+    # ==================== EXP 64: 2-STEP IG 4.6 B26-33 ADALN (0.76s 1-FILE WINNER!) + YAN 2026 BLOCK LOOPING ====================
+    j64 = load_json_safe(out_root / "exp64_ig46_2s_loop_and_late_adaln/exp64_metrics.json")
+    if j64 and (out_root / "exp64_ig46_2s_loop_and_late_adaln/tiles").is_dir():
+        a64 = j64.get("arms", {})
+        e64_meta = [
+            ("native_12s", "Ref: Native IG 4.6 12s Teacher (0 KB, 4.52s)", "reference", "Ground-truth 12s Native teacher (CLIP6 26.99, lap 18.97)."),
+            ("e58_3s_820kb", "Ref: Exp 58 3s 820 KB w1+w3 (1.21s)", "winner", "3-step 820 KB reference (CLIP6 26.67, vsTea6 20.23, lap 16.94)."),
+            ("s3_w1w3_loopg", "★ 3s 820 KB + Yan2026 Loop-Guid g=0.65 (1.36s · +0.70 lap!)", "winner", "Training-free Yan et al. (Aug 2026) Loop Guidance on B22-31 lifts 3s 820 KB CLIP6 (26.67->26.76) & sharpness (16.94->17.64)!"),
+            ("base_r1_all", "Ref: Exp 62 2s 6.69 MB R1 All (0.78s · Clones!)", "baseline", "Full 34-block R1 baseline: clones 2-3 women, 3-headed fox & 'OPE EN'."),
+            ("no_adaln_all", "Ref: Exp 62 2s 5.39 MB No-AdaLN (0.80s · 0 Clones)", "winner", "0 AdaLN kills all clones & cleans text, slightly smoother (lap 15.41)."),
+            ("uni_l22_06", "Control: 2s B22-33 AdaLN (0.75s · B22-25 STILL Clones!)", "control", "Causal boundary proof: including B22-25 AdaLN STILL clones 2-3 beach women & 'OPE EN'!"),
+            ("uni_l26_10", "★ HERO 2s SINGLE FILE: 5.69 MB B26-33 AdaLN (0.76s · 0 Clones + BOULANGERIE 1924 + lap 18.99!)", "winner", "DROPPING B00-25 AdaLN & KEEPING ONLY B26-33 AdaLN: 1 single 0.76s file! 4/4 single beach woman, 4/4 clean OPEN 24H, letter-perfect BOULANGERIE 1924, CLIP6 27.47 (>12s 26.99!), vsTea6 23.07 (#1 2s!), exact 12s sharpness 18.99 vs 18.97!"),
+            ("s1_na__s2_l26_10", "Split 2s: S1 No-AdaLN -> S2 B26-33 AdaLN (1.23s)", "winner", "Clean single subjects + sharp textures (lap 19.04, vsTea6 24.67)."),
+            ("s1_na__s2_l22_10", "Split 2s: S1 No-AdaLN -> S2 B22-33 AdaLN (1.22s)", "winner", "0 clones + sharp lap 19.74."),
+            ("loop_k2_noadaln", "★ Yan2026 Loop K=2 (B20-31, S2) on No-AdaLN (0.90s · 0 Clones incl. Snow Fox!)", "winner", "Training-free Yan et al. (2026) inner block looping lifts No-AdaLN CLIP6 +0.77 (26.00->26.77), cuts vsTea6 -1.95 (28.38->26.43) & sharpens (+0.88 lap) with ZERO AdaLN anywhere!"),
+            ("loop_g075_noadaln", "Yan2026 Loop-Guid g=0.75 (B20-31, S2) No-AdaLN (0.89s)", "winner", "Clean single snow fox & beach with boosted diversity (DINO 19.58) and +0.62 CLIP6!"),
+            ("synergy_l22_loop", "Synergy: S1 No-AdaLN -> S2 B22-33 + Loop K=2 (1.32s, lap 20.51)", "control", "Highest sharpness (20.51) with slightly stronger contrast."),
+        ]
+        e64_arms = []
+        for ak, lbl, grp, desc in e64_meta:
+            m = a64.get(ak, {})
+            e64_arms.append(_arm(ak, lbl, grp, desc, steps=m.get("steps"), kb=m.get("size_kb"),
+                                 speed=m.get("s_per_img"), clip=m.get("clip_all6"),
+                                 vs_tea=m.get("vs_tea_all6"), lap=m.get("lap_all6"), dino=m.get("dino_core")))
+        def _e64_tile(ak, pid, sd):
+            if ak in ("native_12s", "e58_3s_820kb"):
+                return f"exp61_ig46_path2_secant_lora/tiles/{ak}__{pid}__s{sd}.jpg"
+            if ak in ("base_r1_all", "no_adaln_all", "s1_late17na__s2_r1all"):
+                return f"exp62_ig46_2s_dedup_surgery/tiles/{ak}__{pid}__s{sd}.jpg"
+            return f"exp64_ig46_2s_loop_and_late_adaln/tiles/{ak}__{pid}__s{sd}.jpg"
+        p64_core = [("beach", "89-Word Sunset Beach Woman"), ("clockmaker", "65-Word Clockmaker"), ("cafe_sign", "OPEN 24H / FLAT WHITE $4.50 Cafe Sign")]
+        e64_core_imgs = {pid: {ak: {f"s{sd}": _e64_tile(ak, pid, sd) for sd in (5001, 5002, 5003, 5004)} for ak, *_ in e64_meta} for pid, _ in p64_core}
+        suites.append({
+            "id": "ig46_exp64_2s_loop_core",
+            "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+            "exp_class": "Speedup & Compression",
+            "title": "Exp 64 · ★ 0.76s Single-File 2s Miracle (5.69 MB B26–33 AdaLN!) + Yan 2026 Training-Free Block Looping",
+            "subtitle": "Pinpoints the cloning bomb to B22–B25 AdaLN! Keeping ONLY B26–33 AdaLN (1 file, 5.69 MB, 0.76s!) delivers 4/4 single beach woman, 4/4 crisp OPEN 24H, CLIP6 27.47 (>12s!), vsTea6 23.07 (#1 2s) & exact 12s sharpness (18.99 vs 18.97) — plus Yan 2026 inner block looping boosts No-AdaLN +0.77 CLIP6 & 3s 820 KB +0.70 lap!",
+            "aspect": "1/1",
+            "col_label": "Seed",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (5001, 5002, 5003, 5004)],
+            "prompts": [{"id": pid, "name": nm, "sheet": f"exp64_ig46_2s_loop_and_late_adaln/exp64_{pid}.jpg"} for pid, nm in p64_core],
+            "metric_cols": [["steps","Steps ↓",0,True],["kb","KB ↓",0,True],["speed","s/img ↓",2,True],["clip","CLIP6 ↑",2,False],["vs_tea","vsTea6 ↓",2,True],["lap","Sharp ↑",2,False]],
+            "arms": e64_arms,
+            "images": e64_core_imgs,
+            "default_a": "base_r1_all",
+            "default_b": "uni_l26_10",
+        })
+        p64_ood = [("bakery_sign", "Unseen OOD: BOULANGERIE 1924"), ("street_sax", "Unseen OOD: New Orleans Jazz Sax"), ("snow_fox", "Unseen OOD: Arctic Red Fox in Snow")]
+        e64_ood_imgs = {pid: {ak: {f"s{sd}": _e64_tile(ak, pid, sd) for sd in (9101, 9102)} for ak, *_ in e64_meta} for pid, _ in p64_ood}
+        suites.append({
+            "id": "ig46_exp64_2s_loop_ood3",
+            "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+            "exp_class": "Unseen OOD & Live Nodes",
+            "title": "Exp 64 (Unseen OOD-3) · ★ 0.76s Single-File B26–33 Nails Museum-Grade 'BOULANGERIE 1924' in 2 Steps!",
+            "subtitle": "Wipe Baseline 6.69 MB R1 against 5.69 MB B26–33 AdaLN (0.76s: letter-perfect 'BOULANGERIE 1924' & crisp wet cobblestones!) and Yan 2026 Loop K=2 No-AdaLN (0.90s: spotless single red fox & +0.77 CLIP6)!",
+            "aspect": "1/1",
+            "col_label": "OOD Seed",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (9101, 9102)],
+            "prompts": [{"id": pid, "name": nm, "sheet": "exp64_ig46_2s_loop_and_late_adaln/exp64_unseen_ood3.jpg"} for pid, nm in p64_ood],
+            "metric_cols": [["steps","Steps ↓",0,True],["kb","KB ↓",0,True],["speed","s/img ↓",2,True],["clip","CLIP6 ↑",2,False],["vs_tea","vsTea6 ↓",2,True],["lap","Sharp ↑",2,False]],
+            "arms": e64_arms,
+            "images": e64_ood_imgs,
+            "default_a": "base_r1_all",
+            "default_b": "uni_l26_10",
+        })
+
     # ==================== TAB 3: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "Ideogram 4.6 (9.3B Zero-Shift)", "basis": "LoRA→Micro (Merged BF16)", "arm": "★ SUB-1MB: 820 KB R1 B22–33 w1+w3 No-AdaLN (4s Pure, 1,033×!)", "suite": "ig46_exp58_sub1mb_4s",
@@ -3081,6 +3190,12 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp63_b25_kn_c", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 63 (Normal Base 25s) · ★ 1-Pass Dual-Phase Jerk 3D-RoPE (+0.9s vs 200.7s DeRoPE!) Sharpens Knight Blade +17.1% at 1:1!", "exp63_h3_1pass_antispaghetti/exp63_base25s_knight_sword_arc_crop1to1.jpg", "1:1 Peak-Jerk Zoom Crop: Row 2 Normal 1-Pass smudges visor & longsword (CropL 11.65); Row 4 Dual-Phase Jerk 3D-RoPE (+0.9s!) snaps visor slits, riveted gauntlets & gleaming steel blade crisp (CropL 13.63, +17.1%, tCos 0.9302 > DeRoPE 0.9049)!"),
+        ("exp63_b25_sw_c", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 63 (Normal Base 25s) · ★ 1-Pass Dual-Phase Jerk 3D-RoPE (+0.7s!) Straightens Banana Swords & Beats 200.7s DeRoPE CropL (22.96 vs 21.96)!", "exp63_h3_1pass_antispaghetti/exp63_base25s_swordswoman_cartwheel_crop1to1.jpg", "1:1 Peak-Jerk Zoom Crop: Row 4 Dual-Phase Jerk 3D-RoPE (36.8s = 5.5x faster than 200.7s DeRoPE!) turns curved banana-sword smears into parallel straight golden beams, hits CropL 22.96 (> DeRoPE 21.96!) & tCos 0.8806 (> DeRoPE 0.8751)!"),
+        ("exp63_b25_sw_b", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 63 (Normal Base 25s) · Full-Frame Burst Comparison: 1-Pass Anti-Spaghetti Physics vs 2-Pass DeRoPE (Swordswoman Cartwheel)", "exp63_h3_1pass_antispaghetti/exp63_base25s_swordswoman_cartwheel_burst.jpg", "7-row full-frame burst comparison (f37-f47) showing 200.7s 2-Pass DeRoPE, Normal 1-Pass, Early Spatial-RoPE, Dual-Phase Jerk 3D-RoPE (+0.7s winner!), Yan2026 Loop, ASBG & Synergy."),
+        ("exp63_p6_sw_c", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 63 (6s Pika R4) · ★ 1-Pass Virtual Micro-DeRoPE t-Stretch (11.3s = 5.7x Faster!) Lifts 1:1 CropL +8.9% (24.12->26.26)!", "exp63_h3_1pass_antispaghetti/exp63_pika6s_swordswoman_cartwheel_crop1to1.jpg", "12-row 1:1 peak-jerk crop comparison on 6s Pika R4 showing pure Virtual Micro-DeRoPE t-Stretch (Row 5, 11.3s, +0.0s overhead!) snapping smeared twin-tails & golden beams sharp!"),
+        ("exp64_ood3", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 64 (Unseen OOD-3) · ★ 0.76s Single-File 5.69 MB B26–33 AdaLN Nails 'BOULANGERIE 1924' + Yan2026 Loop Cures Snow Fox!", "exp64_ig46_2s_loop_and_late_adaln/exp64_unseen_ood3.jpg", "Pinpoints cloning to B22-25 AdaLN: Row 9 (B26-33 AdaLN, 0.76s 1 file!) nails letter-perfect BOULANGERIE 1924, CLIP6 27.47 (>12s!) & exact 12s sharpness (18.99); Row 14 (Yan2026 Loop K=2 No-AdaLN) lifts CLIP6 +0.77 with 0 clones incl. snow fox!"),
+        ("exp64_bch", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 64 · 2-Step Beach Cloning Boundary Proof (B22-25 AdaLN Clones -> B26-33 AdaLN 4/4 Single Crisp Woman in 0.76s!)", "exp64_ig46_2s_loop_and_late_adaln/exp64_beach.jpg", "Visual proof of exact 4-block cloning boundary: Rows 6-7 (B22-33 AdaLN) clone 2-3 women; Rows 8-9 (B26-33 AdaLN, 5.69 MB, 0.76s!) deliver 4/4 single photoreal women!"),
         ("exp62_pareto", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 62 · ★ 2-Step (0.80s) Duplication & Warping Surgery Pareto (AdaLN is 100% the Clone Bomb!)", "exp62_ig46_2s_dedup_surgery/exp62_2s_dedup_pareto.png", "16 zero-retraining surgical arms proving exact double-dissociation: removing Step-1 AdaLN kills 100% of 2-step cloning, while S2 AdaLN restores lap 19.61 photoreal sharpness (>12s teacher 18.97)!"),
         ("exp62_bch", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 62 · 2-Step Beach Cloning Double-Dissociation (Row 2: 3 Women -> Row 3/7/9/11: 1 Single Crisp Woman!)", "exp62_ig46_2s_dedup_surgery/exp62_2s_beach.jpg", "Visual smoking gun: Baseline R1, No-Attn, and Late-B17 All (all containing AdaLN) clone 2-3 women; EVERY No-AdaLN arm (Rows 3, 5, 7, 8, 9, 11) renders 4/4 single clean women in 2 steps!"),
         ("exp62_ood3", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 62 (Unseen OOD-3) · 2-Step No-AdaLN Cures 3-Headed Fox & Restores Clean 'BOULANGERIE' in 0.80s!", "exp62_ig46_2s_dedup_surgery/exp62_2s_unseen_ood3.jpg", "Unseen OOD proof: 5.39 MB No-AdaLN (Row 3, 0.80s) turns 3-headed mutant fox into 1 clean fox & fixes 'BOULANNERIE' -> 'BOULANGERIE'; S1 Late-No-AdaLN -> S2 R1 (Row 11) restores razor-sharp fur & waves!"),

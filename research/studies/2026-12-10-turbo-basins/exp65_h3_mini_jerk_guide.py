@@ -186,9 +186,12 @@ class HiddenJerkGuide3D(nn.Module):
         nn.init.zeros_(self.proj_out.weight)  # ZeroInit -> exact identity at step 0!
 
     def forward(self, h_vid: torch.Tensor, T: int, H: int, W: int, m_tok: torch.Tensor, sigma_val: float) -> torch.Tensor:
-        """h_vid: [T*H*W, D], m_tok: [T, H, W, 1] -> returns Δh: [T*H*W, D] masked by m_tok."""
+        """h_vid: [T*H*W, D], m_tok: [T, H, W, 1] -> returns Δh: [T*H*W, D] scaled by live token RMS & masked by m_tok."""
         dtype = h_vid.dtype
-        x = self.proj_in(self.in_norm(h_vid.float()))  # [N, C]
+        hf = h_vid.float()
+        # Scale-invariant RMS matching: H3 hidden norms are ~500-2000; predict normalized delta then rescale!
+        rms_h = hf.pow(2).mean(dim=-1, keepdim=True).sqrt().clamp(min=1.0)
+        x = self.proj_in(self.in_norm(hf))  # [N, C]
         sig_col = torch.full_like(m_tok.reshape(-1, 1), float(sigma_val))
         meta = self.meta_proj(torch.cat([sig_col, m_tok.reshape(-1, 1).float()], dim=-1))
         x = x + meta
@@ -200,9 +203,9 @@ class HiddenJerkGuide3D(nn.Module):
         r2 = F.silu(self.t_conv2(x5))
         x5 = x5 + self.pw2(r2)
         out = self.proj_out(x5.squeeze(0).permute(1, 2, 3, 0).reshape(T * H * W, C))
-        # Soft residual gating: static background (m_tok=0) stays 100% untouched!
+        # Soft residual gating + live RMS scaling so ZeroInit trains cleanly on 1000-scale H3 streams!
         gate = (0.15 + 0.85 * m_tok.reshape(-1, 1).float())
-        return (out * gate).to(dtype)
+        return (out * rms_h * gate).to(dtype)
 
 
 class LatentJerkGuide3D(nn.Module):
@@ -237,8 +240,8 @@ class LatentJerkGuide3D(nn.Module):
                 da[:, :, 1:-1] = x0[:, :, 2:] - 2.0 * x0[:, :, 1:-1] + x0[:, :, :-2]
         v_mag = dv.norm(dim=1, keepdim=True)
         a_mag = da.norm(dim=1, keepdim=True)
-        v_med = v_mag.flatten(2).median(dim=2).values.view(B, 1, T, 1, 1)
-        a_med = a_mag.flatten(2).median(dim=2).values.view(B, 1, T, 1, 1)
+        v_med = v_mag.flatten(3).median(dim=3).values.view(B, 1, T, 1, 1)
+        a_med = a_mag.flatten(3).median(dim=3).values.view(B, 1, T, 1, 1)
         v_rel = (v_mag - v_med).clamp(min=0.0)
         a_rel = (a_mag - a_med).clamp(min=0.0)
         raw = 0.45 * (v_rel / v_rel.std().clamp(min=1e-5)) + 0.55 * (a_rel / a_rel.std().clamp(min=1e-5))
@@ -540,9 +543,10 @@ def main() -> None:
     print("\n================ STAGE 3A: Training HiddenJerkGuide3D @ B38 & B44 (~3.1 MB Total) ================", flush=True)
     for bi in HOOK_BLOCKS:
         guide = HiddenJerkGuide3D(hidden_dim=5376, bottleneck=128).to(dev)
-        opt = torch.optim.AdamW(guide.parameters(), lr=3e-4, weight_decay=1e-2)
+        n_steps = 600
+        opt = torch.optim.AdamW(guide.parameters(), lr=2e-3, weight_decay=1e-2)
+        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=n_steps, eta_min=1e-4)
         snaps = snap_hidden[bi]
-        n_steps = 300
         losses = []
         t_tr = time.perf_counter()
         for step in range(n_steps):
@@ -552,15 +556,15 @@ def main() -> None:
             T, H, W = item["thw"]
             sval = item["sigma"]
             m_tok, _ = compute_live_jerk_mask(h_in, T, H, W)
-            dh_tgt = (h_tgt - h_in).float()
-            dh_pred = guide(h_in, T, H, W, m_tok, sval).float()
-            # Focus loss 6x harder on high-jerk moving limbs/weapons!
+            rms_h = h_in.float().pow(2).mean(dim=-1, keepdim=True).sqrt().clamp(min=1.0)
+            dh_tgt_n = (h_tgt.float() - h_in.float()) / rms_h
+            dh_pred_n = guide(h_in, T, H, W, m_tok, sval).float() / rms_h
+            # Focus loss 6x harder on high-jerk moving limbs/weapons in RMS-normalized units!
             w = 1.0 + 5.0 * m_tok.reshape(-1, 1).float()
-            l_huber = (w * F.smooth_l1_loss(dh_pred, dh_tgt, reduction="none", beta=0.5)).mean()
-            # Cosine directional alignment on hot tokens
+            l_huber = (w * F.smooth_l1_loss(dh_pred_n, dh_tgt_n, reduction="none", beta=0.25)).mean()
             hot = (m_tok.reshape(-1) > 0.25)
             if hot.any():
-                l_cos = (1.0 - F.cosine_similarity(dh_pred[hot], dh_tgt[hot], dim=-1)).mean()
+                l_cos = (1.0 - F.cosine_similarity(dh_pred_n[hot], dh_tgt_n[hot], dim=-1)).mean()
             else:
                 l_cos = torch.tensor(0.0, device=dev)
             loss = l_huber + 0.15 * l_cos
@@ -568,9 +572,10 @@ def main() -> None:
             loss.backward()
             torch.nn.utils.clip_grad_norm_(guide.parameters(), 1.0)
             opt.step()
+            sched.step()
             losses.append(float(loss.item()))
-            if (step + 1) in (1, 50, 150, 300):
-                print(f"  [B{bi}] step {step+1:3d}/{n_steps} | loss={np.mean(losses[-20:]):.4f} (huber={l_huber.item():.4f}, cos={l_cos.item():.4f})", flush=True)
+            if (step + 1) in (1, 100, 300, 600):
+                print(f"  [B{bi}] step {step+1:3d}/{n_steps} | loss={np.mean(losses[-20:]):.4f} (huber_n={l_huber.item():.4f}, cos={l_cos.item():.4f})", flush=True)
         guide.eval()
         gp = ckpt_dir / f"h3_hidden_jerk_guide_B{bi}_bf16.safetensors"
         save_file({k: v.detach().to(torch.bfloat16).cpu() for k, v in guide.state_dict().items()}, str(gp))
