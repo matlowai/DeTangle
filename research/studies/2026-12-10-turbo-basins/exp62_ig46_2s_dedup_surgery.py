@@ -55,11 +55,11 @@ import comfy.sample  # noqa: E402
 import comfy.samplers  # noqa: E402
 import comfy.sd  # noqa: E402
 import comfy.utils  # noqa: E402
-from comfy_extras.nodes_ideogram import ideogram4_sigmas  # noqa: E402
+from comfy_extras.nodes_ideogram4 import ideogram4_sigmas  # noqa: E402
 
 
-IG46_MODEL = "ideogram_4_6_bf16.safetensors"
-IG46_VAE = "ideogram_4_vae.safetensors"
+IG46_MODEL = "ig4/ideogram_4.6_bf16.safetensors"
+IG46_VAE = "flux2-vae.safetensors"
 R1_ALL_PATH = "ig4/minimal_r1/ideogram_4_6_turbotime_transfer_r1_all_bf16.safetensors"
 R4_ALL_PATH = "ig4/minimal_r1/ideogram_4_6_turbotime_transfer_r4_all_bf16.safetensors"
 W1W3_820KB_PATH = "ig4/minimal_r1/ideogram_4_6_turbo_sub1mb_B22_33_w1w3_r1_820kb_bf16.safetensors"
@@ -123,7 +123,7 @@ def tensor_to_pil(img_bchw: torch.Tensor) -> Image.Image:
 
 
 def make_sigmas_2s_0888() -> torch.Tensor:
-    s12 = ideogram4_sigmas(12)
+    s12 = ideogram4_sigmas(12, 1024, 1024, 1.25, 2.25, 0.25)
     return torch.tensor([float(s12[0]), float(s12[5]), float(s12[12])], dtype=torch.float32)
 
 
@@ -253,7 +253,7 @@ def main() -> None:
     # 3. Load Native IG 4.6 BF16 + VAE strictly on GPU 1
     model_path = models_root / "diffusion_models" / IG46_MODEL
     vae_path = models_root / "vae" / IG46_VAE
-    base_mp = comfy.sd.load_diffusion_model(str(model_path), model_options={"dtype": torch.bfloat16})
+    base_mp = comfy.sd.load_diffusion_model(str(model_path))
     vae = comfy.sd.VAE(sd=comfy.utils.load_torch_file(str(vae_path)))
     mm.load_models_gpu([base_mp])
     print(f"Loaded IG 4.6 BF16 on GPU 1 (VRAM={torch.cuda.memory_allocated()/1e9:.2f} GB)")
