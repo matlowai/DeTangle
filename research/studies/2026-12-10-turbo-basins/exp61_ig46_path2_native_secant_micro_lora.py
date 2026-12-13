@@ -442,14 +442,12 @@ def main() -> None:
         return ctx, am
 
     # Exact parity sanity check: manual 12-step Euler vs comfy.sample.sample_custom!
-    zero_lat_in = base_mp.model.process_latent_in(torch.zeros((1, 128, 64, 64), dtype=torch.float32)).to(dev)
-
+    # Note: ComfyUI CFGGuider.inner_sample explicitly skips process_latent_in when latent_image is all zeros!
     @torch.no_grad()
     def teacher_12s_rollout(ctx: torch.Tensor, am: torch.Tensor | None, seed: int) -> dict[int, torch.Tensor]:
         lat = torch.zeros((1, 128, 64, 64), dtype=torch.float32)
         noise = comfy.sample.prepare_noise(lat, seed, None).to(device=dev, dtype=torch.float32)
-        s0 = float(sig_12[0])
-        x = s0 * noise + (1.0 - s0) * zero_lat_in
+        x = float(sig_12[0]) * noise
         snaps: dict[int, torch.Tensor] = {0: x.to(torch.bfloat16).cpu()}
         for i in range(12):
             s_cur = float(sig_12[i])
