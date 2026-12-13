@@ -2909,8 +2909,8 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
         for ak, lbl, grp, desc in e61_meta:
             m = a61.get(ak, {})
             e61_arms.append(_arm(ak, lbl, grp, desc, steps=m.get("steps"), kb=m.get("size_kb"),
-                                 speed=m.get("s_per_img"), clip=m.get("clip_score"),
-                                 vs_tea=m.get("vs_teacher"), lap=m.get("lap_rms"), dino=m.get("dino_div")))
+                                 speed=m.get("s_per_img"), clip=m.get("clip_all6"),
+                                 vs_tea=m.get("vs_tea_all6"), lap=m.get("lap_core"), dino=m.get("dino_core")))
         p61_core = [("beach", "89-Word Sunset Beach Woman"), ("clockmaker", "65-Word Clockmaker"), ("cafe_sign", "OPEN 24H / FLAT WHITE $4.50 Cafe Sign")]
         e61_core_imgs = {pid: {ak: {f"s{sd}": f"exp61_ig46_path2_secant_lora/tiles/{ak}__{pid}__s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)} for ak, *_ in e61_meta} for pid, _ in p61_core}
         suites.append({
