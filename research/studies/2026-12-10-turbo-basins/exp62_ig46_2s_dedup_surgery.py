@@ -221,8 +221,10 @@ def main() -> None:
     assert conds_dir.is_dir(), f"Missing cached conds from Exp 61: {conds_dir}"
     neg = torch.load(conds_dir / "neg_empty.pt", map_location="cpu", weights_only=False)
     conds: dict[str, Any] = {}
-    for pid in list(CORE_PROMPTS.keys()) + list(OOD_PROMPTS.keys()):
-        conds[pid] = torch.load(conds_dir / f"eval_{pid}.pt", map_location="cpu", weights_only=False)
+    for pid in CORE_PROMPTS:
+        conds[pid] = torch.load(conds_dir / f"ev_{pid}.pt", map_location="cpu", weights_only=False)
+    for pid in OOD_PROMPTS:
+        conds[pid] = torch.load(conds_dir / f"ood_{pid}.pt", map_location="cpu", weights_only=False)
 
     # 2. Slice component variants of 6.69 MB R1 on CPU
     r1_sd = load_file(str(models_root / "loras" / R1_ALL_PATH))
