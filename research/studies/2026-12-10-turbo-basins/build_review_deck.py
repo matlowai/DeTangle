@@ -2794,6 +2794,58 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "nat_2s_def",
         })
 
+    # 6Z-60: Exp 60 (Path 1) — Zero-Training Deliberate 2s/3s Curvature Solvers & Plato's-Key Circuit Splits
+    j60 = load_json_safe(out_root / "exp60_ig46_path1_deliberate_2s_3s/exp60_metrics.json")
+    if j60 and (out_root / "exp60_ig46_path1_deliberate_2s_3s/tiles/pk_3s_euler__beach__s5001.jpg").is_file():
+        a60 = j60.get("arms", {})
+        p60 = [
+            ("beach", "89-Word Sunset Beach (3s PlatoKey 0 Clones & 2s Single-Woman Fix!)"),
+            ("clockmaker", "65-Word Clockmaker (2s AB-Extrap 0.25 Un-Crushes Wall Clocks!)"),
+            ("cafe_sign", "OPEN 24H / FLAT WHITE $4.50 (3s PlatoKey vs 2s Cliff)"),
+        ]
+        s60_spec = [
+            ("ref_12s", "Ref: Native 12s Teacher (4.72s)", "reference", "12-step Teacher Oracle.", "exp58_ig46_sub1mb_turbo/tiles/native_12s"),
+            ("ref_4s_820kb", "Ref: 4s 820 KB w1+w3 (1.59s)", "winner", "12/12 spotless 4-step sub-1MB winner.", "exp58_ig46_sub1mb_turbo/tiles/r1_B22_33_w1w3__4s"),
+            ("pk_3s_euler", "★ 3s PlatoKey Split (S1 FFN1.5+Ada0.3 -> S2-3 820KB, 1.29s!)", "winner", "Zero-train 3s champion! CLIP 29.13 (>12s Native!), lap 16.90, vsTea 19.21 (beats 847MB Full 3s 20.16 & 0KB 3s 29.72), 4/4 clone-free beach & crisp clockmaker (slight cafe s5004 double-stroke).", None),
+            ("w1w3_3s_ab025", "3s 820 KB w1+w3 + AB-Extrap 0.25 (1.23s)", "basin", "Flow-matching Adams-Bashforth cuts 820KB 3s vsTea 24.15 -> 23.07 with 0 extra NFEs!", None),
+            ("r1_2s_088", "★ 2s 6.69 MB R1 Upper-Manifold [0.88] (0.79s!)", "winner", "Key Path-1 discovery: pushing sigma_mid UP to 0.88 jumps 2s CLIP 25.74->27.31 & cuts vsTea 34.19->30.15 (guided Exp 61's [0.888] node!).", None),
+            ("pk_2s_ab025", "★ 2s PlatoKey Split + AB-Extrap 0.25 (0.87s — Shadow Rescue!)", "winner", "0 beach clones (4/4 single woman!) AND AB-Extrap 0.25 un-crushes pitch-black clockmaker shadows to reveal the full wall of antique cuckoo clocks in 2 NFEs!", None),
+            ("pk_2s_euler", "2s PlatoKey Split Euler [0.83] (0.84s)", "basin", "Eliminates 2s beach cloning & neon burn (lap 19.53 vs 25.06), natural skin tones.", None),
+            ("r1_2s_ab025", "2s 6.69 MB R1 + AB-Extrap 0.25 (0.78s)", "basin", "CLIP 26.92 (+1.18 over Euler); un-crushes clockmaker wall shadows in 2 NFEs!", None),
+            ("r1_2s_078", "2s 6.69 MB R1 [0.78] (0.81s — Worse)", "control", "Confirms lower midpoint degrades (CLIP 23.95, lap 28.77, vsTea 38.59).", None),
+            ("nat_2s_dpm2m", "2s 0 KB Native dpmpp_2m (0.80s)", "control", "Still ghostly fog (CLIP 21.39, vsTea 63.74).", None),
+            ("w1w3_3s_dpm2m", "3s 820 KB dpmpp_2m (1.24s — EDM Log-SNR Blowup!)", "control", "Clean negative result: EDM log-SNR multistep (dpmpp_2m/uni_pc/deis) explodes into glowing inverted ghosts on 3s flow-matching IG 4.6 (sigma_0=0.9999)!", None),
+        ]
+        e60_arms, e60_imgs = [], {p[0]: {} for p in p60}
+        for ak, lbl, grp, desc, alt_prefix in s60_spec:
+            m = a60.get(ak, {})
+            e60_arms.append(_arm(
+                ak, lbl, grp, desc,
+                steps=m.get("steps"), speed=m.get("s_per_img"), clip=m.get("clip_score"),
+                vs_tea=m.get("vs_teacher"), lap=m.get("lap_rms"), dino=m.get("dino_div"),
+            ))
+            for pid, _nm in p60:
+                if alt_prefix:
+                    e60_imgs[pid][ak] = {f"s{sd}": f"{alt_prefix}__{pid}__s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
+                else:
+                    e60_imgs[pid][ak] = {f"s{sd}": f"exp60_ig46_path1_deliberate_2s_3s/tiles/{ak}__{pid}__s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
+        suites.append({
+            "id": "ig46_exp60_path1_2s_3s",
+            "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+            "exp_class": "Speedup & Compression",
+            "title": "Exp 60 (Path 1 Zero-Train) · 3s PlatoKey Split (CLIP 29.13, vsTea 19.2!) & 2s [0.88] / AB-Extrap Shadow Rescue!",
+            "subtitle": "Zero-training wins: 3s PlatoKey Split beats 847MB Full 3s (1.29s, 0 beach clones!); pushing 2s sigma_mid UP to 0.88 jumps CLIP +1.57 (27.31); flow Adams-Bashforth (AB 0.25) un-crushes 2s wall clocks while EDM dpmpp_2m/uni_pc blow up at 3s!",
+            "aspect": "1/1",
+            "col_label": "Seed",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (5001, 5002, 5003, 5004)],
+            "prompts": [{"id": pid, "name": nm, "sheet": f"exp60_ig46_path1_deliberate_2s_3s/exp60_ig46_3s_{pid}.jpg"} for pid, nm in p60],
+            "metric_cols": [["steps","Steps ↓",0,True],["speed","s/img ↓",2,True],["clip","CLIP ↑",2,False],["vs_tea","vsTea ↓",2,True],["lap","Sharp",2,False],["dino","DINO ↑",2,False]],
+            "arms": e60_arms,
+            "images": e60_imgs,
+            "default_a": "pk_3s_euler",
+            "default_b": "pk_2s_ab025",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "Ideogram 4.6 (9.3B Zero-Shift)", "arm": "★ SUB-1MB: 820 KB R1 B22–33 w1+w3 No-AdaLN (4s Pure & 5s Graft, 1,033×!)", "suite": "ig46_exp58_sub1mb_4s",
@@ -2857,6 +2909,9 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp60_pareto", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 60 (Path 1) · Zero-Training 2s/3s Pareto: 3s PlatoKey Split (vsTea 19.2!) & 2s [0.88] / AB-Extrap Discovery!", "exp60_ig46_path1_deliberate_2s_3s/exp60_ig46_path1_pareto.png", "3s PlatoKey Split hits CLIP 29.13 & vsTea 19.21 (1.29s); 2s [0.88] jumps CLIP +1.57 (27.31) & cuts vsTea 34.2->30.1; proves EDM multistep blows up on 3s flow matching!"),
+        ("exp60_3s_bch", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 60 · 3-Step Beach Sheet (Row 10: PlatoKey Split 4/4 Clean vs EDM dpmpp_2m/uni_pc Inverted Ghosts!)", "exp60_ig46_path1_deliberate_2s_3s/exp60_ig46_3s_beach.jpg", "Visual proof: EDM log-SNR multistep explodes into neon inverted ghosts at 3s, while 3s PlatoKey Split (Row 10, 1.29s) is 4/4 spotless photography!"),
+        ("exp60_2s_clk", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 60 · 2-Step Clockmaker Sheet (AB-Extrap 0.25 Un-Crushes Wall Clocks in 2 NFEs / 0.87s!)", "exp60_ig46_path1_deliberate_2s_3s/exp60_ig46_2s_clockmaker.jpg", "Flow Adams-Bashforth extrapolation (Rows 9 & 13) rescues the entire hanging cuckoo clock wall & natural skin tones in literally 2 steps!"),
         ("exp59_pareto", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 59 · Extreme 2-Step (~0.76s) & 3-Step (~1.24s) Step-Reduction Cliff Pareto (19 Arms!)", "exp59_ig46_2step_3step_reduction/exp59_ig46_2s_3s_pareto.png", "Maps the exact 12s -> 4s -> 3s -> 2s quality cliff: proves why Step 1 must stay >=0.83, shows 6.69 MB R1 rescuing 0 KB 2s ghost mush (vsTea 64.3->34.2) & 820 KB w1+w3 hitting clean photography at 3 steps (1.24s)!"),
         ("exp59_bch", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 59 · 2-Step & 3-Step Beach Contact Sheet (0 KB 2s Ghost vs Sigma-0.65 Neon Melt vs 3s 820 KB Crisp!)", "exp59_ig46_2step_3step_reduction/exp59_ig46_2s_3s_beach.jpg", "Visual physics lesson: warping Step 1 to 0.65 explodes into neon red ripples; 3s 820 KB w1+w3 (Row 18, 1.24s) is 4/4 clean photography with 0 clones!"),
         ("exp59_clk", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 59 · 2-Step & 3-Step Clockmaker Sheet (0.77s 6.69 MB R1 Rescue vs 0 KB 2s Fog!)", "exp59_ig46_2step_3step_reduction/exp59_ig46_2s_3s_clockmaker.jpg", "At 2 steps (0.77s), 6.69 MB R1 / 847 MB Full pull a recognizable clockmaker, lamp & tabby cat straight out of 0 KB Native 2s's foggy blur!"),
