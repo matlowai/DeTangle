@@ -408,7 +408,7 @@ def main() -> None:
     ms_base = base_unshifted.get_model_object("model_sampling")
     sig_base25 = render_mod.stage_sigmas(ms_base, "simple", "", 25)
 
-    @torch.inference_mode()
+    @torch.no_grad()
     def run_sampler(mp, cond, lat_dict, seed: int, sampler_name: str, sigs: torch.Tensor):
         noise_obj = n_cs.RandomNoise.execute(noise_seed=seed).result[0]
         guider = n_cs.BasicGuider.execute(model=mp, conditioning=cond).result[0]
@@ -421,7 +421,7 @@ def main() -> None:
         torch.cuda.synchronize()
         return out_lat, time.perf_counter() - t0
 
-    @torch.inference_mode()
+    @torch.no_grad()
     def decode_av(lat_dict):
         imgs_t = vae_dec_node.decode(vae=vvae, samples=lat_dict)[0]
         aud = n_aud.VAEDecodeAudio.execute(samples=lat_dict, vae=avae).result[0]
@@ -465,164 +465,144 @@ def main() -> None:
         del p1_lat, p1_imgs, _p1_u8, p1_aud, sm_imgs, sm_aud, dil_vlat, dil_alat, v2v_lat, p2_lat, p2_dil_imgs, rec_imgs
         torch.cuda.empty_cache()
 
-    # ==================== STAGE 2: CAPTURE PAIRED HIDDEN STATES (B38, B44) & VELOCITIES (ZERO BACKPROP THROUGH INT8!) ====================
+    # ==================== STAGE 2 & 3: LOAD SAVED GUIDES IF ALREADY TRAINED, ELSE CAPTURE + TRAIN ====================
     HOOK_BLOCKS = [38, 44]
     TRAIN_SIGMAS = [0.92, 0.80, 0.57, 0.33]
-    print(f"\n================ STAGE 2: Capturing Paired Hidden Targets at {HOOK_BLOCKS} across {TRAIN_SIGMAS} ================", flush=True)
-
-    mm.load_models_gpu([base_unshifted])
-    # Extract conditioned text embeddings & run direct diffusion_model forward passes cleanly via apply_model
-    snap_hidden: dict[int, list[dict[str, Any]]] = {b: [] for b in HOOK_BLOCKS}
-    snap_latent: list[dict[str, Any]] = []
-
-    def capture_single_forward(mp, cond, x0_v: torch.Tensor, a0_t: torch.Tensor, noise_seed: int, sigma_val: float) -> tuple[dict[int, torch.Tensor], torch.Tensor, tuple[int, int, int]]:
-        """Run 1 exact Euler step [sigma_val, 0.0] using ComfyUI native CONST noise_scaling, capturing B38/B44 & x0_pred."""
-        from comfy.nested_tensor import NestedTensor
-        captured: dict[int, torch.Tensor] = {}
-        shape_info: dict[str, tuple[int, int, int]] = {}
-        mp_cap = mp.clone()
-        for bi in HOOK_BLOCKS:
-            def make_cap(b_idx):
-                def fn(args, extra):
-                    h_out = extra["original_block"](args)["img"]
-                    va, vb, T, H, W = _find_video_seg(args["layout"])
-                    captured[b_idx] = h_out[va:vb].detach().to(torch.bfloat16).cpu()
-                    shape_info["thw"] = (T, H, W)
-                    return {"img": h_out}
-                return fn
-            mp_cap.set_model_patch_replace(make_cap(bi), "dit", "double_block", bi)
-
-        lat_in = {"samples": NestedTensor((x0_v.cpu(), a0_t.cpu()))}
-        sigs_1s = torch.tensor([sigma_val, 0.0], dtype=torch.float32)
-        noise_obj = n_cs.RandomNoise.execute(noise_seed=noise_seed).result[0]
-        guider = n_cs.BasicGuider.execute(model=mp_cap, conditioning=cond).result[0]
-        samp = n_cs.KSamplerSelect.execute(sampler_name="euler").result[0]
-        with torch.inference_mode():
-            out_lat, _ = n_cs.SamplerCustomAdvanced.execute(
-                noise=noise_obj, guider=guider, sampler=samp, sigmas=sigs_1s, latent_image=lat_in,
-            ).result
-        x0_pred_v = out_lat["samples"].unbind()[0].detach().float().cpu()
-        del mp_cap
-        return captured, x0_pred_v, shape_info["thw"]
-
-    # Capture paired (smeared vs clean) targets across 5 train clips x 4 sigmas = 20 exact paired snapshots!
-    for ci, (pk, pair) in enumerate(train_latents.items()):
-        x0_p1 = pair["x0_p1"]  # [1, 24, 19, 60, 104]
-        x0_p2 = pair["x0_p2"]
-        a0 = pair["a0"]
-        for si, sval in enumerate(TRAIN_SIGMAS):
-            n_seed = 10000 + ci * 100 + si
-            # Same exact noise seed ε applied to BOTH x0_p1 (smeared) and x0_p2 (clean DeRoPE) via native CONST noise_scaling!
-            cap_sm, x0_pred_sm, thw = capture_single_forward(m_pika_p1, conds[pk], x0_p1, a0, n_seed, sval)
-            cap_cl, _x0_pred_cl, _ = capture_single_forward(m_pika_p1, conds[pk], x0_p2, a0, n_seed, sval)
-            for bi in HOOK_BLOCKS:
-                snap_hidden[bi].append({
-                    "h_in": cap_sm[bi],
-                    "h_tgt": cap_cl[bi],
-                    "thw": thw,
-                    "sigma": sval,
-                })
-            snap_latent.append({
-                "x0_pred": x0_pred_sm,
-                "x0_tgt": x0_p2,
-                "sigma": sval,
-            })
-            print(f"  [CAP] {pk:20s} | sig={sval:.2f} | B38_d={(cap_cl[38].float()-cap_sm[38].float()).abs().mean():.4f} | x0_d={(x0_p2-x0_pred_sm).abs().mean():.4f}", flush=True)
-
-    # Offload H3 briefly during guide training to guarantee abundant VRAM & RAM
-    mm.unload_all_models()
-    mm.soft_empty_cache()
-    gc.collect()
-    torch.cuda.empty_cache()
-
-    # ==================== STAGE 3: TRAIN ~3 MB HIDDEN & LATENT MINI JERK GUIDES ====================
     dev = torch.device("cuda:0")
     hidden_guides: dict[int, HiddenJerkGuide3D] = {}
     train_log: dict[str, Any] = {}
+    all_guides_exist = all((ckpt_dir / f"h3_hidden_jerk_guide_B{b}_bf16.safetensors").exists() for b in HOOK_BLOCKS) and (ckpt_dir / "h3_latent_jerk_guide_bf16.safetensors").exists()
 
-    print("\n================ STAGE 3A: Training HiddenJerkGuide3D @ B38 & B44 (~3.1 MB Total) ================", flush=True)
-    for bi in HOOK_BLOCKS:
-        guide = HiddenJerkGuide3D(hidden_dim=5376, bottleneck=128).to(dev)
-        n_steps = 600
-        opt = torch.optim.AdamW(guide.parameters(), lr=2e-3, weight_decay=1e-2)
-        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=n_steps, eta_min=1e-4)
-        snaps = snap_hidden[bi]
-        losses = []
-        t_tr = time.perf_counter()
-        for step in range(n_steps):
-            item = snaps[step % len(snaps)]
-            h_in = item["h_in"].to(dev)
-            h_tgt = item["h_tgt"].to(dev)
-            T, H, W = item["thw"]
-            sval = item["sigma"]
-            m_tok, _ = compute_live_jerk_mask(h_in, T, H, W)
-            rms_h = h_in.float().pow(2).mean(dim=-1, keepdim=True).sqrt().clamp(min=1.0)
-            dh_tgt_n = (h_tgt.float() - h_in.float()) / rms_h
-            dh_pred_n = guide(h_in, T, H, W, m_tok, sval).float() / rms_h
-            # Focus loss 6x harder on high-jerk moving limbs/weapons in RMS-normalized units!
-            w = 1.0 + 5.0 * m_tok.reshape(-1, 1).float()
-            l_huber = (w * F.smooth_l1_loss(dh_pred_n, dh_tgt_n, reduction="none", beta=0.25)).mean()
-            hot = (m_tok.reshape(-1) > 0.25)
-            if hot.any():
-                l_cos = (1.0 - F.cosine_similarity(dh_pred_n[hot], dh_tgt_n[hot], dim=-1)).mean()
-            else:
-                l_cos = torch.tensor(0.0, device=dev)
-            loss = l_huber + 0.15 * l_cos
-            opt.zero_grad()
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(guide.parameters(), 1.0)
-            opt.step()
-            sched.step()
-            losses.append(float(loss.item()))
-            if (step + 1) in (1, 100, 300, 600):
-                print(f"  [B{bi}] step {step+1:3d}/{n_steps} | loss={np.mean(losses[-20:]):.4f} (huber_n={l_huber.item():.4f}, cos={l_cos.item():.4f})", flush=True)
-        guide.eval()
-        gp = ckpt_dir / f"h3_hidden_jerk_guide_B{bi}_bf16.safetensors"
-        save_file({k: v.detach().to(torch.bfloat16).cpu() for k, v in guide.state_dict().items()}, str(gp))
-        sz_mb = gp.stat().st_size / (1024 * 1024)
-        print(f"  [SAVED] {gp.name} ({sz_mb:.2f} MiB) in {time.perf_counter() - t_tr:.1f}s", flush=True)
-        hidden_guides[bi] = guide
-        train_log[f"hidden_B{bi}"] = {"size_mib": round(sz_mb, 2), "loss_start": round(losses[0], 4), "loss_end": round(float(np.mean(losses[-20:])), 4)}
+    if all_guides_exist:
+        from safetensors.torch import load_file
+        print("\n=== [RESUME] Loading already-trained HiddenJerkGuide3D (B38, B44) & LatentJerkGuide3D from disk! ===", flush=True)
+        for bi in HOOK_BLOCKS:
+            g = HiddenJerkGuide3D(hidden_dim=5376, bottleneck=128).to(dev)
+            gp = ckpt_dir / f"h3_hidden_jerk_guide_B{bi}_bf16.safetensors"
+            g.load_state_dict({k: v.float() for k, v in load_file(str(gp)).items()})
+            g.eval()
+            hidden_guides[bi] = g
+            train_log[f"hidden_B{bi}"] = {"size_mib": round(gp.stat().st_size / (1024 * 1024), 2), "resumed": True}
+        lat_guide = LatentJerkGuide3D(lat_ch=24, mid_ch=64).to(dev)
+        lp = ckpt_dir / "h3_latent_jerk_guide_bf16.safetensors"
+        lat_guide.load_state_dict({k: v.float() for k, v in load_file(str(lp)).items()})
+        lat_guide.eval()
+        train_log["latent_guide"] = {"size_mib": round(lp.stat().st_size / (1024 * 1024), 2), "resumed": True}
+    else:
+        print(f"\n================ STAGE 2: Capturing Paired Hidden Targets at {HOOK_BLOCKS} across {TRAIN_SIGMAS} ================", flush=True)
+        mm.load_models_gpu([base_unshifted])
+        snap_hidden: dict[int, list[dict[str, Any]]] = {b: [] for b in HOOK_BLOCKS}
+        snap_latent: list[dict[str, Any]] = []
 
-    print("\n================ STAGE 3B: Training LatentJerkGuide3D (~0.75 MB Total) ================", flush=True)
-    lat_guide = LatentJerkGuide3D(lat_ch=24, mid_ch=64).to(dev)
-    opt_l = torch.optim.AdamW(lat_guide.parameters(), lr=4e-4, weight_decay=1e-2)
-    l_losses = []
-    t_trl = time.perf_counter()
-    for step in range(300):
-        item = snap_latent[step % len(snap_latent)]
-        x0_in = item["x0_pred"].to(dev)
-        x0_tgt = item["x0_tgt"].to(dev)
-        sval = item["sigma"]
-        _, m_jerk = LatentJerkGuide3D.build_features(x0_in, sval)
-        dx_tgt = (x0_tgt - x0_in).float()
-        dx_pred = lat_guide(x0_in, sval).float()
-        w = 1.0 + 5.0 * m_jerk
-        l_l1 = (w * (dx_pred - dx_tgt).abs()).mean()
-        # Spatial sharpness gradient preservation loss (prevents L1 smoothing!)
-        pred_x0 = x0_in + dx_pred
-        gx_p = pred_x0[:, :, :, :, 1:] - pred_x0[:, :, :, :, :-1]
-        gx_t = x0_tgt[:, :, :, :, 1:] - x0_tgt[:, :, :, :, :-1]
-        gy_p = pred_x0[:, :, :, 1:, :] - pred_x0[:, :, :, :-1, :]
-        gy_t = x0_tgt[:, :, :, 1:, :] - x0_tgt[:, :, :, :-1, :]
-        l_grad = 0.5 * ((gx_p - gx_t).abs().mean() + (gy_p - gy_t).abs().mean())
-        loss = l_l1 + 0.5 * l_grad
-        opt_l.zero_grad()
-        loss.backward()
-        torch.nn.utils.clip_grad_norm_(lat_guide.parameters(), 1.0)
-        opt_l.step()
-        l_losses.append(float(loss.item()))
-        if (step + 1) in (1, 50, 150, 300):
-            print(f"  [LAT] step {step+1:3d}/300 | loss={np.mean(l_losses[-20:]):.4f} (l1={l_l1.item():.4f}, grad={l_grad.item():.4f})", flush=True)
-    lat_guide.eval()
-    lp = ckpt_dir / "h3_latent_jerk_guide_bf16.safetensors"
-    save_file({k: v.detach().to(torch.bfloat16).cpu() for k, v in lat_guide.state_dict().items()}, str(lp))
-    lsz_mb = lp.stat().st_size / (1024 * 1024)
-    print(f"  [SAVED] {lp.name} ({lsz_mb:.2f} MiB) in {time.perf_counter() - t_trl:.1f}s", flush=True)
-    train_log["latent_guide"] = {"size_mib": round(lsz_mb, 2), "loss_start": round(l_losses[0], 4), "loss_end": round(float(np.mean(l_losses[-20:])), 4)}
+        def capture_single_forward(mp, cond, x0_v: torch.Tensor, a0_t: torch.Tensor, noise_seed: int, sigma_val: float) -> tuple[dict[int, torch.Tensor], torch.Tensor, tuple[int, int, int]]:
+            from comfy.nested_tensor import NestedTensor
+            captured: dict[int, torch.Tensor] = {}
+            shape_info: dict[str, tuple[int, int, int]] = {}
+            mp_cap = mp.clone()
+            for bi in HOOK_BLOCKS:
+                def make_cap(b_idx):
+                    def fn(args, extra):
+                        h_out = extra["original_block"](args)["img"]
+                        va, vb, T, H, W = _find_video_seg(args["layout"])
+                        captured[b_idx] = h_out[va:vb].detach().to(torch.bfloat16).cpu()
+                        shape_info["thw"] = (T, H, W)
+                        return {"img": h_out}
+                    return fn
+                mp_cap.set_model_patch_replace(make_cap(bi), "dit", "double_block", bi)
+            lat_in = {"samples": NestedTensor((x0_v.cpu(), a0_t.cpu()))}
+            sigs_1s = torch.tensor([sigma_val, 0.0], dtype=torch.float32)
+            noise_obj = n_cs.RandomNoise.execute(noise_seed=noise_seed).result[0]
+            guider = n_cs.BasicGuider.execute(model=mp_cap, conditioning=cond).result[0]
+            samp = n_cs.KSamplerSelect.execute(sampler_name="euler").result[0]
+            with torch.no_grad():
+                out_lat, _ = n_cs.SamplerCustomAdvanced.execute(
+                    noise=noise_obj, guider=guider, sampler=samp, sigmas=sigs_1s, latent_image=lat_in,
+                ).result
+            x0_pred_v = out_lat["samples"].unbind()[0].detach().float().cpu()
+            del mp_cap
+            return captured, x0_pred_v, shape_info["thw"]
 
-    # Free training snapshots before OOD inference!
-    del snap_hidden, snap_latent, train_latents
+        for ci, (pk, pair) in enumerate(train_latents.items()):
+            x0_p1, x0_p2, a0 = pair["x0_p1"], pair["x0_p2"], pair["a0"]
+            for si, sval in enumerate(TRAIN_SIGMAS):
+                n_seed = 10000 + ci * 100 + si
+                cap_sm, x0_pred_sm, thw = capture_single_forward(m_pika_p1, conds[pk], x0_p1, a0, n_seed, sval)
+                cap_cl, _x0_pred_cl, _ = capture_single_forward(m_pika_p1, conds[pk], x0_p2, a0, n_seed, sval)
+                for bi in HOOK_BLOCKS:
+                    snap_hidden[bi].append({"h_in": cap_sm[bi], "h_tgt": cap_cl[bi], "thw": thw, "sigma": sval})
+                snap_latent.append({"x0_pred": x0_pred_sm, "x0_tgt": x0_p2, "sigma": sval})
+                print(f"  [CAP] {pk:20s} | sig={sval:.2f} | B38_d={(cap_cl[38].float()-cap_sm[38].float()).abs().mean():.4f} | x0_d={(x0_p2-x0_pred_sm).abs().mean():.4f}", flush=True)
+
+        mm.unload_all_models()
+        mm.soft_empty_cache()
+        gc.collect()
+        torch.cuda.empty_cache()
+
+        print("\n================ STAGE 3A: Training HiddenJerkGuide3D @ B38 & B44 (~5.4 MiB Total) ================", flush=True)
+        for bi in HOOK_BLOCKS:
+            guide = HiddenJerkGuide3D(hidden_dim=5376, bottleneck=128).to(dev)
+            n_steps = 600
+            opt = torch.optim.AdamW(guide.parameters(), lr=2e-3, weight_decay=1e-2)
+            sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=n_steps, eta_min=1e-4)
+            snaps = snap_hidden[bi]
+            losses = []
+            t_tr = time.perf_counter()
+            for step in range(n_steps):
+                item = snaps[step % len(snaps)]
+                h_in, h_tgt = item["h_in"].to(dev), item["h_tgt"].to(dev)
+                T, H, W = item["thw"]
+                sval = item["sigma"]
+                m_tok, _ = compute_live_jerk_mask(h_in, T, H, W)
+                rms_h = h_in.float().pow(2).mean(dim=-1, keepdim=True).sqrt().clamp(min=1.0)
+                dh_tgt_n = (h_tgt.float() - h_in.float()) / rms_h
+                dh_pred_n = guide(h_in, T, H, W, m_tok, sval).float() / rms_h
+                w = 1.0 + 5.0 * m_tok.reshape(-1, 1).float()
+                l_huber = (w * F.smooth_l1_loss(dh_pred_n, dh_tgt_n, reduction="none", beta=0.25)).mean()
+                hot = (m_tok.reshape(-1) > 0.25)
+                l_cos = (1.0 - F.cosine_similarity(dh_pred_n[hot], dh_tgt_n[hot], dim=-1)).mean() if hot.any() else torch.tensor(0.0, device=dev)
+                loss = l_huber + 0.15 * l_cos
+                opt.zero_grad(); loss.backward(); torch.nn.utils.clip_grad_norm_(guide.parameters(), 1.0); opt.step(); sched.step()
+                losses.append(float(loss.item()))
+                if (step + 1) in (1, 100, 300, 600):
+                    print(f"  [B{bi}] step {step+1:3d}/{n_steps} | loss={np.mean(losses[-20:]):.4f} (huber_n={l_huber.item():.4f}, cos={l_cos.item():.4f})", flush=True)
+            guide.eval()
+            gp = ckpt_dir / f"h3_hidden_jerk_guide_B{bi}_bf16.safetensors"
+            save_file({k: v.detach().to(torch.bfloat16).cpu() for k, v in guide.state_dict().items()}, str(gp))
+            sz_mb = gp.stat().st_size / (1024 * 1024)
+            print(f"  [SAVED] {gp.name} ({sz_mb:.2f} MiB) in {time.perf_counter() - t_tr:.1f}s", flush=True)
+            hidden_guides[bi] = guide
+            train_log[f"hidden_B{bi}"] = {"size_mib": round(sz_mb, 2), "loss_start": round(losses[0], 4), "loss_end": round(float(np.mean(losses[-20:])), 4)}
+
+        print("\n================ STAGE 3B: Training LatentJerkGuide3D (~30 KB Total) ================", flush=True)
+        lat_guide = LatentJerkGuide3D(lat_ch=24, mid_ch=64).to(dev)
+        opt_l = torch.optim.AdamW(lat_guide.parameters(), lr=4e-4, weight_decay=1e-2)
+        l_losses = []
+        t_trl = time.perf_counter()
+        for step in range(300):
+            item = snap_latent[step % len(snap_latent)]
+            x0_in, x0_tgt, sval = item["x0_pred"].to(dev), item["x0_tgt"].to(dev), item["sigma"]
+            _, m_jerk = LatentJerkGuide3D.build_features(x0_in, sval)
+            dx_tgt = (x0_tgt - x0_in).float()
+            dx_pred = lat_guide(x0_in, sval).float()
+            w = 1.0 + 5.0 * m_jerk
+            l_l1 = (w * (dx_pred - dx_tgt).abs()).mean()
+            pred_x0 = x0_in + dx_pred
+            l_grad = 0.5 * ((pred_x0[:, :, :, :, 1:] - pred_x0[:, :, :, :, :-1] - (x0_tgt[:, :, :, :, 1:] - x0_tgt[:, :, :, :, :-1])).abs().mean()
+                            + (pred_x0[:, :, :, 1:, :] - pred_x0[:, :, :, :-1, :] - (x0_tgt[:, :, :, 1:, :] - x0_tgt[:, :, :, :-1, :])).abs().mean())
+            loss = l_l1 + 0.5 * l_grad
+            opt_l.zero_grad(); loss.backward(); torch.nn.utils.clip_grad_norm_(lat_guide.parameters(), 1.0); opt_l.step()
+            l_losses.append(float(loss.item()))
+            if (step + 1) in (1, 50, 150, 300):
+                print(f"  [LAT] step {step+1:3d}/300 | loss={np.mean(l_losses[-20:]):.4f} (l1={l_l1.item():.4f}, grad={l_grad.item():.4f})", flush=True)
+        lat_guide.eval()
+        lp = ckpt_dir / "h3_latent_jerk_guide_bf16.safetensors"
+        save_file({k: v.detach().to(torch.bfloat16).cpu() for k, v in lat_guide.state_dict().items()}, str(lp))
+        lsz_mb = lp.stat().st_size / (1024 * 1024)
+        print(f"  [SAVED] {lp.name} ({lsz_mb:.2f} MiB) in {time.perf_counter() - t_trl:.1f}s", flush=True)
+        train_log["latent_guide"] = {"size_mib": round(lsz_mb, 2), "loss_start": round(l_losses[0], 4), "loss_end": round(float(np.mean(l_losses[-20:])), 4)}
+        del snap_hidden, snap_latent
+
+    del train_latents
     gc.collect()
     torch.cuda.empty_cache()
 
