@@ -26,19 +26,24 @@ from moss_turbo_pipe import env_path
 CORE_PREFIXES = ("Ideogram 4.6", "MiniMax-H3", "Pika H3", "MOSS-Image")
 
 SPACE_README = """---
-title: Turbo Unclamp & Micro-LoRA Basins
+title: Turbo Shrink — Interactive A/B Deck & Methodology
 emoji: ⚡
 colorFrom: yellow
 colorTo: indigo
 sdk: static
 app_file: index.html
 pinned: false
-short_description: Interactive A/B wipe & synced slow-mo video showcase for sub-1MB Turbo LoRAs, Step-1 Unclamping, and Zero-Hook DeTangle Basins.
+short_description: Interactive A/B wipe sliders, synced slow-mo HD video DeRoPE, and full white-box methodology across 10 DiT families (sub-1MB Turbo LoRAs, M-Unclamp, Quality Graft & Zero-Hook DeTangle Basins).
 ---
 
-# Turbo Unclamp & Micro-LoRA Basins — Interactive A/B Deck
+# ⚡ Turbo Shrink — Interactive A/B Deck & Complete Methodology
 
-Browse interactive Wipe / Side-by-Side / Blink comparisons, synced slow-motion Temporal DeRoPE video A/B clips, compression & speedup benchmarks, and mechanistic interpretability plots directly in `index.html`.
+Browse **74+ interactive A/B Wipe / Side-by-Side / Blink suites** across **10 DiT model families**, **106 synced slow-motion Temporal DeRoPE video comparisons** (MiniMax-H3 `480p` & native HD `768p`, HyperFlow `14B`, LTX-2.5 `22B` Joint 2× HD), **cross-architecture speedup & compression tables**, **179+ full contact sheets & MI plots**, and the **complete white-box methodology & equations** directly in `index.html`.
+
+Supports direct deep-links from every model card in the **Turbo Shrink** Hugging Face Collection:
+- `#suite=<suite_id>` — jumps directly to an exact A/B Wipe slider (e.g. `#suite=ig46_exp58_sub1mb_4s`)
+- `#tab=t-derope&derope=hd768` — opens the synced slow-motion HD video DeRoPE player
+- `#tab=t-method` — opens the complete Methodology, Story & Equations reference tab
 """
 
 

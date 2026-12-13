@@ -3300,13 +3300,31 @@ body.public-mode .hf-only{display:none!important}
 .vpresets button.on{background:rgba(242,201,76,.16);border-color:var(--pick);color:var(--pick);font-weight:600}
 .vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;background:var(--bg3);border:1px solid var(--grid);border-radius:8px;margin-top:8px}
 .vbar input[type=range]{flex:1;min-width:180px}
+
+/* Methodology & Story tab */
+.mwrap{max-width:1240px;margin:14px auto 0;display:grid;gap:14px}
+.mcard{background:var(--bg2);border:1px solid var(--grid);border-radius:10px;padding:16px 18px}
+.mcard h2{margin:0 0 8px;font-size:17px;color:var(--pick)}
+.mcard h3{margin:14px 0 6px;font-size:14.5px;color:var(--ink)}
+.mcard p{margin:6px 0;color:var(--dim);font-size:13.5px;line-height:1.55}
+.mcard ul{margin:6px 0 6px 18px;padding:0;color:var(--dim);font-size:13.5px;line-height:1.55}
+.mcard li{margin:4px 0}
+.mcard code{background:var(--bg3);border:1px solid var(--grid);border-radius:4px;padding:1px 5px;font:12px ui-monospace,monospace;color:var(--ink)}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:11px;margin-top:10px}
+.mpill{background:var(--bg3);border:1px solid var(--grid);border-radius:9px;padding:11px 13px;display:flex;flex-direction:column;gap:6px}
+.mpill h4{margin:0;font-size:13.5px;color:var(--ink);display:flex;justify-content:space-between;align-items:center;gap:6px}
+.mpill p{margin:0;font-size:12.5px;color:var(--dim);line-height:1.45}
+.mpill .mjumps{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:4px}
+.mpill .mjumps button{font-size:11.5px;padding:3px 9px;border-radius:12px;border-color:rgba(242,201,76,.45);color:var(--pick);background:rgba(242,201,76,.08)}
+.mpill .mjumps button:hover{background:var(--pick);color:#14161a}
+.eqbox{background:#0b0d12;border:1px solid var(--grid);border-left:3px solid var(--pick);border-radius:7px;padding:10px 14px;font:12.5px ui-monospace,monospace;color:#f1f5f9;overflow-x:auto;margin:8px 0}
 </style>
 </head>
 <body>
 <header>
   <div>
-    <h1>Turbo Unclamp &amp; Micro-LoRA Basins — All-Models Interactive A/B Deck</h1>
-    <p class="lede">Browse <b>every model</b> (MOSS-Image, Ideogram 4.6, Z-Image 6.15B, MiniMax-H3 Video, LTX-2.5 22B AV, Pika H3 Flex, MiniMax-H3-Image 4MP/9.44MP, 13B Krea 2, Wan 14B, Qwen-Image) &amp; <b>every experiment class</b> (Speedups, Truth Tables, Basins, 2D Depth, Zero-Hook DeTangle, Unseen OOD).</p>
+    <h1>Turbo Shrink &amp; Micro-LoRA Basins — All-Models Interactive A/B Deck</h1>
+    <p class="lede">Browse <b>every model</b> (Ideogram 4.6, MiniMax-H3 Video &amp; 4MP/9.44MP Image, Pika H3 Flex, MOSS-Image, 13B Krea 2, Z-Image 6.15B, LTX-2.5 22B AV, Qwen-Image 2.1, FLUX.2-Klein-9B, Wan 2.1/2.2 MoE) &amp; <b>every methodology</b> (Sub-1MB Pruning, Single-Scalar M-Unclamp, Quality Grafting, 2D Depth Basins, Zero-Hook DeTangle, Temporal DeRoPE, and 9-Panel Unseen OOD).</p>
   </div>
   <div class="small">
     <span class="kbd">f</span> swap · <span class="kbd">w</span> wipe/sbs/blink · <span class="kbd">space</span> blink · <span class="kbd">1-8</span> seed/corner · <span class="kbd">←/→</span> prompt · <span class="kbd">+/-/0</span> zoom
@@ -3317,8 +3335,9 @@ body.public-mode .hf-only{display:none!important}
   <button class="on" data-tab="t-ab">1. Multi-Model A/B Explorer (<span id="n-suites"></span> Suites)</button>
   <button data-tab="t-derope">2. 🎬 Temporal DeRoPE Video A/B (Synced Slow-Mo!)</button>
   <button data-tab="t-speed">3. ⚡ Speedup &amp; Compression Benchmarks</button>
-  <button data-tab="t-atlas">4. 📊 All Full Sheets, Temporal Strips &amp; 8-Family MI (<span id="n-atlas"></span>)</button>
-  <button data-tab="t-picks" class="hf-only">5. ★ Picks &amp; HF Export (<span id="n-stars">0</span> · <span id="n-hid">0</span> hidden)</button>
+  <button data-tab="t-atlas">4. 📊 All Full Sheets, Temporal Strips &amp; 10-Model MI (<span id="n-atlas"></span>)</button>
+  <button data-tab="t-method">5. 📖 Methodology, Story &amp; Recipes</button>
+  <button data-tab="t-picks" class="hf-only">6. ★ Picks &amp; HF Export (<span id="n-stars">0</span> · <span id="n-hid">0</span> hidden)</button>
 </nav>
 
 <main>
@@ -3335,6 +3354,7 @@ body.public-mode .hf-only{display:none!important}
     <div class="suite-hdr">
       <h3 id="s-title"></h3>
       <span style="display:inline-flex;gap:10px;align-items:center">
+        <button id="btn-copy-link" class="hf-btn" title="Copy direct URL deep-link to this exact A/B suite">🔗 Copy Suite Link</button>
         <button id="btn-hide-suite" class="hf-btn kept hf-only" title="Toggle whether this entire suite is included in your Hugging Face Space export">✓ Keep Suite for HF</button>
         <span class="small"><a id="s-sheet-link" href="#" target="_blank">↗ Open full contact sheet / plot</a></span>
       </span>
@@ -3506,7 +3526,162 @@ body.public-mode .hf-only{display:none!important}
   <div class="grid atlas" id="at-grid"></div>
 </section>
 
-<!-- ==================== TAB 4: STARRED PICKS & HF SPACE EXPORT ==================== -->
+<!-- ==================== TAB 5: METHODOLOGY, STORY & RECIPES ==================== -->
+<section class="tabpane" id="t-method">
+  <div class="mwrap">
+    <div class="mcard">
+      <h2>How a 9 MB SVD Trick Cracked Open Few-Step Diffusion (The Turbo Shrink Story)</h2>
+      <p>This entire research arc started from a single curiosity: why did <b>PotatoForge's</b> blind Rank-1 SVD cut of a <code>1.2 GB</code> MOSS-Image Turbo LoRA down to <code>4.7–9 MB</code> still generate sharp 4-step images with zero retraining? Unpacking that question led to <b>60+ falsifiable experiments across 10 DiT architectures</b> — proving that few-step distillation is not a knowledge bank, it is <b>ultra-low-rank late-block vector-field surgery</b> whose speed and mode collapse share the exact same geometric circuit.</p>
+      <p>Every weight file in the <b>Turbo Shrink</b> Hugging Face Collection (from <code>383 KB</code> sub-1 MB Ideogram 4.6 LoRAs to <code>265–529 KB</code> zero-hook DeTangle basin LoRAs and <code>480p → 9.44 MP</code> resolution-agnostic spatial atlases) comes directly from one of the white-box methods below — with <b>every single claim inspectable at 1:1 pixels</b> across Tabs 1–4.</p>
+    </div>
+
+    <div class="mcard">
+      <h2>The 9 Core Methodologies (Click Any Pill to Jump Straight to Its Live A/B Proof!)</h2>
+      <div class="mgrid">
+        <div class="mpill">
+          <h4>1. Late-Block Rank-1 Pruning ("Plato's Key") <span class="chip winner">478×–2,888× smaller</span></h4>
+          <p>Across <b>all 10 DiT families</b> (MOSS, MiniMax-H3, Pika, Krea 2, Ideogram 4.6, Z-Image, Qwen-Image, Wan 2.1/2.2 MoE, LTX-2.5, FLUX.2-Klein), early blocks stay high-rank/random while late blocks plunge to <b>Effective Rank PR ≈ 1.0–1.8</b> at <code>72%–97%</code> depth. Pruning early blocks + excess rank shrinks <code>1.1–26 GB</code> distillations to <code>0.38–35 MB</code> AND accelerates inference <code>1.3×–2.7×</code>.</p>
+          <div class="mjumps">
+            <button data-jump="ig46_exp58_sub1mb_4s">IG 4.6 820 KB</button>
+            <button data-jump="moss_exp3b_4s_speedup">MOSS 1.83 MB</button>
+            <button data-jump="h3_exp6b_speedup">H3 3.91 MB</button>
+            <button data-jump="krea2_exp39_ood20">Krea 2 9.1 MB</button>
+          </div>
+        </div>
+
+        <div class="mpill">
+          <h4>2. Single-Scalar <code>M</code>-Unclamp (2³ Truth Table) <span class="chip winner">0 Extra NFEs</span></h4>
+          <p>Decomposing the Step-1 AdaLN input into <code>h = S [shift(σ)] + M [spatial mean] + D [spatial dev]</code> (verified <code>rel_L2 = 0.000000</code> exact identity!) proves <b>one single scalar per layer (<code>M</code>)</b> is both necessary and sufficient for 100% of Turbo mode collapse. Dialing <code>M ∈ [0, 0.25]</code> on Step 1 liberates 82% of Teacher diversity with zero retraining &amp; zero extra steps on shift-AdaLN DiTs (MOSS, H3, Pika, Krea 2).</p>
+          <div class="mjumps">
+            <button data-jump="moss_exp4c_truth_table">MOSS 2³ Truth Table</button>
+            <button data-jump="moss_exp17_ood20">MOSS 20-OOD</button>
+            <button data-jump="krea2_q9_live_node">Krea 2 Live Node</button>
+          </div>
+        </div>
+
+        <div class="mpill">
+          <h4>3. Zero-Shift Architecture Boundary &amp; AdaLN Trap <span class="chip reference">NextDiT Physics</span></h4>
+          <p>Zero-shift DiTs (<b>Ideogram 4.6, Z-Image, Qwen-Image 2.1</b>) lack an AdaLN shift vector, so <code>M</code>-unclamp is a theoretical no-op — and on IG 4.6, pruning blindly by Frobenius weight-norm keeps unbalanced <code>adaln_modulation</code> that causes RMSNorm runaway cloning. Keeping <b>24 Rank-1 SwiGLU layers (<code>B22–33 w1+w3</code>, <code>820 KB</code>, zero AdaLN!)</b> CURES cloning &amp; beats the <code>847 MB</code> Full LoRA on 4s speed (<code>1.59s</code>) and Teacher fidelity!</p>
+          <div class="mjumps">
+            <button data-jump="ig46_exp18_9arm">IG 4.6 Falsification</button>
+            <button data-jump="ig46_exp58_sub1mb_4s">Exp 58 820 KB vs AdaLN</button>
+            <button data-jump="zimage_exp42_ood20">Z-Image 6.15B</button>
+          </div>
+        </div>
+
+        <div class="mpill">
+          <h4>4. Step-1 Quality Grafting (4s R1 → 8s R4 / Native Base) <span class="chip winner">Best Daily Driver</span></h4>
+          <p>Run the tiny 4-step micro-LoRA on <b>Step 1 only</b> (the massive secant jump), then drop it or hand off Steps 2–5 to a crisp 8-step R4 LoRA or the untouched Native Base. Faster than Full 4s, beats Full 4s &amp; Full 6s Pika sharpness, eliminates anatomy/text glitches, and coexists seamlessly with Creator Style LoRAs/LoKrs (<code>0%</code> style dilution!).</p>
+          <div class="mjumps">
+            <button data-jump="ig46_exp58_sub1mb_5s_graft">IG 4.6 383/820 KB Graft</button>
+            <button data-jump="ig46_exp31a1_triple_stack">IG 4.6 + Style Triple</button>
+            <button data-jump="h3_exp21_vid_graft">H3 Video 5s Graft</button>
+            <button data-jump="h3_exp38_vid_ood12">H3 12-OOD Video</button>
+          </div>
+        </div>
+
+        <div class="mpill">
+          <h4>5. Counterfactual &amp; Cross-Turbo 2D Depth Basins <span class="chip winner">Active Steering</span></h4>
+          <p>Instead of passive RNG, extract μ-orthogonalized <code>4×4</code> resolution-agnostic spatial subspaces at two separate depth bottlenecks: <b>Early blocks = Camera, Pose &amp; Horizon Layout</b>, <b>Late blocks = Studio Lighting, Wardrobe &amp; Finish</b>. Flipping <code>(±1, ±1, ±1)</code> on a locked seed deterministically visits 8–16 sharp local minima from <code>1024px</code> up to <code>9.44 MP</code> &amp; 22B AV video — zero teacher runs at inference!</p>
+          <div class="mjumps">
+            <button data-jump="krea2_exp16b_2d_grid">Krea 2 4×4 2D Grid</button>
+            <button data-jump="ig46_exp35_ood20">IG 4.6 20-OOD</button>
+            <button data-jump="h3img_exp36_4mp_ood20">H3-Image 4MP</button>
+            <button data-jump="ltx25_exp44b_ood12">LTX-2.5 22B AV</button>
+          </div>
+        </div>
+
+        <div class="mpill">
+          <h4>6. Closed-Form Zero-Hook DeTangle Kohya LoRAs <span class="chip winner">265–529 KB · 0 Hooks!</span></h4>
+          <p>Solve <code>DeTangle</code>'s exact closed-form ridge/null-space problem (target = Step-1 basin shift, null-space = Steps 2–N activations) into <b>plain Kohya FP32 Rank-2 LoRAs</b>. They automatically fire on Step 1 and self-silence <code>5×–80×</code> on Steps 2–N inside vanilla <code>LoraLoader</code> — zero custom nodes! On Pre-Norm DiTs (<b>Qwen 2.1, FLUX.2-Klein</b>), they even beat explicit hooks <code>1.4×–6.6×</code>.</p>
+          <div class="mjumps">
+            <button data-jump="moss_exp7_detangle_265kb">MOSS 265 KB</button>
+            <button data-jump="ig46_exp22c_detangle">IG 4.6 397 KB</button>
+            <button data-jump="qwen21_exp49b_ood20">Qwen 2.1 385 KB</button>
+            <button data-jump="flux2_exp55b_ood20">FLUX.2 481 KB</button>
+          </div>
+        </div>
+
+        <div class="mpill">
+          <h4>7. Three Spectral Adapter Regimes (Turbo vs Anti-Distill vs Style) <span class="chip reference">MI Law</span></h4>
+          <p>On the exact same backbone, <b>Turbo LoRAs</b> collapse late blocks to Rank 1 (<code>PR ≈ 1.2</code>); <b>Anti-Distill Training Adapters</b> lock onto the <b>exact same input detector <code>v1</code></b> (<code>13–31σ</code>) with an <b>orthogonal output <code>u1</code></b> (redirection, not negation!); and <b>Creator Style LoRAs/LoKrs</b> expand late rank up to <code>PR = 896</code> (<code>518×</code> higher) — explaining why Style LoRAs survive 5s Graft untouched.</p>
+          <div class="mjumps">
+            <button data-jump="ig46_exp24b_style">IG 4.6 + Realism LoKr</button>
+            <button data-jump="zimage_exp45b_style_triple_stack">Z-Image + Style</button>
+            <button data-tab-jump="t-atlas">Open MI Plots (Tab 4)</button>
+          </div>
+        </div>
+
+        <div class="mpill">
+          <h4>8. Temporal DeRoPE × Micro-Turbo &amp; Same-Seed Basins <span class="chip winner">22B HD Video</span></h4>
+          <p>Combining micro-pruned <code>21–35 MB</code> Turbo LoRAs, 5s Graft, 14B HyperFlow, and same-seed basins (<code>c0 ↔ c7</code>) with <b>Temporal DeRoPE</b> (adaptive high-jerk frame dilation &amp; recovery) un-smears mid-air cartwheels &amp; sword arcs up to <b>+30.9%</b> in native HD <code>1280×704</code> (MiniMax-H3) and <code>1280×768</code> Joint 2× AV HD in <b>14.8s</b> (LTX-2.5) while preserving <code>0.92×–1.15×</code> basin separation!</p>
+          <div class="mjumps">
+            <button data-derope="hd768">H3 Native HD 768p</button>
+            <button data-derope="ltx25hd">LTX-2.5 2× HD (14.8s)</button>
+            <button data-derope="hfcal">HyperFlow 14B c0/c7</button>
+            <button data-derope="pika3">Pika 21 MB 3-Way</button>
+          </div>
+        </div>
+
+        <div class="mpill">
+          <h4>9. Extreme 2s/3s Curvature Solvers &amp; Native Secant Distillation <span class="chip reference">0.76–1.24 s/img</span></h4>
+          <p>On exact-nested flow-matching schedules (<code>IG 4.6</code>: <code>3s = idx [0,4,8,12]</code>, <code>2s = idx [0,6,12]</code>), EDM log-SNR multistep explodes, warping 2s <code>σ_mid</code> down melts images, while pushing <code>σ_mid</code> UP (<code>0.83→0.888</code>) + <b>Flow Adams–Bashforth</b> + <b>Plato's-Key Circuit Splits</b> eliminates 2s cloning zero-train — and Path 2 distills clean <b>Native IG 4.6</b> <code>2s/3s</code> secant micro-LoRAs directly from IG 4.6's own 12s Teacher.</p>
+          <div class="mjumps">
+            <button data-jump="ig46_exp59_2s_3s_cliff">Exp 59 2s/3s Cliff</button>
+            <button data-jump="ig46_exp60_path1_2s_3s">Exp 60 Path 1 (2s &amp; 3s)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mcard">
+      <h2>Core Mathematical Identities</h2>
+      <h3>A. Exact Step-1 AdaLN Decomposition (<code>Exp 4C</code>, verified <code>rel_L2 = 0.000000</code>)</h3>
+      <div class="eqbox">ΔW_b · AdaLN(x_img) = σ₁ u₁ · ( α_S · v₁ᵀ shift(σ)  +  α_M · v₁ᵀ mean_img(h_inp)  +  α_D · v₁ᵀ (h_inp − mean_img(h_inp)) )
+• α_M = 1.0 → 100% collapsed clones (even when α_S = α_D = 0!)
+• α_M = 0.0..0.25 → diversity liberated on Step 1 with zero extra NFEs and zero retraining!</div>
+      <h3>B. Counterfactual Suppression &amp; Tangent-Manifold Orthogonalization</h3>
+      <div class="eqbox">Δr_{b,t}^{(i)} = r_{b,t}^{turbo}(x_t^{(i)}) − r_{b,t}^{base}(x_t^{(i)})   =   μ_{b,t} (Velocity Engine)  +  Δ̃_{b,t}^{(i)} (Mode Contraction)
+v_k ← v_k − (v_kᵀ μ / ‖μ‖²) μ    (moves tangent to the converged few-step sharpening manifold!)</div>
+      <h3>C. Closed-Form Zero-Hook Self-Gating DeTangle Solve</h3>
+      <div class="eqbox">min_{A}  ‖ (B A) X_{step1} − Y_{basin} ‖_F²  +  λ_null ‖ (B A) X_{steps 2..N} ‖_F²  +  λ_ridge ‖A‖_F²
+→ Exports a 265–529 KB FP32 Rank-2 Kohya .safetensors LoRA that fires on Step 1 &amp; self-silences 5×–80× on Steps 2..N!</div>
+    </div>
+
+    <div class="mcard">
+      <h2>Universal 10-Model Collapse Law &amp; Flagship Unseen OOD Winners</h2>
+      <p class="small">Every number below comes from saved <code>exp*_metrics.json</code> / <code>exp*_summary.json</code> artifacts across <code>2,864+</code> unseen OOD images &amp; AV video clips, eyeball-verified at 1:1 resolution.</p>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>DiT Backbone</th><th>Params / Blks</th><th>Late PR (E@r1)</th><th>Collapse Depth</th><th>Shift AdaLN?</th><th>Flagship Winner &amp; Compression</th><th>Verified Unseen OOD Proof</th></tr></thead>
+          <tbody>
+            <tr><td><b>Ideogram 4.6</b></td><td>9.3B / 34</td><td>1.18–1.21 (92%)</td><td>B26 (79%)</td><td>No (Zero-Shift)</td><td><b>820 KB R1 B22–33 w1+w3 (1,033×)</b> &amp; 383 KB Graft (2,213×)</td><td>Cures TurboTime cloning &amp; fixes <code>OPEE</code> typo; <code>1.59s</code> 4s; <code>5s+2D</code> TOP OOD DINO <code>12.28</code></td></tr>
+            <tr><td><b>MiniMax-H3 Video</b></td><td>22B / 50</td><td>1.00–1.23 (91%)</td><td>B43–44 (88%)</td><td>Yes (3-Mod)</td><td><b>3.91 MB R1 (478×) → 21 MB LX8s R4</b> + 463 KB 0-Hook</td><td>Beats 1.96 GB Full Pika on EVERY OOD12 metric (<code>4.51s</code>, <code>+28%</code> mot); HD <code>768p</code> DeRoPE <code>+30.9%</code></td></tr>
+            <tr><td><b>MiniMax-H3-Image</b></td><td>22B / 50</td><td>Native 6s PDD</td><td>B36–44 (88%)</td><td>Yes</td><td><b>Native 4MP Spatial Basin</b> + 463 KB 0-Hook</td><td><code>4 MP</code> (<code>3.28s</code>) &amp; <code>9.44 MP</code> (<code>8.3s</code>): TOP OOD CLIP <code>29.37</code>, spotless 1:1 crops, <code>+31.5%</code> LumD</td></tr>
+            <tr><td><b>MOSS-Image-SFT</b></td><td>5B / 42</td><td>1.12–1.35 (90%+)</td><td>B34 (81%)</td><td>Yes</td><td><b>1.83 MB R1 M=0.25 (621×)</b> &amp; 5s Graft + 265 KB 0-Hook</td><td><code>0.98s</code> (<code>1.82×</code> faster than 1.13 GB full), recovers <code>82%</code> of 25s Teacher DINO gap (<code>14.09</code>)</td></tr>
+            <tr><td><b>Krea 2 Turbo</b></td><td>13B / 28</td><td>6.8–13.0 (68%)</td><td>B23 (82%)</td><td>Yes</td><td><b>9.1 MB R1 (2,888×)</b> + 529 KB 0-Hook</td><td><b>2.08× OOD DINO</b> (<code>20.93</code> vs <code>10.08</code>) at <code>3.16s</code> with 0 hooks; crisp <code>BOULANGERIE 1924</code></td></tr>
+            <tr><td><b>Z-Image Turbo</b></td><td>6.15B / 30</td><td>adaLN 4.92 (83% B28)</td><td>B28 (97%)</td><td>No (Zero-Shift)</td><td><b>4s + 2D Spatial</b> (<code>1.19s</code>) &amp; 331 KB 0-Hook</td><td>4s beats 8s Full (<code>2.43s</code>) on EVERY OOD metric at HALF runtime; 0-Hook TOP CLIP <code>29.39</code></td></tr>
+            <tr><td><b>LTX-2.5 AV</b></td><td>22B / 48</td><td>117.8 → 17.6 (6.7×)</td><td>B26→47</td><td>Yes (AV)</td><td><b>Pre-Cliff B10/16/22 + Audio Basin</b> (148 KB)</td><td>2× HD <code>1280×768</code> AV DeRoPE in <b>14.8s</b> (<code>10×</code> faster than H3 HD); <code>+6.9%</code> DINO &amp; <code>3.52 dB</code> audio dial</td></tr>
+            <tr><td><b>Qwen-Image 2.1</b></td><td>32-blk int8</td><td>13.2 → 8.8 emp.</td><td>B29–31 (97%)</td><td>No (Pre-Norm)</td><td><b>385 KB 0-Hook</b> &amp; 2D Spatial (<code>0.00s</code>)</td><td>0-Hook BEATS explicit hooks <code>1.4×–6.0×</code> at <code>1K/16:9/2K</code>; fixes <code>BOULANGEERIE</code> typo; TOP CLIP <code>29.81</code></td></tr>
+            <tr><td><b>FLUX.2-Klein-9B</b></td><td>9B (8D+24S)</td><td>Hybrid Dual/Single</td><td>Double+Single</td><td>Pre-Norm</td><td><b>481 KB 0-Hook</b> &amp; 2D Spatial (<code>g=3</code>)</td><td>0-Hook BEATS explicit hooks <code>1.6×–6.6×</code> &amp; TOP CLIP <code>29.83</code>; fixes <code>BOLLANGERIE</code> typo; <code>2K</code> DINO <code>22.07</code></td></tr>
+            <tr><td><b>Wan 2.1 / 2.2 MoE</b></td><td>14B / 40</td><td>1.37–2.80 (75%)</td><td>B28 (72%)</td><td>Yes (High+Low)</td><td>Weight-MI Validated (9th Variant)</td><td>Both High+Low MoE experts collapse @ B28 (matching ReDiverse); shared <code>u1</code> (<code>32σ</code>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="mcard">
+      <h2>ComfyUI Tooling &amp; Attribution</h2>
+      <ul>
+        <li><b>Zero-Hook Drop-In LoRAs</b> (<code>820 KB</code> / <code>383 KB</code> / <code>1.83 MB</code> / <code>265–529 KB</code>): Load in stock ComfyUI <code>LoraLoaderModelOnly</code> — zero custom nodes required!</li>
+        <li><b>Interactive Dials &amp; Live Unclamping</b>: Powered by <code>ComfyUI-MAINodes</code> (<code>MAIDialTurboUnclamp</code>, <code>MAIDialBasinRack</code>, <code>H3JerkOracle</code> / Temporal DeRoPE) &amp; <code>ComfyUI-Dials</code> (ready-to-drop JSON workflows shipped inside every Collection repo).</li>
+        <li><b>Upstream Credits &amp; Inspiration</b>: Inspired by <b>PotatoForge</b> (mini-turbo SVD truncation) and built atop community distillations by <b>akhaliq</b>, <b>lodestones</b>, <b>lvladikov</b>, <b>LightX2V</b>, <b>Pika Labs</b>, <b>Ideogram</b>, <b>MiniMax</b>, <b>Krea</b>, <b>Tongyi-MAI / Alibaba</b>, <b>Lightricks</b>, and <b>Black Forest Labs</b>. All pruned derivatives inherit their respective upstream base/adapter licenses.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== TAB 6: STARRED PICKS & HF SPACE EXPORT ==================== -->
 <section class="tabpane" id="t-picks">
   <h2>Hugging Face Static Space Curation (Filter Out Oops/Off-Scope Items Before Publishing)</h2>
   <p class="small">Click <b>✓ Keep / ✕ Hide</b> on any suite, arm card, or Tab 4 figure — selections persist in <code>localStorage</code>. Then download <code>hf_curation.json</code> and run <code>export_hf_space.py --curation hf_curation.json</code> to stage a clean public Static Space bundle!</p>
@@ -3700,6 +3875,7 @@ function loadSuite(suiteId){
   renderSuiteStage();
   renderSuiteTable();
   renderSuiteCards();
+  syncHash();
 }
 
 function renderSuiteStage(){
@@ -4072,14 +4248,60 @@ function renderPicks(){
   $("#picks").value = lines.length ? lines.join("\n") : "(no stars yet — click ★ on any model/arm/experiment across Tabs 1 & 3)";
 }
 
-// ==================== NAVIGATION & INIT ====================
+// ==================== NAVIGATION, URL DEEP-LINKING & INIT ====================
 let activeTab = "t-ab";
+let _suppressHash = false;
+function syncHash(){
+  if(_suppressHash) return;
+  const p = new URLSearchParams();
+  if(activeTab !== "t-ab") p.set("tab", activeTab);
+  if(activeTab === "t-ab" && curSuite) p.set("suite", curSuite.id);
+  const h = p.toString() ? "#" + p.toString() : "";
+  if(location.hash !== h){ try{ history.replaceState(null, "", h || location.pathname + location.search); }catch(e){} }
+}
 function switchTab(tid){
   activeTab = tid;
   $$("#navtabs button").forEach(b => b.classList.toggle("on", b.dataset.tab===tid));
   $$(".tabpane").forEach(p => p.classList.toggle("on", p.id===tid));
+  syncHash();
+}
+function jumpToSuite(sid){
+  const s = M.suites.find(x => x.id===sid);
+  if(!s) return false;
+  selModel = "All Models"; selClass = "All Classes";
+  $("#model-sel").value = selModel;
+  populateSuiteDropdown(sid);
+  switchTab("t-ab");
+  window.scrollTo({top:0,behavior:"smooth"});
+  return true;
+}
+function applyHash(){
+  const raw = (location.hash || "").replace(/^#/, "");
+  if(!raw) return;
+  const p = new URLSearchParams(raw);
+  const tab = p.get("tab"), sid = p.get("suite"), mdl = p.get("model"), drp = p.get("derope");
+  _suppressHash = true;
+  if(sid && M.suites.some(s => s.id===sid)){
+    jumpToSuite(sid);
+  } else if(mdl && M.models.includes(mdl)){
+    selModel = mdl; selClass = "All Classes"; $("#model-sel").value = mdl; populateSuiteDropdown(); switchTab("t-ab");
+  } else if(drp && DR){
+    switchTab("t-derope"); drApplyPreset(drp);
+  } else if(tab && $(`#${tab}`)){
+    switchTab(tab);
+  }
+  _suppressHash = false;
 }
 $$("#navtabs button").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+if($("#btn-copy-link")) $("#btn-copy-link").onclick = () => {
+  const url = `${location.origin}${location.pathname}#suite=${encodeURIComponent(curSuite.id)}`;
+  navigator.clipboard.writeText(url).catch(()=>{});
+  const b = $("#btn-copy-link"); b.textContent = "✓ Link Copied!"; setTimeout(() => b.textContent = "🔗 Copy Suite Link", 1500);
+};
+$$("[data-jump]").forEach(b => b.onclick = () => jumpToSuite(b.dataset.jump));
+$$("[data-tab-jump]").forEach(b => b.onclick = () => { switchTab(b.dataset.tabJump); window.scrollTo({top:0,behavior:"smooth"}); });
+$$("[data-derope]").forEach(b => b.onclick = () => { switchTab("t-derope"); if(DR) drApplyPreset(b.dataset.derope); window.scrollTo({top:0,behavior:"smooth"}); });
+window.addEventListener("hashchange", applyHash);
 
 $("#n-suites").textContent = M.suites.length;
 $("#n-atlas").textContent = M.atlas_rows.length;
@@ -4170,6 +4392,7 @@ renderSpeedTable();
 renderAtlasStage();
 renderAtlasGrid();
 renderPicks();
+applyHash();
 </script>
 </body>
 </html>

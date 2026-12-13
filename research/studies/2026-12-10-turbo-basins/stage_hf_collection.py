@@ -1,0 +1,1064 @@
+#!/usr/bin/env python3
+"""Stage the complete 'Turbo Shrink' Hugging Face Collection locally (ZERO automatic upload!).
+
+Creates a self-contained local staging tree under `$DETANGLE_TURBO_OUT/hf_collection_staging/` containing:
+  1. `space-turbo-shrink/` — Full Hugging Face Static Space (`sdk: static`) with ALL methodologies,
+     interactive A/B Wipe sliders, synced slow-mo video DeRoPE, speedup tables, MI plots, and the
+     embedded Tab 5 Methodology & Story guide (honors `--curation hf_curation.json` if provided).
+  2. Eight per-family Model Repos (all sharing the unified Turbo Shrink Collection Card banner,
+     deep-links directly into the Interactive Space `#suite=...`, complete `METHODOLOGY.md`,
+     file-by-file ComfyUI recipes, upstream attribution, and verified ComfyUI-Dials JSON workflows):
+       - ideogram-4.6-turbo-shrink
+       - minimax-h3-turbo-shrink
+       - moss-image-turbo-shrink
+       - krea-2-turbo-shrink
+       - z-image-turbo-shrink
+       - ltx-2.5-turbo-shrink
+       - qwen-image-2.1-turbo-shrink
+       - flux2-klein-9b-turbo-shrink
+  3. `COLLECTION_OVERVIEW.md` & `UPLOAD_COMMANDS.sh` (dry-run commands ready whenever you approve!).
+
+Usage:
+  DETANGLE_COMFYUI=/path/to/ComfyUI \\
+  DETANGLE_MODELS_ROOT=/path/to/comfyui/models \\
+  DETANGLE_TURBO_OUT=/path/to/detangle-turbo-basins \\
+  python stage_hf_collection.py --namespace matlod --hardlink
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from moss_turbo_pipe import env_path
+
+STUDY_DIR = Path(__file__).resolve().parent
+
+
+def dials_examples_dir() -> Path:
+    return env_path("DETANGLE_COMFYUI") / "custom_nodes/ComfyUI-Dials/examples/dials"
+
+
+@dataclass
+class FileSpec:
+    rel_dst: str
+    src: Path
+    note: str
+    recipe: str
+    star: bool = False
+    optional: bool = False
+
+
+@dataclass
+class RepoSpec:
+    slug: str
+    title: str
+    family_short: str
+    base_model_label: str
+    pipeline_tag: str
+    tags: list[str]
+    eyeballed_pick: str
+    deep_links: list[tuple[str, str]]  # (label, hash_fragment)
+    summary_bullets: list[str]
+    upstream_credits: str
+    files: list[FileSpec] = field(default_factory=list)
+    workflows: list[str] = field(default_factory=list)
+
+
+def fmt_size(nbytes: int) -> str:
+    if nbytes >= 1_000_000:
+        return f"{nbytes / 1_000_000:.2f} MB"
+    return f"{nbytes / 1_000:.1f} KB"
+
+
+def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
+    loras = models_root / "loras"
+    basins = loras / "dials" / "basins"
+    moss_loras = loras / "moss_image"
+
+    return [
+        RepoSpec(
+            slug="ideogram-4.6-turbo-shrink",
+            title="Ideogram 4.6 — Turbo Shrink (Sub-1 MB LoRAs, Native 2s/3s & Zero-Hook Basins)",
+            family_short="Ideogram 4.6 (`9.3B` Zero-Shift)",
+            base_model_label="Ideogram 4.6 (`9.3B` Zero-Shift NextDiT)",
+            pipeline_tag="text-to-image",
+            tags=["lora", "comfyui", "turbo-shrink", "detangle", "ideogram-4.6", "sub-1mb"],
+            eyeballed_pick="`820 KB` `B22–33 w1+w3` R1 (`1,033×` smaller — cures cloning & fixes `OPEE` typo!) & `383 KB` `B24–33 AdaLN` 5s Native Graft (`2,213×`)",
+            deep_links=[
+                ("Sub-1 MB 4s Pure A/B Wipe (Exp 58A)", "#suite=ig46_exp58_sub1mb_4s"),
+                ("Sub-1 MB 5s Native Graft A/B Wipe (Exp 58B)", "#suite=ig46_exp58_sub1mb_5s_graft"),
+                ("20 Unseen OOD Prompts Pareto (Exp 35)", "#suite=ig46_exp35_ood20"),
+                ("Zero-Hook 397 KB DeTangle Basins (Exp 22C)", "#suite=ig46_exp22c_detangle"),
+                ("Extreme 2s/3s Path 1 Curvature Solvers (Exp 60)", "#suite=ig46_exp60_path1_2s_3s"),
+                ("Creator Style Triple-Stack (Exp 31A)", "#suite=ig46_exp31a1_triple_stack"),
+            ],
+            summary_bullets=[
+                "**Sub-1 MB Breakthrough (`Exp 58`):** Weight-norm MI ranked `adaln_modulation` `4×–20×` above SwiGLU, *yet* unbalanced `adaln` causes RMSNorm gain cloning on 4s Pure! Dropping `adaln` and keeping **24 Rank-1 SwiGLU layers (`B22–33 w1+w3`, `819.6 KB`, `1,033×` smaller than `846.8 MB` Full)** hits `12/12` spotless renders in `1.59s` (`2.70×` faster), **cures `TurboTime`'s headless beach-clone bug**, fixes `Native 4s`'s `OPEE 1244H` typo to crisp `OPEN 24H / FLAT WHITE $4.50`, and scores `#1` closest to 12s Teacher (`vsTea 14.53` 4s / `10.24` 5s Graft)!",
+                "**Sub-400 KB Step-1 Graft (`382.6 KB`, `2,213×` smaller!):** Confining `B24–33 Pure AdaLN` (`10` Rank-1 layers) strictly to Step 1 of a `5s Native Graft` (`1.92s`) eliminates all cloning (`12/12` spotless, `CLIP 29.20 > 12s Native 28.97`, `lap 17.44` vs `17.47`).",
+                "**Zero-Hook 397 KB DeTangle Basins (`Exp 22C, 31B`):** Plain FP32 Kohya LoRAs (`SNR -> 80.4×` late-step silencing), zero custom nodes, `0/8` beach duplicates, scaling cleanly to `16:9` & `2K` (`6.36s`).",
+                "**2D Orthogonal Depth Basins + Creator Style Coexistence (`Exp 24B, 31A, 35`):** `5s Graft + 2D Spatial` hits TOP 20-OOD `DINO 12.28` & `LumD +18%` (`2.30s`), and stacks with Realism LoKr / Vintage R32 with zero style dilution.",
+            ],
+            upstream_credits="Pruned from `TurboTime` (`Ideogram 4.0/4.6` Rank-128 LoRA) and evaluated on Ideogram 4.6 (`9.3B` Zero-Shift NextDiT). Native `2s/3s` secant LoRAs (`Exp 61`, when present) are distilled directly from Ideogram 4.6's own 12-step Native Teacher with zero external Turbo weights.",
+            files=[
+                FileSpec(
+                    "sub1mb/ideogram_4_6_turbo_sub1mb_B22_33_w1w3_r1_820kb_bf16.safetensors",
+                    loras / "ig4/minimal_r1/ideogram_4_6_turbo_sub1mb_B22_33_w1w3_r1_820kb_bf16.safetensors",
+                    "★ #1 Eyeballed Sub-1 MB Winner (`1,033×` smaller than `847 MB`). 24 Rank-1 SwiGLU layers, ZERO AdaLN. Cures cloning + fixes `OPEE` typo (`1.59s` 4s / `2.06s` 5s Graft, `#1 vsTea 10.24`).",
+                    "Stock `LoraLoaderModelOnly` @ `1.0` for 4s Pure (`euler` / `ideogram4_sigmas`, CFG 1.0), OR Step 1 only for `5s Native Graft`!",
+                    star=True,
+                ),
+                FileSpec(
+                    "sub1mb/ideogram_4_6_turbo_sub1mb_B24_33_adaln_r1_383kb_bf16.safetensors",
+                    loras / "ig4/minimal_r1/ideogram_4_6_turbo_sub1mb_B24_33_adaln_r1_383kb_bf16.safetensors",
+                    "★ #1 Sub-400 KB Winner (`2,213×` smaller!). 10 Rank-1 AdaLN layers. **Use on Step 1 ONLY (`5s Native Graft`)** — `1.92s`, `12/12` spotless, exact 12s sharpness!",
+                    "`MAIDialTurboUnclamp` (`graft_lora=(native_base)`, Step 1 only, 5 steps) or ComfyUI `HookKeyframe` sigma-gated to Step 1.",
+                    star=True,
+                ),
+                FileSpec(
+                    "native_2s_3s/ig46_native_3s_sub1mb_w1w3_r1_bf16.safetensors",
+                    loras / "ig4/minimal_r1/ig46_native_3s_sub1mb_w1w3_r1_bf16.safetensors",
+                    "★ Native IG 4.6 3-Step Secant Micro-LoRA (`Exp 61`, distilled from IG 4.6's OWN 12s Teacher — zero TurboTime!). `B22–33 w1+w3` Rank 1.",
+                    "Stock `LoraLoaderModelOnly` @ `1.0`, 3 steps `ideogram4_sigmas` (`[0.9999, 0.9286, 0.6519, 0.0]`), CFG 1.0.",
+                    star=True,
+                    optional=True,
+                ),
+                FileSpec(
+                    "native_2s_3s/ig46_native_3s_plato_ffn_r2_bf16.safetensors",
+                    loras / "ig4/minimal_r1/ig46_native_3s_plato_ffn_r2_bf16.safetensors",
+                    "★ Native IG 4.6 3-Step Plato's-Key FFN Rank-2 Secant LoRA (`Exp 61`, `B17–33 w1+w2+w3`, distilled from 12s Native Teacher).",
+                    "Stock `LoraLoaderModelOnly` @ `1.0`, 3 steps `ideogram4_sigmas`, CFG 1.0.",
+                    star=True,
+                    optional=True,
+                ),
+                FileSpec(
+                    "native_2s_3s/ig46_native_2s_plato_ffn_r2_bf16.safetensors",
+                    loras / "ig4/minimal_r1/ig46_native_2s_plato_ffn_r2_bf16.safetensors",
+                    "Native IG 4.6 2-Step Upper-Manifold Secant LoRA (`Exp 61`, exact nested `[0.9999, 0.8880, 0.0]`).",
+                    "Stock `LoraLoaderModelOnly` @ `1.0`, 2 steps `[0.9999, 0.8880, 0.0]`, CFG 1.0.",
+                    optional=True,
+                ),
+                FileSpec(
+                    "native_2s_3s/ig46_native_2s_split_s1_r2_bf16.safetensors",
+                    loras / "ig4/minimal_r1/ig46_native_2s_split_s1_r2_bf16.safetensors",
+                    "Native IG 4.6 2-Step Split Stage-1 LoRA (`Exp 61`, Step 1 `0.9999 -> 0.8880`). Pair with `split_s2`.",
+                    "Gated to Step 1 (`sigma > 0.90`) of 2-step schedule `[0.9999, 0.8880, 0.0]`.",
+                    optional=True,
+                ),
+                FileSpec(
+                    "native_2s_3s/ig46_native_2s_split_s2_r2_bf16.safetensors",
+                    loras / "ig4/minimal_r1/ig46_native_2s_split_s2_r2_bf16.safetensors",
+                    "Native IG 4.6 2-Step Split Stage-2 LoRA (`Exp 61`, Step 2 `0.8880 -> 0.0`, conditioned on Stage-1 output).",
+                    "Gated to Step 2 (`sigma <= 0.90`) of 2-step schedule `[0.9999, 0.8880, 0.0]`.",
+                    optional=True,
+                ),
+                FileSpec(
+                    "micro_turbo/ideogram_4_6_turbotime_transfer_r1_all_bf16.safetensors",
+                    loras / "ig4/minimal_r1/ideogram_4_6_turbotime_transfer_r1_all_bf16.safetensors",
+                    "Full-depth Rank-1 BF16 TurboTime (`128×` smaller, `2.02×` faster than `847 MB`).",
+                    "Stock `LoraLoaderModelOnly` @ `1.0` (4 steps or Step-1 `5s Native Graft`).",
+                ),
+                FileSpec(
+                    "micro_turbo/ideogram_4_6_turbotime_transfer_r4_all_bf16.safetensors",
+                    loras / "ig4/minimal_r1/ideogram_4_6_turbotime_transfer_r4_all_bf16.safetensors",
+                    "Full-depth Rank-4 BF16 TurboTime (`32×` smaller, `2.04×` faster, `Exp 18/35` `5s Native Graft` reference).",
+                    "Stock `LoraLoaderModelOnly` @ `1.0` (4s or Step-1 `5s Native Graft`).",
+                    star=True,
+                ),
+                FileSpec(
+                    "micro_turbo/ideogram_4_turbotime_r4_B17_33_bf16.safetensors",
+                    loras / "ig4/minimal_r1/ideogram_4_turbotime_r4_B17_33_bf16.safetensors",
+                    "Late-half `B17–33` Rank-4 BF16 ablation (`Exp 18`).",
+                    "Stock `LoraLoaderModelOnly` @ `1.0`.",
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/ig46_detangle_basin_1_r2_fp32.safetensors",
+                    loras / "ig4/basin_loras/ig46_detangle_basin_1_r2_fp32.safetensors",
+                    "★ Zero-Hook DeTangle Basin 1 (`SNR -> 80.4×` late-step quiet!). Flip strength `-1.0 / +1.0`.",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5` (ZERO custom hooks!).",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/ig46_detangle_basin_2_r2_fp32.safetensors",
+                    loras / "ig4/basin_loras/ig46_detangle_basin_2_r2_fp32.safetensors",
+                    "★ Zero-Hook DeTangle Basin 2 (orthogonal to Basin 1 & 3).",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5` (combine signs `±, ±, ±` for 8 basins!).",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/ig46_detangle_basin_3_r2_fp32.safetensors",
+                    loras / "ig4/basin_loras/ig46_detangle_basin_3_r2_fp32.safetensors",
+                    "★ Zero-Hook DeTangle Basin 3.",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "dials_basins/ig46_early_spatial_counterfactual.basin.safetensors",
+                    basins / "ig46_early_spatial_counterfactual.basin.safetensors",
+                    "★ Early-Depth `4×4` Spatial Basin Atlas (`B04+05+08`) — steers global camera, framing & coastline (`1024px → 2K`).",
+                    "`MAIDialBasinRack` (`space=spatial`, `strength=1.2`, `gate_steps=1`).",
+                    star=True,
+                ),
+                FileSpec(
+                    "dials_basins/ig46_late_style_counterfactual.basin.safetensors",
+                    basins / "ig46_late_style_counterfactual.basin.safetensors",
+                    "Late-Depth Style/Lighting Basin Atlas (`B25–28`) — stack after Early for 2D Camera × Lighting grids!",
+                    "`MAIDialBasinRack` (`strength=1.2`, `gate_steps=1`).",
+                ),
+            ],
+            workflows=["dials_ig46_native_graft_5s_basins.json", "dials_ig46_native_graft_5s_basins_api.json"],
+        ),
+        RepoSpec(
+            slug="minimax-h3-turbo-shrink",
+            title="MiniMax-H3 — Turbo Shrink (22B Video, Pika Flex, HyperFlow 14B & 4MP/9.44MP Image)",
+            family_short="MiniMax-H3 (`22B` Video + Image)",
+            base_model_label="MiniMax-H3 (`22B` 50-Block AV Video & Native 6s PDD Image)",
+            pipeline_tag="text-to-video",
+            tags=["lora", "comfyui", "turbo-shrink", "detangle", "minimax-h3", "video", "derope"],
+            eyeballed_pick="`3.91 MB` R1 `B28–49` (`478×` smaller!), `22.4 MB` Pika Flex R4 (`91×`, `+30.9%` HD `768p` DeRoPE un-smear!), & `463 KB` Zero-Hook LoRAs (`480p` → `9.44 MP`!)",
+            deep_links=[
+                ("Synced Slow-Mo Native HD 768p DeRoPE Video Player", "#tab=t-derope&derope=hd768"),
+                ("Synced 3-Way Pika 21 MB DeRoPE Video Player", "#tab=t-derope&derope=pika3"),
+                ("Synced HyperFlow 14B Calibrated c0/c7 Video Player", "#tab=t-derope&derope=hfcal"),
+                ("H3 22B Video 12-Unseen OOD Pareto (Exp 38)", "#suite=h3_exp38_vid_ood12"),
+                ("H3 5-Step Quality Graft Showdown (Exp 21)", "#suite=h3_exp21_vid_graft"),
+                ("H3-Image Native 4MP 20-Unseen OOD Pareto (Exp 36)", "#suite=h3img_exp36_4mp_ood20"),
+                ("H3-Image 9.44 MP Spotless 1:1 Crops (Exp 46B)", "#suite=h3img_exp46b_9mp_calibrated"),
+            ],
+            summary_bullets=[
+                "**99.8% Late-Block Rank-1 Collapse (`Exp 6`):** Six of eight `1.87 GB` MiniMax-H3 Turbo LoRAs hit literal `PR = 1.00` past `B26` with zero-sampling AdaLN kick peaking at `B43–44` (matching ReDiverse's `B45` to within 1 block!). Pruning `ref2v_4s` to `B28–49` R1 shrinks **`1,866 MB → 3.94 MB` (`478×`)** and runs `1.66×` faster.",
+                "**Pika Flex `1,956 MB → 22.4 MB` (`91×`) & Native HD `768p` DeRoPE (`Exp 8, 33, 34C`):** `pika_h3_flex_fl2va_r4_B20_49_bf16` beats the `1.96 GB` full checkpoint on motion & diversity (`1.44×` faster) and hits **`+30.9%` peak burst un-smearing** in Native HD `1280×704` (`768p`) Temporal DeRoPE!",
+                "**One `463 KB` Zero-Hook DeTangle Trio Transfers Across 4 Distillation Paradigms (`Exp 10, 25C, 30, 41A`):** Compiled once on LightX2V (`53.6×` late-step quiet), the exact same `463 KB` LoRAs transfer zero-shot to FastVideo VSA, FastH3 8s v2, AND remapped HyperFlow 14B (`47`-blk) — executing a full inverted mid-air cartwheel under a Torii gate in `50.5s`!",
+                "**Native `4 MP` & `9.44 MP` H3-Image (`Exp 26, 28, 36, 41B, 46B`):** `h3img_4mp_native_b36_40_44` (`space=spatial`, `s=1.2–1.6`) kills `100%` of `c0` stippling at `9.44 MP` (`8.05s`), while `h3img_4mp_detangle_basin_{1..3}` (`463 KB` 0-hook) hits **TOP `4 MP` OOD CLIP `29.37`** & `100%` spotless `1:1` crops across all 6 unseen `9.44 MP` scenes!",
+            ],
+            upstream_credits="Pruned from MiniMax-H3 LightX2V (`4s`/`8s`) and Pika H3 Flex (`fl2va`) LoRAs on MiniMax-H3 (`22B` Video & Native 6s PDD Image). Temporal DeRoPE pipelines built on `ComfyUI-MAINodes` Motion Lab.",
+            files=[
+                FileSpec(
+                    "micro_turbo/minimax_h3_ref2v_4step_r1_B28_49_bf16.safetensors",
+                    loras / "minimax_h3-lightx2v/minimal_r1/minimax_h3_ref2v_4step_r1_B28_49_bf16.safetensors",
+                    "★ `478×` smaller (`1,866 MB → 4.13 MB` BF16)! Late-block `B28–49` R1 4-step engine (`1.66×` faster live video, ideal Step 1–2 driver for `5s Graft`!).",
+                    "`MAIDialTurboUnclamp` (`mean_clamp=0.0`, `gate_steps=2`, `shift_video=12.0`) or stock `LoraLoaderModelOnly` @ `1.0`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "micro_turbo/minimax_h3_ref2v_4step_r1_B28_49_fp32.safetensors",
+                    loras / "minimax_h3-lightx2v/minimal_r1/minimax_h3_ref2v_4step_r1_B28_49_fp32.safetensors",
+                    "FP32 precision twin (`8.23 MB`) of the `B28–49` R1 4-step H3 engine.",
+                    "`MAIDialTurboUnclamp` or stock `LoraLoaderModelOnly` @ `1.0`.",
+                ),
+                FileSpec(
+                    "micro_turbo/pika_h3_flex_fl2va_r4_B20_49_bf16.safetensors",
+                    loras / "minimax_h3-lightx2v/minimal_r1/pika_h3_flex_fl2va_r4_B20_49_bf16.safetensors",
+                    "★ `91×` smaller (`1,956 MB → 22.4 MB` BF16)! Matches Pika Flex's spectral rank (`B20–49` R4), `1.44×` faster, `+30.9%` HD `768p` DeRoPE un-smear!",
+                    "Stock `LoraLoaderModelOnly` @ `1.0` (6s Pika / DeRoPE P2 zero-hook!) or `MAIDialTurboUnclamp` (`mean_clamp=0`, `gate_steps=2`).",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/h3_detangle_basin_1_r2_fp32.safetensors",
+                    loras / "minimax_h3-lightx2v/basin_loras/h3_detangle_basin_1_r2_fp32.safetensors",
+                    "★ Zero-Hook H3 Video DeTangle Basin 1 (`53.6×` late-step quiet! 0-shot transfers across LightX2V, FastVideo VSA, HyperFlow 14B, FastH3 8s!).",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5` (use `±0.8..1.1` on HyperFlow 14B!).",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/h3_detangle_basin_2_r2_fp32.safetensors",
+                    loras / "minimax_h3-lightx2v/basin_loras/h3_detangle_basin_2_r2_fp32.safetensors",
+                    "★ Zero-Hook H3 Video DeTangle Basin 2.",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/h3_detangle_basin_3_r2_fp32.safetensors",
+                    loras / "minimax_h3-lightx2v/basin_loras/h3_detangle_basin_3_r2_fp32.safetensors",
+                    "★ Zero-Hook H3 Video DeTangle Basin 3.",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/h3img_4mp_detangle_basin_1_r2_fp32.safetensors",
+                    loras / "minimax_h3/basin_loras/h3img_4mp_detangle_basin_1_r2_fp32.safetensors",
+                    "★ Zero-Hook H3-Image Native `4 MP` / `9.44 MP` DeTangle Basin 1 (TOP OOD CLIP `29.37`, `100%` spotless `1:1` crops!).",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5` on `MiniMax-H3-Image` (`2048×2048` or `3072×3072`).",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/h3img_4mp_detangle_basin_2_r2_fp32.safetensors",
+                    loras / "minimax_h3/basin_loras/h3img_4mp_detangle_basin_2_r2_fp32.safetensors",
+                    "★ Zero-Hook H3-Image Native `4 MP` / `9.44 MP` DeTangle Basin 2.",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/h3img_4mp_detangle_basin_3_r2_fp32.safetensors",
+                    loras / "minimax_h3/basin_loras/h3img_4mp_detangle_basin_3_r2_fp32.safetensors",
+                    "★ Zero-Hook H3-Image Native `4 MP` / `9.44 MP` DeTangle Basin 3.",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "dials_basins/h3_b36_40_44_cross_turbo_pca.basin.safetensors",
+                    basins / "h3_b36_40_44_cross_turbo_pca.basin.safetensors",
+                    "★ Cross-Turbo PCA Video Basin Atlas (`B36+40+44`, zero base rollouts! Survives Temporal DeRoPE `0.92×–1.17×`).",
+                    "`MAIDialBasinRack` (`strength=2.0–2.5`, `gate_steps=2`).",
+                    star=True,
+                ),
+                FileSpec(
+                    "dials_basins/h3_early_spatial_counterfactual.basin.safetensors",
+                    basins / "h3_early_spatial_counterfactual.basin.safetensors",
+                    "Early-Depth Video Camera/Framing Spatial Atlas (`B23+27+28`) — stack before `B36+40+44` for 2D Video grids!",
+                    "`MAIDialBasinRack` (`space=spatial`, `strength=1.25`, `gate_steps=2`).",
+                ),
+                FileSpec(
+                    "dials_basins/h3_b44_cross_turbo_pca.basin.safetensors",
+                    basins / "h3_b44_cross_turbo_pca.basin.safetensors",
+                    "Single-Block `B44` Cross-Turbo PCA Basin Atlas (`2.19 MB`).",
+                    "`MAIDialBasinRack` (`strength=2.5`, `gate_steps=2`).",
+                ),
+                FileSpec(
+                    "dials_basins/h3_b33_37_41_hyperflow_remapped.basin.safetensors",
+                    basins / "h3_b33_37_41_hyperflow_remapped.basin.safetensors",
+                    "Block-remapped `B33+37+41` Basin Atlas for 47-block pruned **HyperFlow 14B** (`3.61×` DINO!).",
+                    "`MAIDialBasinRack` (`strength=1.2–2.0`, `gate_steps=2`) on HyperFlow 14B.",
+                ),
+                FileSpec(
+                    "dials_basins/h3img_4mp_native_b36_40_44.basin.safetensors",
+                    basins / "h3img_4mp_native_b36_40_44.basin.safetensors",
+                    "★ Native `4 MP` / `9.44 MP` H3-Image Spatial Basin Atlas (**use `space=spatial`** — kills `100%` of `c0` stippling!).",
+                    "`MAIDialBasinRack` (`space=spatial`, `strength=1.2–1.6`, `gate_steps=2`) on `MiniMax-H3-Image`.",
+                    star=True,
+                ),
+            ],
+            workflows=[
+                "dials_h3_turbo_unclamp_video_basins.json",
+                "dials_h3_turbo_unclamp_video_basins_api.json",
+                "dials_h3_image_4mp_9mp_basins.json",
+                "dials_h3_image_4mp_9mp_basins_api.json",
+            ],
+        ),
+        RepoSpec(
+            slug="moss-image-turbo-shrink",
+            title="MOSS-Image-SFT — Turbo Shrink (1.83 MB Micro-Turbo, Single-Scalar M-Unclamp & 265 KB Basins)",
+            family_short="MOSS-Image (`5B` DiT)",
+            base_model_label="MOSS-Image-SFT / MOSS-Image-SFT-DeBand (`5B` 42-Block DiT)",
+            pipeline_tag="text-to-image",
+            tags=["lora", "comfyui", "turbo-shrink", "detangle", "moss-image", "micro-lora"],
+            eyeballed_pick="`1.91 MB` (`1.83 MiB`) `B25–41` R1 + `M=0.25` (`621×` smaller, `0.98s`, recovers `82%` of 25s Teacher DINO!) & `265 KB` Zero-Hook DeTangle Basins",
+            deep_links=[
+                ("20 Unseen OOD Prompts Pareto (Exp 17)", "#suite=moss_exp17_ood20"),
+                ("2³ Exact Boolean AdaLN Truth Table (Exp 4C)", "#suite=moss_exp4c_truth_table"),
+                ("1.83 MB Pruning & FFN-Only Causality (Exp 3B)", "#suite=moss_exp3b_4s_speedup"),
+                ("265 KB Zero-Hook DeTangle Basins (Exp 7)", "#suite=moss_exp7_detangle_265kb"),
+                ("89-Word Sunset Beach Woman Showdown", "#suite=moss_beach_8arm"),
+            ],
+            summary_bullets=[
+                "**Where the Whole Arc Started (`Exp 0–4C`):** Inspired by PotatoForge's Rank-1 SVD cut (`1.2 GB → 4.7 MB`), pruning `B00–24` shrinks akhaliq's `1,134 MB` 4-step LoRA down to **`1.83 MiB` (`1.91 MB`, `621×` smaller)** while proving late FFN (`1.06 MB`) is the entire 4-step engine (`Attention-only` melts to mush!).",
+                "**The Exact Single-Scalar `M`-Unclamp Discovery (`Exp 4C`):** Complete `2³ = 8` AdaLN truth table (`rel_L2 = 0.000000` exact identity) proves ONE scalar per layer (`M = v1ᵀ mean(h_inp)`) is necessary and sufficient for 100% of Turbo mode collapse. Dialing `M = 0.25` on `1.83 MiB` R1 runs in **`0.98s` (`1.82×` faster than `1.13 GB` full)** and recovers **`82%` of the 25-step Teacher DINO gap** across 20 unseen OOD prompts (`CLIP 30.04` vs `30.06`, `Δ-0.02`)!",
+                "**Zero-Hook `265 KB` DeTangle Basins (`Exp 7`):** First proof of closed-form Step-1 self-gating Kohya LoRAs (`10.3×` quieter on Steps 2–4, zero hooks, eliminates double-chalkboard ghosting).",
+            ],
+            upstream_credits="Pruned from `akhaliq` 4-step & `lodestones` 8-step DMD/DMD2 MOSS-Image-SFT Turbo LoRAs (building on PotatoForge's Mini Turbo insight and `MOSS-Image-SFT-DeBand` block analysis).",
+            files=[
+                FileSpec(
+                    "micro_turbo/moss_sft_4step_akhaliq_r1_B25_41_bf16.safetensors",
+                    moss_loras / "minimal_r1/moss_sft_4step_akhaliq_r1_B25_41_bf16.safetensors",
+                    "★ #1 MOSS Daily Driver (`621×` smaller than `1,134 MB`!). `0.98 s/img` (`1.82×` faster) + `82%` Teacher diversity with `M=0.25`!",
+                    "`MAIDialTurboUnclamp` (`mean_clamp=0.25`, `gate_steps=1`, 4 steps) or stock `LoraLoaderModelOnly` @ `1.0`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "micro_turbo/moss_sft_4step_akhaliq_r1_B25_41_ffn_only_bf16.safetensors",
+                    moss_loras / "minimal_r1/moss_sft_4step_akhaliq_r1_B25_41_ffn_only_bf16.safetensors",
+                    "`1.06 MB` FFN-Only Causal Proof (`Exp 3B`) — crisp 4-step renders + ~2× native diversity with ZERO attention weights!",
+                    "Stock `LoraLoaderModelOnly` @ `1.0` (4 steps, CFG 1.0).",
+                ),
+                FileSpec(
+                    "micro_turbo/moss_sft_4step_akhaliq_r1_B21_41_fp32.safetensors",
+                    moss_loras / "minimal_r1/moss_sft_4step_akhaliq_r1_B21_41_fp32.safetensors",
+                    "FP32 `B21–41` Rank-1 (`4.69 MB`, `254×` smaller) — ideal Step 1–2 driver for `5s Quality Graft → 8s R4` (`1.61s`, `+26%` sharper!).",
+                    "`MAIDialTurboUnclamp` (`mean_clamp=0.25`) or stock `LoraLoaderModelOnly` @ `1.0`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/moss_detangle_basin_1_r2_fp32.safetensors",
+                    moss_loras / "basin_loras/moss_detangle_basin_1_r2_fp32.safetensors",
+                    "★ Zero-Hook MOSS DeTangle Basin 1 (`265 KB`, `10.3×` quiet on Steps 2–4).",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5` (ZERO hooks!).",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/moss_detangle_basin_2_r2_fp32.safetensors",
+                    moss_loras / "basin_loras/moss_detangle_basin_2_r2_fp32.safetensors",
+                    "★ Zero-Hook MOSS DeTangle Basin 2.",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/moss_detangle_basin_3_r2_fp32.safetensors",
+                    moss_loras / "basin_loras/moss_detangle_basin_3_r2_fp32.safetensors",
+                    "★ Zero-Hook MOSS DeTangle Basin 3.",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "dials_basins/moss_b26_30_34_counterfactual.basin.safetensors",
+                    basins / "moss_b26_30_34_counterfactual.basin.safetensors",
+                    "Multi-Block `B26+30+34` Counterfactual Spatial Basin Atlas (`4×4` resolution-agnostic).",
+                    "`MAIDialBasinRack` (`strength=1.5–2.5`, `gate_steps=1`).",
+                ),
+                FileSpec(
+                    "dials_basins/moss_b34_cross_turbo_pca.basin.safetensors",
+                    basins / "moss_b34_cross_turbo_pca.basin.safetensors",
+                    "Zero-Base-Rollout `B34` Cross-Turbo PCA Basin Atlas (`1.18 MB`, mined across 6 community MOSS Turbos!).",
+                    "`MAIDialBasinRack` (`strength=1.5–2.5`, `gate_steps=1`).",
+                ),
+            ],
+            workflows=[
+                "dials_moss_turbo_unclamp_winner_4s.json",
+                "dials_moss_turbo_unclamp_winner_4s_api.json",
+                "dials_moss_turbo_quality_graft_5s.json",
+                "dials_moss_turbo_quality_graft_5s_api.json",
+            ],
+        ),
+        RepoSpec(
+            slug="krea-2-turbo-shrink",
+            title="Krea 2 (13B) — Turbo Shrink (2,888× Full-Weight Extraction, 2D Coastline-Mirror Basins & 529 KB Zero-Hook)",
+            family_short="Krea 2 (`13B` Full-Weight)",
+            base_model_label="Krea 2 (`13B` 28-Block DiT — Extracted from Full-Weight Turbo Diff)",
+            pipeline_tag="text-to-image",
+            tags=["lora", "comfyui", "turbo-shrink", "detangle", "krea-2", "full-weight-extraction"],
+            eyeballed_pick="`9.10 MB` R1 (`2,888×` smaller than `26.3 GB` merged diff!) + `529 KB` Zero-Hook Basins (`2.08×` OOD DINO!) & `B06–14 × B17–23` 2D Coastline-Mirror Grid",
+            deep_links=[
+                ("20 Unseen OOD Prompts Pareto (Exp 39 — 2.08× DINO!)", "#suite=krea2_exp39_ood20"),
+                ("Live 4×4 2D Camera × Lighting Grid (Exp 16B — Mirror Coastline!)", "#suite=krea2_exp16b_2d_grid"),
+                ("Depth-Factorized 2×2 Double Dissociation (Exp 15)", "#suite=krea2_exp15_depth_dissoc"),
+                ("529 KB Zero-Hook DeTangle Basins (Exp 14)", "#suite=krea2_exp14_detangle_529kb"),
+            ],
+            summary_bullets=[
+                "**Full-Weight Distillation Extraction (`26.28 GB → 9.10 MB`, `2,888×` smaller!):** Even when a Turbo model ships ONLY as a merged full-weight checkpoint (never a LoRA!), subtracting `Turbo − Raw` and running exact SVD extracts a `9.10 MB` Rank-1 BF16 LoRA (`31.0 MB` Rank-4) that runs live on `krea-2-raw`!",
+                "**2.08× Unseen OOD Diversity with Zero Hooks (`Exp 39`):** Stacking `9.10 MB` R1 + `529 KB × 3` Zero-Hook DeTangle LoRAs (`SNR 31.1×`, `17.2×` quiet) **more than doubles OOD DINO (`20.93` vs `10.08`)** at `3.16s` with letter-perfect `BOULANGERIE 1924` signage!",
+                "**First 2×2 Depth Double Dissociation (`Exp 15 & 16B`):** Early-Mid `B06+10+14` owns global landscape geometry (`c7` mirrors the entire Pacific coastline & pier left↔right!), while Late `B17+20+23` independently controls studio lighting & props (`sunlit ivory ↔ moody chiaroscuro`).",
+            ],
+            upstream_credits="Extracted via white-box weight diff `(Krea-2-Turbo − Krea-2-Raw)` and counterfactual activation analysis on Krea 2 (`13B`).",
+            files=[
+                FileSpec(
+                    "micro_turbo/krea2_turbo_s71_r1_bf16.safetensors",
+                    loras / "krea2/minimal_r1/krea2_turbo_s71_r1_bf16.safetensors",
+                    "★ `2,888×` smaller (`26.28 GB → 9.10 MB` BF16)! Extracted Rank-1 Turbo LoRA for `krea-2-raw` (`2.08×` OOD DINO with `529 KB` 0-Hook!).",
+                    "`MAIDialTurboUnclamp` or stock `LoraLoaderModelOnly` @ `1.0` on `krea-2-raw` (4 steps, CFG 1.0).",
+                    star=True,
+                ),
+                FileSpec(
+                    "micro_turbo/krea2_turbo_s71_r4_bf16.safetensors",
+                    loras / "krea2/minimal_r1/krea2_turbo_s71_r4_bf16.safetensors",
+                    "Extracted Rank-4 BF16 (`31.03 MB`, `847×` smaller) — pairs with `MAIDialTurboUnclamp` `M=0.25` for `+40%` OOD `LumD` (`54.26`)!",
+                    "`MAIDialTurboUnclamp` (`mean_clamp=0.25`, `gate_steps=1`) on `krea-2-raw`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/krea2_detangle_basin_1_r2_fp32.safetensors",
+                    loras / "krea2/basin_loras/krea2_detangle_basin_1_r2_fp32.safetensors",
+                    "★ Zero-Hook Krea 2 DeTangle Basin 1 (`529 KB`, `17.2×` quiet, `SNR 31.1×`!). Works on both `krea-2-raw + R1` and merged Turbo!",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5` (ZERO hooks!).",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/krea2_detangle_basin_2_r2_fp32.safetensors",
+                    loras / "krea2/basin_loras/krea2_detangle_basin_2_r2_fp32.safetensors",
+                    "★ Zero-Hook Krea 2 DeTangle Basin 2.",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/krea2_detangle_basin_3_r2_fp32.safetensors",
+                    loras / "krea2/basin_loras/krea2_detangle_basin_3_r2_fp32.safetensors",
+                    "★ Zero-Hook Krea 2 DeTangle Basin 3.",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "dials_basins/krea2_b6_10_14_counterfactual.basin.safetensors",
+                    basins / "krea2_b6_10_14_counterfactual.basin.safetensors",
+                    "★ Early-Mid `B06+10+14` Global Camera/Coastline Basin Atlas (mirrors entire beach coastline left↔right!).",
+                    "`MAIDialBasinRack` (`strength=2.0–2.5`, `gate_steps=1`).",
+                    star=True,
+                ),
+                FileSpec(
+                    "dials_basins/krea2_b17_20_23_counterfactual.basin.safetensors",
+                    basins / "krea2_b17_20_23_counterfactual.basin.safetensors",
+                    "★ Late `B17+20+23` Studio Lighting & Props Basin Atlas (also works standalone on merged `int8_convrot` Krea 2 Turbo!).",
+                    "`MAIDialBasinRack` (`strength=2.0–2.5`, `gate_steps=1`).",
+                    star=True,
+                ),
+                FileSpec(
+                    "dials_basins/krea2_b8_14_20_counterfactual.basin.safetensors",
+                    basins / "krea2_b8_14_20_counterfactual.basin.safetensors",
+                    "Hybrid Mid-Span `B08+14+20` Basin Atlas.",
+                    "`MAIDialBasinRack` (`strength=2.0`, `gate_steps=1`).",
+                ),
+            ],
+            workflows=["dials_krea2_turbo_unclamp_micro_basins.json", "dials_krea2_turbo_unclamp_micro_basins_api.json"],
+        ),
+        RepoSpec(
+            slug="z-image-turbo-shrink",
+            title="Z-Image (6.15B) — Turbo Shrink (4s Beats 8s Full, 2D Spatial Basins & 331 KB Zero-Hook)",
+            family_short="Z-Image (`6.15B` Zero-Shift)",
+            base_model_label="Z-Image / Z-Image-Turbo (`6.15B` 30-Block Zero-Shift NextDiT)",
+            pipeline_tag="text-to-image",
+            tags=["lora", "comfyui", "turbo-shrink", "detangle", "z-image", "zero-shift"],
+            eyeballed_pick="4s Turbo + 2D Spatial (`1.19s` — beats `8s` Full `2.43s` on EVERY OOD metric at HALF runtime!) & `331 KB` Zero-Hook Basins (TOP CLIP `29.39`)",
+            deep_links=[
+                ("20 Unseen OOD Prompts Pareto (Exp 42 — 4s Beats 8s!)", "#suite=zimage_exp42_ood20"),
+                ("Live 4×4 2D Depth Grid (Exp 40C)", "#suite=zimage_exp40c_2d_grid"),
+                ("Creator Style Triple-Stack (Exp 45B)", "#suite=zimage_exp45b_style_triple_stack"),
+                ("16:9 & 2K Resolution-Agnostic Scaling (Exp 45C)", "#suite=zimage_exp45c_16x9_2k"),
+            ],
+            summary_bullets=[
+                "**4 Steps Beats 8 Steps on EVERY Metric (`Exp 42`, `400` unseen OOD renders):** Adding our `4.70 MB` 2D Spatial Basins to 4-step Z-Image Turbo (`1.19 s/img`) beats stock 8-step Z-Image Turbo (`2.43 s/img`) on CLIP (`29.38` vs `29.28`), DINO, PatD, LumD (`+17%`), AND sharpness (`lap 24.00`) — at **HALF the runtime**!",
+                "**Sandwich-`RMSNorm` Architectural Discovery (`Exp 40A, 45A`):** Z-Image's full-weight diff stays high-rank inside `qkv/mlp` (`PR 889–1,676`) while concentrating collapse into `adaLN` (`83%` at `B28`), AND its post-MLP `ffn_norm2` RMSNorm self-clamps early `w2` LoRAs — explaining why `MAIDialBasinRack` early hooks beat early LoRAs while late `331 KB` Zero-Hook DeTangle LoRAs hit **TOP OOD CLIP `29.39`**!",
+                "**Anti-Distill Training Adapter Law Confirmed on a 2nd Family (`Exp 51B`):** Z-Image's Training Adapter locks onto the exact same late input detector `v1` (`13σ`) with an orthogonal output `u1` (`cos = +0.001`) — pure redirection, not negation!",
+            ],
+            upstream_credits="Extracted and calibrated on Tongyi-MAI `Z-Image` (`6.15B` Base & Turbo).",
+            files=[
+                FileSpec(
+                    "dials_basins/zimage_early_spatial_counterfactual.basin.safetensors",
+                    basins / "zimage_early_spatial_counterfactual.basin.safetensors",
+                    "★ Early-Depth `4×4` Spatial Basin Atlas (`1.19s` 4s Winner beats `8s` Full on every metric; scales `1024px → 2K`!).",
+                    "`MAIDialBasinRack` (`space=spatial`, `strength=1.5`, `gate_steps=1`).",
+                    star=True,
+                ),
+                FileSpec(
+                    "dials_basins/zimage_late_style_counterfactual.basin.safetensors",
+                    basins / "zimage_late_style_counterfactual.basin.safetensors",
+                    "★ Late-Depth Style/Lighting Basin Atlas — chain after Early for 2D grids & `+34%` OOD LumD!",
+                    "`MAIDialBasinRack` (`strength=1.5`, `gate_steps=1`).",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/zimage_detangle_basin_1_r2_fp32.safetensors",
+                    loras / "z-image/basin_loras/zimage_detangle_basin_1_r2_fp32.safetensors",
+                    "★ Zero-Hook Z-Image Late DeTangle Basin 1 (`331 KB`, `SNR 25.6×`, TOP OOD CLIP `29.39`!).",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5` (ZERO hooks!).",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/zimage_detangle_basin_2_r2_fp32.safetensors",
+                    loras / "z-image/basin_loras/zimage_detangle_basin_2_r2_fp32.safetensors",
+                    "★ Zero-Hook Z-Image Late DeTangle Basin 2.",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/zimage_detangle_basin_3_r2_fp32.safetensors",
+                    loras / "z-image/basin_loras/zimage_detangle_basin_3_r2_fp32.safetensors",
+                    "★ Zero-Hook Z-Image Late DeTangle Basin 3.",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/zimage_early_detangle_basin_1_r2_fp32.safetensors",
+                    loras / "z-image/basin_loras/zimage_early_detangle_basin_1_r2_fp32.safetensors",
+                    "Research ablation (`Exp 45A`): Early `w2` DeTangle LoRA demonstrating `ffn_norm2` Sandwich-`RMSNorm` self-clamping.",
+                    "Research comparison vs `zimage_early_spatial_counterfactual.basin.safetensors`.",
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/zimage_early_detangle_basin_2_r2_fp32.safetensors",
+                    loras / "z-image/basin_loras/zimage_early_detangle_basin_2_r2_fp32.safetensors",
+                    "Research ablation (`Exp 45A`): Early `w2` DeTangle Basin 2.",
+                    "Research comparison.",
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/zimage_early_detangle_basin_3_r2_fp32.safetensors",
+                    loras / "z-image/basin_loras/zimage_early_detangle_basin_3_r2_fp32.safetensors",
+                    "Research ablation (`Exp 45A`): Early `w2` DeTangle Basin 3.",
+                    "Research comparison.",
+                ),
+                FileSpec(
+                    "micro_turbo/zimage_turbo_extracted_r1_bf16.safetensors",
+                    loras / "z-image/minimal_r1/zimage_turbo_extracted_r1_bf16.safetensors",
+                    "Full-weight extracted Rank-1 BF16 (`31.3 MB`) — documents high-rank full-weight boundary (`Exp 40B`).",
+                    "Stock `LoraLoaderModelOnly` on `Z-Image` Base.",
+                ),
+                FileSpec(
+                    "micro_turbo/zimage_turbo_extracted_r4_bf16.safetensors",
+                    loras / "z-image/minimal_r1/zimage_turbo_extracted_r4_bf16.safetensors",
+                    "Full-weight extracted Rank-4 BF16 (`47.6 MB`).",
+                    "Stock `LoraLoaderModelOnly` on `Z-Image` Base.",
+                ),
+                FileSpec(
+                    "micro_turbo/zimage_turbo_extracted_r16_bf16.safetensors",
+                    loras / "z-image/minimal_r1/zimage_turbo_extracted_r16_bf16.safetensors",
+                    "Full-weight extracted Rank-16 BF16 (`112.9 MB`).",
+                    "Stock `LoraLoaderModelOnly` on `Z-Image` Base.",
+                ),
+            ],
+            workflows=["dials_zimage_2d_spatial_basins.json", "dials_zimage_2d_spatial_basins_api.json"],
+        ),
+        RepoSpec(
+            slug="ltx-2.5-turbo-shrink",
+            title="LTX-2.5 (22B AV) — Turbo Shrink (Pre-Cliff Spatial Basins, 148 KB Acoustic Dial & 14.8s 2× HD DeRoPE)",
+            family_short="LTX-2.5 (`22B` Audio-Visual)",
+            base_model_label="LTX-2.5 (`22B` 48-Block Joint Audio-Visual DiT)",
+            pipeline_tag="text-to-video",
+            tags=["lora", "comfyui", "turbo-shrink", "detangle", "ltx-2.5", "audio-video", "derope"],
+            eyeballed_pick="Pre-Cliff `B10/16/22` Spatial Basin (`+6.9%` OOD12 DINO, `14.8s` Joint `2×` HD DeRoPE!) + `148 KB` **Acoustic Dial** (`3.52 dB` locked-seed audio steering!)",
+            deep_links=[
+                ("Synced Slow-Mo 2× HD (1280×768) AV DeRoPE in 14.8s!", "#tab=t-derope&derope=ltx25hd"),
+                ("Synced 49f→585f AV DeRoPE Player (Exp 50)", "#tab=t-derope&derope=ltx25"),
+                ("12-Unseen OOD AV Clips Pareto (Exp 44B)", "#suite=ltx25_exp44b_ood12"),
+                ("Live 4×4 2D Video Depth Grid (Exp 44A)", "#suite=ltx25_exp44a_2d_grid"),
+            ],
+            summary_bullets=[
+                "**6.69× Spectral Plunge & Pre-Cliff Discovery (`Exp 37A, 43`):** LTX-2.5's Rank-450/384 AV distillation plunges `PR 117.8 → 17.6` past `B26` (and Audio `B42–47`). Placing our `5.01 MB` Spatial Basin *ahead* of the cliff (`B10/16/22`) yields `+6.9%` unseen OOD12 DINO (`26.06`) and TOP CLIP `29.51` & `tCos 0.9250` in `3.08s/clip`!",
+                "**First Locked-Seed Joint Audio-Visual Acoustic Dial (`148 KB`!):** `ltx25_audio_b36_40_44.basin.safetensors` steers audio timbre/ambience (`3.52 dB` spectral spread, `SpecDiv 11.85`) on a frozen seed while keeping video crisp (`TOP lap 11.96`)!",
+                "**Joint 2× Upscaled HD (`1280×768`) DeRoPE in `14.8s` (`Exp 52`):** `10×` faster than MiniMax-H3 HD DeRoPE, kills HD shimmer (`tCos +0.075`), AND *amplifies* cartwheel same-seed basin separation (`DINO 1.051×`, `PatD 1.125×`)!",
+            ],
+            upstream_credits="Calibrated on Lightricks `LTX-2.5` (`22B` Joint Audio-Visual DiT). Temporal DeRoPE integration built with `ComfyUI-MAINodes`.",
+            files=[
+                FileSpec(
+                    "dials_basins/ltx25_early_b10_16_22_spatial.basin.safetensors",
+                    basins / "ltx25_early_b10_16_22_spatial.basin.safetensors",
+                    "★ Pre-Cliff `B10+16+22` Spatial Basin Atlas (`+6.9%` OOD12 DINO; amplifies `2×` HD DeRoPE basin separation to `1.051×`!).",
+                    "`MAIDialBasinRack` (`space=spatial`, `strength=1.5`, `gate_steps=1`).",
+                    star=True,
+                ),
+                FileSpec(
+                    "dials_basins/ltx25_b32_36_40_spatial.basin.safetensors",
+                    basins / "ltx25_b32_36_40_spatial.basin.safetensors",
+                    "Late `B32+36+40` Detail/Lighting Spatial Atlas — stack after Pre-Cliff for 2D Video Depth Grids (`TOP CLIP 29.51`!).",
+                    "`MAIDialBasinRack` (`space=spatial`, `strength=1.2`, `gate_steps=1`).",
+                ),
+                FileSpec(
+                    "dials_basins/ltx25_audio_b36_40_44.basin.safetensors",
+                    basins / "ltx25_audio_b36_40_44.basin.safetensors",
+                    "★ `148 KB` Joint AV **Acoustic Dial** (`B36+40+44` Audio Stream) — `3.52 dB` locked-seed audio steering + TOP video sharpness!",
+                    "`MAIDialBasinRack` (`strength=1.5`, `gate_steps=1`) stacked alongside video basin.",
+                    star=True,
+                ),
+            ],
+            workflows=["dials_ltx25_joint_av_basins.json", "dials_ltx25_joint_av_basins_api.json"],
+        ),
+        RepoSpec(
+            slug="qwen-image-2.1-turbo-shrink",
+            title="Qwen-Image 2.1 — Turbo Shrink (385 KB Zero-Hook Basins Beat Hooks 1.4×–6.0× & 2D Spatial)",
+            family_short="Qwen-Image 2.1 (`32-Blk` Pre-Norm)",
+            base_model_label="Qwen-Image 2.1 (`32-Block` Pre-Norm Zero-Shift DiT)",
+            pipeline_tag="text-to-image",
+            tags=["lora", "comfyui", "turbo-shrink", "detangle", "qwen-image", "zero-hook"],
+            eyeballed_pick="`385 KB` Zero-Hook DeTangle Basins (BEATS explicit hooks `1.4×–6.0×` at `1K`, `16:9` & `2K` + TOP OOD CLIP `29.81`!)",
+            deep_links=[
+                ("20 Unseen OOD Prompts Pareto (Exp 49B — Fixes BOULANGEERIE Typo!)", "#suite=qwen21_exp49b_ood20"),
+                ("385 KB Zero-Hook DeTangle 8-Corners (Exp 49A)", "#suite=qwen21_exp49a_detangle_0hook"),
+                ("16:9 & 2K Scaling — 0-Hook Beats Hooks 2.05×–4.9× (Exp 53)", "#suite=qwen21_exp53_16x9_2k"),
+                ("Live 4×4 2D Depth Grid (Exp 47B)", "#suite=qwen21_exp47b_2d_grid"),
+            ],
+            summary_bullets=[
+                "**Pre-Norm vs Sandwich-`RMSNorm` Architectural Proof (`Exp 49, 53`):** Because Qwen-Image 2.1 uses clean Pre-Norm blocks (no post-MLP `ffn_norm2` RMSNorm clamp!), our **`385.1 KB` Zero-Hook DeTangle Kohya LoRAs** (`R² 0.996`, `SNR 15.8×`) **BEAT explicit `MAIDialBasinRack` hooks `1.4×–6.0×`** across `1024px`, `16:9` (`DINO 6.73 vs 5.16`), AND `2K` (`2.05×` DINO, `4.9×` LumD, `20/20` spotless `1:1` crops, `0.00s` steady overhead)!",
+                "**Fixes Base Typography Typos:** `+2D Spatial` (`0.00s` overhead) fixes Base `BOULANGEERIE` typo to crisp `BOULANGERIE 1924`, while `385 KB` 0-Hook hits **TOP OOD CLIP `29.81`**!",
+            ],
+            upstream_credits="Calibrated on Alibaba / Qwen `Qwen-Image 2.1` (`32-Block` Pre-Norm DiT).",
+            files=[
+                FileSpec(
+                    "zero_hook_detangle_basins/qwen21_detangle_basin_1_r2_fp32.safetensors",
+                    loras / "qwen-image-2.1/basin_loras/qwen21_detangle_basin_1_r2_fp32.safetensors",
+                    "★ Zero-Hook Qwen 2.1 DeTangle Basin 1 (`385 KB`, BEATS explicit hooks `1.4×–6.0×` at `1K/16:9/2K`, TOP CLIP `29.81`!).",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5` (ZERO custom hooks!).",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/qwen21_detangle_basin_2_r2_fp32.safetensors",
+                    loras / "qwen-image-2.1/basin_loras/qwen21_detangle_basin_2_r2_fp32.safetensors",
+                    "★ Zero-Hook Qwen 2.1 DeTangle Basin 2.",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/qwen21_detangle_basin_3_r2_fp32.safetensors",
+                    loras / "qwen-image-2.1/basin_loras/qwen21_detangle_basin_3_r2_fp32.safetensors",
+                    "★ Zero-Hook Qwen 2.1 DeTangle Basin 3.",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "dials_basins/qwen21_early_spatial.basin.safetensors",
+                    basins / "qwen21_early_spatial.basin.safetensors",
+                    "Early-Depth `4×4` Spatial Basin Atlas (`3.36×` Early/Late clockmaker separation, `0.00s` overhead).",
+                    "`MAIDialBasinRack` (`space=spatial`, `strength=1.5`, `gate_steps=1`).",
+                ),
+                FileSpec(
+                    "dials_basins/qwen21_late_spatial.basin.safetensors",
+                    basins / "qwen21_late_spatial.basin.safetensors",
+                    "Late-Depth `4×4` Spatial Basin Atlas — stack after Early for 2D grids & typo-fixing OOD steering!",
+                    "`MAIDialBasinRack` (`space=spatial`, `strength=1.5`, `gate_steps=1`).",
+                ),
+            ],
+            workflows=["dials_qwen21_2d_spatial_basins.json", "dials_qwen21_2d_spatial_basins_api.json"],
+        ),
+        RepoSpec(
+            slug="flux2-klein-9b-turbo-shrink",
+            title="FLUX.2-Klein-9B — Turbo Shrink (481 KB Zero-Hook Basins Beat Hooks 1.6×–6.6× & Hybrid 2D Spatial)",
+            family_short="FLUX.2-Klein (`9B` 8D+24S)",
+            base_model_label="FLUX.2-Klein-9B (`8` Double-Stream + `24` Single-Stream Hybrid Pre-Norm DiT)",
+            pipeline_tag="text-to-image",
+            tags=["lora", "comfyui", "turbo-shrink", "detangle", "flux2", "zero-hook"],
+            eyeballed_pick="`481 KB` Zero-Hook DeTangle Basins (BEATS explicit hooks `1.6×–6.6×` + TOP OOD CLIP `29.83`!) & Hybrid Double+Single 2D Spatial (`2K` DINO `22.07`!)",
+            deep_links=[
+                ("9th Master OOD Panel — 20 Unseen Prompts Pareto (Exp 55B)", "#suite=flux2_exp55b_ood20"),
+                ("481 KB Zero-Hook DeTangle 8-Corners (Exp 54C)", "#suite=flux2_exp54c_detangle_0hook"),
+                ("16:9 & 2K Spotless 1:1 Crops (Exp 55C)", "#suite=flux2_exp55c_16x9_2k"),
+                ("Hybrid Double × Single 4×4 2D Grid (Exp 54B2)", "#suite=flux2_exp54b2_2d_grid"),
+            ],
+            summary_bullets=[
+                "**9th Master OOD Panel — Completes ALL 8 LIVE DiT Backbones (`Exp 54–55`, `2,864` total unseen items!):** Confirms the Pre-Norm law on a 2nd independent family: our **`481 KB` Zero-Hook DeTangle Kohya LoRAs** (`R² 0.999`) **BEAT explicit `MAIDialBasinRack Single` hooks `1.6×–6.6×`** (`clockmaker DINO 6.10 vs 2.00`, `LumD 2.06 vs 0.31`) and hit **TOP OOD CLIP `29.83`** (4th straight family where 0-Hook tops CLIP!).",
+                "**Fixes Base Typography & Scales to `2K` (`Exp 55B–C`):** `+2D Spatial (g=3)` fixes Base `BOLLANGERIE` typo to crisp `BOULANGERIE 1924` (2nd straight family!), hits `2K DINO 22.07 / PatD 53.19 / LumD 62.15`, and flips the Pacific pier & sea stacks cleanly left↔right with `20/20` spotless `1:1` crops (`lap 25.20 > Base 21.67`)!",
+            ],
+            upstream_credits="Calibrated on Black Forest Labs `FLUX.2-Klein-9B` (`8D+24S` Hybrid DiT).",
+            files=[
+                FileSpec(
+                    "zero_hook_detangle_basins/flux2_klein_detangle_basin_1_r2_fp32.safetensors",
+                    loras / "flux2-klein-9b-basin-loras/flux2_klein_detangle_basin_1_r2_fp32.safetensors",
+                    "★ Zero-Hook FLUX.2-Klein DeTangle Basin 1 (`481 KB`, BEATS explicit hooks `1.6×–6.6×`, TOP OOD CLIP `29.83`!).",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5` (ZERO custom hooks!).",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/flux2_klein_detangle_basin_2_r2_fp32.safetensors",
+                    loras / "flux2-klein-9b-basin-loras/flux2_klein_detangle_basin_2_r2_fp32.safetensors",
+                    "★ Zero-Hook FLUX.2-Klein DeTangle Basin 2.",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "zero_hook_detangle_basins/flux2_klein_detangle_basin_3_r2_fp32.safetensors",
+                    loras / "flux2-klein-9b-basin-loras/flux2_klein_detangle_basin_3_r2_fp32.safetensors",
+                    "★ Zero-Hook FLUX.2-Klein DeTangle Basin 3.",
+                    "Stock `LoraLoaderModelOnly` @ `-1.5 .. +1.5`.",
+                    star=True,
+                ),
+                FileSpec(
+                    "dials_basins/flux2_klein_double_spatial.basin.safetensors",
+                    basins / "flux2_klein_double_spatial.basin.safetensors",
+                    "★ Double-Stream `4×4` Spatial Basin Atlas — global framing, pier flip & zoom (`2K DINO 22.07`!).",
+                    "`MAIDialBasinRack` (`space=spatial`, `strength=1.5`, `gate_steps=3`).",
+                    star=True,
+                ),
+                FileSpec(
+                    "dials_basins/flux2_klein_single_spatial.basin.safetensors",
+                    basins / "flux2_klein_single_spatial.basin.safetensors",
+                    "Single-Stream `4×4` Spatial Basin Atlas — stack after Double-Stream for Hybrid 2D grids!",
+                    "`MAIDialBasinRack` (`space=spatial`, `strength=1.5`, `gate_steps=3`).",
+                ),
+            ],
+            workflows=["dials_flux2_klein_hybrid_2d_basins.json", "dials_flux2_klein_hybrid_2d_basins_api.json"],
+        ),
+    ]
+
+
+def build_methodology_md(namespace: str, space_slug: str) -> str:
+    space_url = f"https://huggingface.co/spaces/{namespace}/{space_slug}"
+    paper_tables = (STUDY_DIR / "PAPER_SUMMARY_TABLES.md").read_text(encoding="utf-8")
+    return f"""# ⚡ Turbo Shrink — Complete White-Box Methodology, Story & Quantitative Ledger
+
+> **Interactive Visual Proof:** Every single claim, contact sheet, 1:1 crop, and slow-motion HD video clip below can be wiped side-by-side in the **[Turbo Shrink Interactive A/B Space]({space_url})** (click Tab 5 `📖 Methodology, Story & Recipes` or any `#suite=...` deep link).
+
+## 1. Origin Story: How a 9 MB SVD Trick Cracked Few-Step Diffusion
+
+This research arc started from **PotatoForge's** observation that blindly SVD-truncating a `1.2 GB` Rank-128 MOSS-Image Turbo LoRA down to Rank 1 (`~4.7 MB` BF16 / `~9 MB` FP32) with zero retraining still generates sharp 4-step images.
+
+Why does a single rank-1 vector per layer turn a 50-step flow-matching DiT into a 4-step generator — and why does it simultaneously collapse visual variety?
+
+1. **Few-step distillation is ultra-low-rank vector-field surgery, not visual knowledge storage.** The base DiT already knows how to draw everything. To collapse 50 steps down to 4 steps at CFG 1.0, the adapter only needs to bake in the prompt-conditioned CFG gain and recalibrate step velocity into giant secant leaps.
+2. **Mode collapse is the geometric cheat code.** You cannot take 4 straight leaps across a curved, branching probability tree without averaging branches into blurry mush. Reverse-KL distillation (DMD/DMD2/eDMD) prunes low-probability branches and funnels every seed down the steepest canonical mode — which is a **Rank-1 late-block projection problem**!
+3. **White-Box Surgery vs Black-Box Papers (`ReSeed` & `ReDiverse`):** Late-2026 papers (`ReSeed`, `ReDiverse`) diagnosed the Step-1 intermediate participation-ratio cliff on black-box merged models, but required either 25 slow teacher runs per prompt (`ReDiverse-TF`), backprop fine-tuning that hurts sharpness (`ReDiverse-FT`), or 8,000 prompt-noise pairs (`ReSeed`) — and only restored passive RNG. By dissecting the explicit low-rank weight deltas (`ΔW = B A`) directly, we solve all four bottlenecks with **zero backprop, zero teacher passes at inference, sub-1 MB to 22 MB weights, and active fixed-seed basin navigation**.
+
+## 2. The 9 Core Methodologies Included in This Collection
+
+1. **Late-Block Rank-1 Pruning ("Plato's Key"):** Across all 10 DiT families, early blocks remain high-rank while late blocks (`72%–97%` depth) plunge to `PR ≈ 1.0–1.8`. Pruning early blocks + excess rank shrinks `847 MB – 26.3 GB` distillations `32×–2,888×` down to **`383 KB – 35 MB`** while accelerating inference `1.3×–2.7×`.
+2. **Exact Single-Scalar `M`-Unclamp (`Exp 4C`, `rel_L2 = 0.000000`):** Decomposing Step-1 AdaLN input into `h = S [shift(σ)] + M [global spatial mean] + D [per-token deviation]` proves ONE single scalar per layer (`M`) is both necessary and sufficient for 100% of Turbo mode collapse on shift-AdaLN DiTs (`MOSS`, `MiniMax-H3`, `Pika`, `Krea 2`). Dialing `M ∈ [0, 0.25]` recovers 82% of Teacher diversity with **0 extra NFEs**.
+3. **Zero-Shift Architecture Boundary & SwiGLU-Only Sub-1 MB Discovery (`Exp 18, 58`):** Zero-shift NextDiTs (`Ideogram 4.6`, `Z-Image`, `Qwen-Image 2.1`) have no AdaLN shift vector. On Ideogram 4.6, keeping unbalanced `adaln_modulation` causes RMSNorm gain cloning on 4s Pure; dropping `adaln` and keeping **24 Rank-1 SwiGLU layers (`B22–33 w1+w3`, `819.6 KB`, `1,033×` smaller)** **cures cloning**, fixes `Native 4s`'s `OPEE` typo, and beats the `847 MB` full LoRA on speed (`1.59s`) and Teacher fidelity!
+4. **Step-1 Quality Grafting (`4s R1 → 8s R4 / Native Base`):** Run the tiny 4-step micro-LoRA on Step 1 only, then hand off Steps 2–5 to a crisp 8-step R4 LoRA or the untouched Native Base. Faster than 4s Full, sharper than 4s Full & 6s Pika, eliminates anatomy/text errors, and preserves 100% of Creator Style LoRAs/LoKrs (`0%` dilution!).
+5. **Counterfactual & Cross-Turbo 2D Depth-Factorized Basins:** Extract μ-orthogonalized `4×4` resolution-agnostic spatial subspaces at two separate depths: **Early blocks = Camera, Pose & Coastline Geometry**; **Late blocks = Studio Lighting, Wardrobe & Finish**. Flipping `(±1, ±1, ±1)` on a locked seed deterministically visits 8–16 sharp local minima from `1024px` up to `9.44 MP` & `22B` AV video.
+6. **Closed-Form Zero-Hook Self-Gating DeTangle Kohya LoRAs (`265–529 KB`):** Solve `min_A ‖(B A) X_step1 − Y_basin‖² + λ_null ‖(B A) X_steps2..N‖² + λ_ridge ‖A‖²` in closed form (zero backprop!). Exports plain FP32 Rank-2 Kohya `.safetensors` files that fire on Step 1 and self-silence `5×–80×` on Steps 2–N inside stock `LoraLoaderModelOnly`. On Pre-Norm DiTs (`Qwen-Image 2.1`, `FLUX.2-Klein-9B`), they even beat explicit hooks `1.4×–6.6×`!
+7. **Three Spectral Adapter Regimes (`Exp 24A, 29A, 51B`):** On the same backbone, Turbo LoRAs collapse late blocks (`PR ≈ 1.2`), Anti-Distill Training Adapters lock onto the **exact same `v1` detector (`13–31σ`)** with an **orthogonal `u1`** (redirection, not negation), and Creator Style LoRAs/LoKrs expand late rank up to `PR = 896` (`518×` higher).
+8. **Temporal DeRoPE × Micro-Turbo & Same-Seed Basins (`Exp 33, 34, 41A, 46A, 50, 52`):** Adaptive high-jerk temporal dilation & recovery paired with `21–35 MB` micro-LoRAs, HyperFlow 14B, and same-seed basins un-smears mid-air cartwheels & sword arcs up to `+30.9%` in native HD `1280×704` (H3) and `1280×768` Joint 2× AV HD in `14.8s` (LTX-2.5) while keeping `0.92×–1.15×` basin separation.
+9. **Extreme `2s / 3s` Curvature Solvers & Native Secant Micro-Distillation (`Exp 59, 60, 61`):** On exact-nested flow schedules (`IG 4.6`), pushing 2s `σ_mid` UP (`0.83 → 0.888`) + Flow Adams–Bashforth + Plato's-Key circuit splits eliminates 2s cloning zero-train; Path 2 (`Exp 61`) distills clean native `2s/3s` micro-LoRAs straight from IG 4.6's own 12-step Teacher.
+
+---
+
+{paper_tables}
+"""
+
+
+def build_shared_collection_banner(
+    namespace: str,
+    space_slug: str,
+    all_repos: list[RepoSpec],
+    current_slug: str,
+) -> str:
+    space_url = f"https://huggingface.co/spaces/{namespace}/{space_slug}"
+    rows = []
+    for r in all_repos:
+        marker = "**👉 THIS REPO**" if r.slug == current_slug else f"[{r.slug}](https://huggingface.co/{namespace}/{r.slug})"
+        rows.append(f"| {r.family_short} | {marker} | {r.eyeballed_pick} |")
+    table = "\n".join(rows)
+    return f"""> ## ⚡ Part of the **Turbo Shrink** Hugging Face Collection
+>
+> **Interactive Visual Proof (Wipe Sliders + Slow-Mo HD Video + Full Methodology):**
+> 👉 **[Open the Turbo Shrink Interactive A/B Space]({space_url})** · 📖 **[Read Full Methodology Tab]({space_url}#tab=t-method)** · 🛠️ **[ComfyUI-Dials](https://github.com/matlowai/ComfyUI-Dials)** · 🔬 **[DeTangle Research Code](https://github.com/matlowai/DeTangle)**
+
+| Model Family | Collection Repo | ★ Most Promising Eyeballed Picks |
+|---|---|---|
+{table}
+"""
+
+
+def build_repo_readme(
+    repo: RepoSpec,
+    all_repos: list[RepoSpec],
+    namespace: str,
+    space_slug: str,
+    staged_files: list[tuple[FileSpec, int]],
+    staged_workflows: list[str],
+) -> str:
+    space_url = f"https://huggingface.co/spaces/{namespace}/{space_slug}"
+    tags_yaml = "\n".join(f"- {t}" for t in repo.tags)
+    banner = build_shared_collection_banner(namespace, space_slug, all_repos, repo.slug)
+
+    deep_link_lines = "\n".join(
+        f"- **[{lbl}]({space_url}{frag})**" for lbl, frag in repo.deep_links
+    )
+    bullet_lines = "\n".join(f"- {b}" for b in repo.summary_bullets)
+
+    file_rows = []
+    for fs, sz in staged_files:
+        star_badge = "★ " if fs.star else ""
+        file_rows.append(f"| {star_badge}`{fs.rel_dst}` | **{fmt_size(sz)}** | {fs.note} | {fs.recipe} |")
+    file_table = "\n".join(file_rows)
+
+    wf_block = ""
+    if staged_workflows:
+        wf_list = "\n".join(f"- `workflows/{w}`" for w in staged_workflows)
+        wf_block = f"""
+## Ready-to-Drop ComfyUI Workflows
+
+Drop any of the included JSON graphs straight into ComfyUI (requires [`ComfyUI-Dials`](https://github.com/matlowai/ComfyUI-Dials) & `ComfyUI-MAINodes` for `MAIDialTurboUnclamp` / `MAIDialBasinRack`; **Zero-Hook DeTangle** & **Sub-1 MB / Micro-Turbo** `.safetensors` files also load directly in vanilla `LoraLoaderModelOnly` with zero custom nodes!):
+
+{wf_list}
+"""
+
+    return f"""---
+license: other
+license_name: inherits-upstream-base-and-adapter-license
+pipeline_tag: {repo.pipeline_tag}
+tags:
+{tags_yaml}
+---
+
+# {repo.title}
+
+{banner}
+
+## 🔍 Inspect Pixels Before Downloading (Direct Interactive Space Links)
+
+{deep_link_lines}
+
+## Highlights & Eyeball-Verified Findings
+
+{bullet_lines}
+
+## Included Weights & Recipes (`{len(staged_files)}` Verified Files)
+
+| File | Size | What It Is & Eyeball Verdict | ComfyUI Usage Recipe |
+|---|---:|---|---|
+{file_table}
+{wf_block}
+## Complete Methodology & Quantitative Tables
+
+Every weight in this repo was produced via deterministic white-box SVD pruning, closed-form `DeTangle` activation refitting, or exact-nested secant distillation — **zero black-box guesswork**.
+- Read the complete study writeup, equations, and cross-family quantitative tables right in **[`METHODOLOGY.md`](./METHODOLOGY.md)** or interactively in **[Tab 5 of the Turbo Shrink Space]({space_url}#tab=t-method)**.
+
+## Upstream Attribution & License
+
+- **Target Base Architecture:** {repo.base_model_label}
+- **Provenance:** {repo.upstream_credits}
+- **License Note:** All pruned/extracted micro-LoRAs and calibrated basin files are research derivatives and inherit the license terms of their respective upstream base models and source distillation adapters.
+"""
+
+
+def stage_file(src: Path, dst: Path, hardlink: bool) -> int:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if hardlink:
+        try:
+            dst.hardlink_to(src)
+        except OSError:
+            shutil.copy2(src, dst)
+    else:
+        shutil.copy2(src, dst)
+    return src.stat().st_size
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Stage the complete 'Turbo Shrink' Hugging Face Collection locally.")
+    parser.add_argument("--namespace", type=str, default="matlod", help="Hugging Face username or org for Collection links (default: matlod)")
+    parser.add_argument("--space-slug", type=str, default="turbo-shrink", help="Hugging Face Static Space repo name (default: turbo-shrink)")
+    parser.add_argument("--curation", type=str, default="", help="Optional hf_curation.json to hide any flagged arms/suites from the Space")
+    parser.add_argument("--out", type=str, default="", help="Output staging directory (defaults to $DETANGLE_TURBO_OUT/hf_collection_staging)")
+    parser.add_argument("--hardlink", action="store_true", help="Hardlink media & weights on same filesystem (instant, zero extra disk space!)")
+    parser.add_argument("--skip-space", action="store_true", help="Only stage model repos (skip rebuilding Static Space)")
+    args = parser.parse_args()
+
+    models_root = env_path("DETANGLE_MODELS_ROOT")
+    turbo_out = env_path("DETANGLE_TURBO_OUT")
+    stage_root = Path(args.out) if args.out else (turbo_out / "hf_collection_staging")
+
+    if stage_root.exists():
+        shutil.rmtree(stage_root)
+    stage_root.mkdir(parents=True, exist_ok=True)
+
+    # 1. Stage Interactive Static Space (ALL models + ALL methodologies unless curation hides specific oops arms)
+    space_dir = stage_root / f"space-{args.space_slug}"
+    space_bytes = 0
+    if not args.skip_space:
+        cmd = [sys.executable, str(STUDY_DIR / "export_hf_space.py"), "--out", str(space_dir)]
+        if args.curation:
+            cmd += ["--curation", args.curation]
+        if args.hardlink:
+            cmd += ["--hardlink"]
+        print(f"[STAGE 1/2] Building Interactive Static Space -> {space_dir}")
+        subprocess.run(cmd, check=True)
+        space_bytes = sum(p.stat().st_size for p in space_dir.rglob("*") if p.is_file())
+
+    # 2. Stage all 8 per-family Model Repos
+    print(f"\n[STAGE 2/2] Staging ALL 8 Turbo Shrink Model Repos -> {stage_root}")
+    repos = build_repo_specs(models_root, turbo_out)
+    methodology_md = build_methodology_md(args.namespace, args.space_slug)
+
+    summary_rows = []
+    total_weight_files = 0
+    total_weight_bytes = 0
+    missing_required: list[str] = []
+
+    for repo in repos:
+        rdir = stage_root / repo.slug
+        rdir.mkdir(parents=True, exist_ok=True)
+        staged_files: list[tuple[FileSpec, int]] = []
+        r_bytes = 0
+
+        for fs in repo.files:
+            if not fs.src.is_file():
+                if fs.optional:
+                    continue
+                missing_required.append(f"{repo.slug}: {fs.src}")
+                continue
+            sz = stage_file(fs.src, rdir / fs.rel_dst, args.hardlink)
+            staged_files.append((fs, sz))
+            r_bytes += sz
+            total_weight_files += 1
+            total_weight_bytes += sz
+
+        staged_wfs: list[str] = []
+        wf_root = dials_examples_dir()
+        for wf in repo.workflows:
+            wsrc = wf_root / wf
+            if wsrc.is_file():
+                stage_file(wsrc, rdir / "workflows" / wf, hardlink=False)
+                staged_wfs.append(wf)
+
+        (rdir / "METHODOLOGY.md").write_text(methodology_md, encoding="utf-8")
+        readme = build_repo_readme(repo, repos, args.namespace, args.space_slug, staged_files, staged_wfs)
+        (rdir / "README.md").write_text(readme, encoding="utf-8")
+
+        summary_rows.append({
+            "slug": repo.slug,
+            "family": repo.family_short,
+            "weights": len(staged_files),
+            "workflows": len(staged_wfs),
+            "bytes": r_bytes,
+            "eyeballed_pick": repo.eyeballed_pick,
+        })
+        print(f"  ✓ {repo.slug:32s} | {len(staged_files):2d} weights ({fmt_size(r_bytes):>9s}) | {len(staged_wfs)} workflows")
+
+    assert not missing_required, f"Missing required weight files:\n" + "\n".join(missing_required)
+
+    # 3. Write Collection Overview + Dry-Run Upload Script (NEVER auto-run!)
+    space_url = f"https://huggingface.co/spaces/{args.namespace}/{args.space_slug}"
+    ov_lines = [
+        "# ⚡ Turbo Shrink — Hugging Face Collection Overview (LOCAL STAGING)",
+        "",
+        f"**Staged Path:** `{stage_root}`",
+        f"**Target Namespace:** `{args.namespace}` (change anytime via `--namespace <org_or_user>`)",
+        f"**Interactive Static Space:** `{space_dir.name}` (`{fmt_size(space_bytes)}`) → `{space_url}`",
+        f"**Total Staged Model Weights:** `{total_weight_files}` `.safetensors` files across `{len(repos)}` model repos (`{fmt_size(total_weight_bytes)}`)",
+        f"**Grand Total (Space + All 8 Repos):** `{fmt_size(space_bytes + total_weight_bytes)}`",
+        "",
+        "## Suggested Hugging Face Collection Blurb (Paste into HF Collection UI)",
+        "",
+        "> **Turbo Shrink** — Sub-1 MB to 22 MB micro-pruned Turbo LoRAs, single-scalar `M`-unclamping, Step-1 Quality Grafts, 2D Depth-Factorized Spatial Basins, `265–529 KB` Zero-Hook DeTangle Kohya LoRAs, and HD Temporal DeRoPE video recipes across **10 DiT families** (Ideogram 4.6, MiniMax-H3, MOSS-Image, Krea 2, Z-Image, LTX-2.5 AV, Qwen-Image 2.1, FLUX.2-Klein-9B). Explore every A/B wipe slider, slow-mo video, and the full white-box methodology live in the companion Interactive Space!",
+        "",
+        "## Staged Repositories",
+        "",
+        "| Repo Slug | Family | Weights | Workflows | Size | ★ Eyeballed Highlights |",
+        "|---|---|---:|---:|---:|---|",
+    ]
+    for sr in summary_rows:
+        ov_lines.append(
+            f"| `{sr['slug']}` | {sr['family']} | {sr['weights']} | {sr['workflows']} | {fmt_size(sr['bytes'])} | {sr['eyeballed_pick']} |"
+        )
+    (stage_root / "COLLECTION_OVERVIEW.md").write_text("\n".join(ov_lines) + "\n", encoding="utf-8")
+
+    # Dry-run upload script (requires explicit user approval before running!)
+    sh_lines = [
+        "#!/usr/bin/env bash",
+        "# DRY-RUN UPLOAD TEMPLATE — Review carefully before executing!",
+        f"# Namespace: {args.namespace} | Space: {args.space_slug}",
+        "set -euo pipefail",
+        f'STAGE="{stage_root}"',
+        f'NS="{args.namespace}"',
+        "",
+        "# 1. Create & upload Interactive Static Space:",
+        f'hf repo create "$NS/{args.space_slug}" --repo-type space --space-sdk static --exist-ok',
+        f'hf upload "$NS/{args.space_slug}" "$STAGE/space-{args.space_slug}" . --repo-type space',
+        "",
+        "# 2. Create & upload all 8 Turbo Shrink Model Repos:",
+    ]
+    for repo in repos:
+        sh_lines += [
+            f'hf repo create "$NS/{repo.slug}" --repo-type model --exist-ok',
+            f'hf upload "$NS/{repo.slug}" "$STAGE/{repo.slug}" . --repo-type model',
+        ]
+    sh_lines += [
+        "",
+        "# 3. Then group the Space + all 8 model repos into one 'Turbo Shrink' Collection in the HF UI (or via HfApi.create_collection)!",
+    ]
+    up_sh = stage_root / "UPLOAD_COMMANDS.sh"
+    up_sh.write_text("\n".join(sh_lines) + "\n", encoding="utf-8")
+    up_sh.chmod(0o755)
+
+    (stage_root / "manifest.json").write_text(
+        json.dumps(
+            {
+                "namespace": args.namespace,
+                "space_slug": args.space_slug,
+                "space_bytes": space_bytes,
+                "total_weight_files": total_weight_files,
+                "total_weight_bytes": total_weight_bytes,
+                "repos": summary_rows,
+            },
+            indent=2,
+        ),
+        encoding="utf-8",
+    )
+
+    print(
+        f"\n[TURBO SHRINK COLLECTION STAGED] {stage_root}\n"
+        f"  Interactive Space : {fmt_size(space_bytes)} (`space-{args.space_slug}`)\n"
+        f"  8 Model Repos     : {total_weight_files} weights ({fmt_size(total_weight_bytes)})\n"
+        f"  Grand Total       : {fmt_size(space_bytes + total_weight_bytes)} (ZERO uploaded — local staging only!)\n"
+        f"  Preview Space     : python -m http.server 8782 --bind 127.0.0.1 --directory {space_dir}"
+    )
+
+
+if __name__ == "__main__":
+    main()
