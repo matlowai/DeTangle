@@ -31,6 +31,8 @@ import exp33_h3_temporal_derope as e33
 from exp40_zimage_8th_family_factorial import CORNERS_8, PROMPTS as CAL_PROMPTS
 from exp43_ltx25_22b_live_basins import LTX_DISTILLED_SIGMAS
 from exp50_ltx25_derope_x_precliff_basins import load_mainodes_derope_and_dials
+from exp52_ltx25_2x_hd_derope_basins import read_mp4_u8
+from exp56_ltx25_ood6_2x_hd_derope_benchmark import trim_host_ram
 from metrics import (
     DinoScorer,
     make_contact_sheet,
@@ -163,6 +165,8 @@ def main():
 
     from comfy.cli_args import args
     args.use_pytorch_cross_attention = True
+    args.gpu_only = True
+    args.disable_pinned_memory = True
 
     import comfy.model_management as mm
     import comfy.sample
@@ -208,16 +212,17 @@ def main():
             conds_24[pk] = n_lt.LTXVConditioning.execute(positive=pos_raw, negative=neg_raw, frame_rate=24.0).result
             conds_48[pk] = n_lt.LTXVConditioning.execute(positive=pos_raw, negative=neg_raw, frame_rate=48.0).result
     del clip
-    mm.unload_all_models(); mm.soft_empty_cache(); gc.collect()
+    mm.unload_all_models(); mm.soft_empty_cache(); torch.cuda.empty_cache(); trim_host_ram()
 
     m_ltx = comfy.sd.load_diffusion_model(str(models_root / "diffusion_models/ltx25/ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors"))
     sd_v, meta_v = comfy.utils.load_torch_file(str(models_root / "vae/ltx25/ltx-2.5-video-vae-bf16.safetensors"), return_metadata=True)
-    vvae = comfy.sd.VAE(sd=sd_v, metadata=meta_v)
+    vvae = comfy.sd.VAE(sd=sd_v, metadata=meta_v); del sd_v
     sd_a, meta_a = comfy.utils.load_torch_file(str(models_root / "vae/ltx25/ltx-2.5-audio-vae-bf16.safetensors"), return_metadata=True)
-    avae = comfy.sd.VAE(sd=sd_a, metadata=meta_a)
+    avae = comfy.sd.VAE(sd=sd_a, metadata=meta_a); del sd_a
     up_model = n_hy.LatentUpscaleModelLoader.execute(
         model_name="ltx25/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors"
     ).result[0]
+    trim_host_ram()
 
     m_c0 = dials_nodes.BasinDialRack.execute(
         model=m_ltx, basin_file="dials/basins/ltx25_early_b10_16_22_spatial.basin.safetensors",
@@ -250,12 +255,12 @@ def main():
         return out_av, time.time() - t0
 
     sigma_results = {}
-    sigma_frames = {}
+    sigma_times = {}
     for pk in ("knight_sword_arc", "swordswoman_cartwheel"):
         pinfo = e33.PROMPTS[pk]
         sigma_results[pk] = {}
-        sigma_frames[pk] = {}
-        # Generate Stage-1 once for c0 and c7, then sweep all 3 stage-2 sigma schedules on the EXACT SAME dilated upscaled latent!
+        sigma_times[pk] = {}
+        # Generate Stage-1 once for c0 and c7, keeping only tiny latents; never store decoded HD frames in RAM!
         s1_cache = {}
         for ck, mp1 in [("c0", m_c0), ("c7", m_c7)]:
             with torch.inference_mode():
@@ -288,13 +293,13 @@ def main():
                 dil_vlat = vae_enc_tiled.encode(vae=vvae, pixels=smeared_imgs, tile_size=512, overlap=64, temporal_size=64, temporal_overlap=16)[0]
                 up_dil_v = n_ltu.LTXVLatentUpsampler.execute(samples=dil_vlat, upscale_model=up_model, vae=vvae).result[0]
                 s1_cache[ck] = (up_norm_v, up_dil_v, hold_used, int(dil_f), p1_aud, t_s1)
-                del p1_s1_imgs, smeared_imgs, dil_vlat
-                mm.unload_all_models(); mm.soft_empty_cache(); gc.collect()
+                del v_lat, a_lat, init_av, p1_av, p1_vlat, p1_alat, p1_s1_imgs, smeared_imgs, dil_vlat
+                torch.cuda.empty_cache(); trim_host_ram()
 
         for sk, slbl, slist in SIGMA_SCHEDULES:
             sig_t = torch.tensor(slist, dtype=torch.float32)
             sigma_results[pk][sk] = {"label": slbl, "sigmas": slist}
-            sigma_frames[pk][sk] = {}
+            sigma_times[pk][sk] = {}
             for ck in ("c0", "c7"):
                 up_norm_v, up_dil_v, hold_used, dil_f, p1_aud, t_s1 = s1_cache[ck]
                 with torch.inference_mode():
@@ -302,27 +307,28 @@ def main():
                     nav = n_lt.LTXVConcatAVLatent.execute(video_latent=up_norm_v, audio_latent=na).result[0]
                     nout, t_ns2 = sample_ltx_av(m_ltx, conds_24[pk][0], conds_24[pk][1], nav, pinfo["seed_p2"], sig_t)
                     nv, _ = n_lt.LTXVSeparateAVLatent.execute(av_latent=nout).result
-                    mm.unload_all_models(); mm.soft_empty_cache()
                     n_imgs = vae_dec_tiled.decode(vae=vvae, samples=nv, tile_size=512, overlap=64, temporal_size=64, temporal_overlap=16)[0]
                     u8_n = (n_imgs.detach().float().cpu().numpy() * 255.0).round().clip(0, 255).astype(np.uint8)
                     e33.write_mp4(u8_n, p1_aud, vid_dir / f"{pk}_{sk}_{ck}_normal.mp4", fps=24)
+                    del na, nav, nout, nv, n_imgs, u8_n
 
                     da = n_lta.LTXVEmptyLatentAudio.execute(frames_number=dil_f, frame_rate=48.0, batch_size=1, audio_vae=avae).result[0]
                     dav = n_lt.LTXVConcatAVLatent.execute(video_latent=up_dil_v, audio_latent=da).result[0]
                     dout, t_ds2 = sample_ltx_av(m_ltx, conds_48[pk][0], conds_48[pk][1], dav, pinfo["seed_p2"], sig_t)
                     dv, _ = n_lt.LTXVSeparateAVLatent.execute(av_latent=dout).result
-                    mm.unload_all_models(); mm.soft_empty_cache()
                     d_imgs = vae_dec_tiled.decode(vae=vvae, samples=dv, tile_size=512, overlap=64, temporal_size=64, temporal_overlap=16)[0]
                     rec = n_recover.recover(images=d_imgs, hold_map=hold_used)[0]
                     u8_d = (rec.detach().float().cpu().numpy() * 255.0).round().clip(0, 255).astype(np.uint8)
                     e33.write_mp4(u8_d, p1_aud, vid_dir / f"{pk}_{sk}_{ck}_derope.mp4", fps=24)
-                    sigma_frames[pk][sk][ck] = (u8_n, u8_d, round(t_s1 + t_ds2, 1))
-                    del na, nav, nout, nv, n_imgs, da, dav, dout, dv, d_imgs, rec
-                    mm.soft_empty_cache()
-            print(f"  [{pk} {sk}] rendered c0 & c7 Normal+DeRoPE ({sigma_frames[pk][sk]['c0'][2]}s / {sigma_frames[pk][sk]['c7'][2]}s)")
+                    sigma_times[pk][sk][ck] = round(t_s1 + t_ds2, 1)
+                    del da, dav, dout, dv, d_imgs, rec, u8_d
+                    torch.cuda.empty_cache(); trim_host_ram()
+            print(f"  [{pk} {sk}] rendered c0 & c7 Normal+DeRoPE ({sigma_times[pk][sk]['c0']}s / {sigma_times[pk][sk]['c7']}s)")
+        del s1_cache
+        torch.cuda.empty_cache(); trim_host_ram()
 
     del m_ltx, m_c0, m_c7, vvae, avae, up_model
-    mm.unload_all_models(); mm.soft_empty_cache(); gc.collect()
+    mm.unload_all_models(); mm.soft_empty_cache(); torch.cuda.empty_cache(); trim_host_ram()
 
     # =========================================================================
     # PART B-2: FLUX.2-Klein-9B Live Style Coexistence (`dever_blueprint` & `real-slider-v2`)!
@@ -347,7 +353,7 @@ def main():
             for st_k, plist in style_prompts.items()
         }
     del clip_f
-    mm.unload_all_models(); mm.soft_empty_cache(); gc.collect()
+    mm.unload_all_models(); mm.soft_empty_cache(); torch.cuda.empty_cache(); trim_host_ram()
 
     m_flx = comfy.sd.load_diffusion_model(str(models_root / "diffusion_models/flux-klein/flux-2-klein-base-9b.safetensors"))
     vae_flx = comfy.sd.VAE(sd=comfy.utils.load_torch_file(str(models_root / "vae/flux2-vae.safetensors")))
@@ -411,13 +417,16 @@ def main():
     # =========================================================================
     # SCORING BOTH PARTS + PLOTS & CONTACT SHEETS!
     # =========================================================================
-    print("\n=== Scoring Exp 57A (LTX-2.5 Sigma Law) & Exp 57B (FLUX.2 Style Coexistence) ===")
+    print("\n=== Scoring Exp 57A (LTX-2.5 Sigma Law, Streaming from Disk) & Exp 57B (FLUX.2 Style Coexistence) ===")
     dino = DinoScorer(device)
     for pk in ("knight_sword_arc", "swordswoman_cartwheel"):
         rows_s, rlbls_s = [], []
         for sk, slbl, _ in SIGMA_SCHEDULES:
-            u0_n, u0_d, t0 = sigma_frames[pk][sk]["c0"]
-            u7_n, u7_d, t7 = sigma_frames[pk][sk]["c7"]
+            u0_n = read_mp4_u8(vid_dir / f"{pk}_{sk}_c0_normal.mp4")
+            u0_d = read_mp4_u8(vid_dir / f"{pk}_{sk}_c0_derope.mp4")
+            u7_n = read_mp4_u8(vid_dir / f"{pk}_{sk}_c7_normal.mp4")
+            u7_d = read_mp4_u8(vid_dir / f"{pk}_{sk}_c7_derope.mp4")
+            t0, t7 = sigma_times[pk][sk]["c0"], sigma_times[pk][sk]["c7"]
             b0, pf0, _ = e33.peak_motion_window(u0_n, count=6, step=2)
             b7, pf7, _ = e33.peak_motion_window(u7_n, count=6, step=2)
             m0n, m0d = e33.clip_metrics(u0_n, b0, dino), e33.clip_metrics(u0_d, b0, dino)
@@ -445,6 +454,8 @@ def main():
                 "mean_derope_s": round(0.5 * (t0 + t7), 1),
             })
             rows_s.append([Image.fromarray(u0_n[pf0]), Image.fromarray(u0_d[pf0]), Image.fromarray(u7_n[pf7]), Image.fromarray(u7_d[pf7])])
+            del u0_n, u0_d, u7_n, u7_d
+            trim_host_ram()
             sr = sigma_results[pk][sk]
             rlbls_s.append(f"{slbl}\ntCos {sr['tcos_normal']:.3f}->{sr['tcos_derope']:.3f} | Keep {sr['keep_cos']:.3f}\nDINO Surv {sr['dino_survival']:.2f}x | Pat Surv {sr['pat_survival']:.2f}x")
         make_contact_sheet(

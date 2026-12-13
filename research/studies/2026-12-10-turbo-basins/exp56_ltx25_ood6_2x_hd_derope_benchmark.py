@@ -15,6 +15,7 @@ Across same-seed Pre-Cliff Spatial Basins `c0 (---)` vs `c7 (+++)` (4 HD AV MP4s
 """
 from __future__ import annotations
 
+import ctypes
 import gc
 import json
 import sys
@@ -24,6 +25,24 @@ from pathlib import Path
 import numpy as np
 import torch
 from PIL import Image
+
+
+def trim_host_ram():
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:
+        pass
+
+
+def valid_mp4_49(path: Path) -> bool:
+    if not path.is_file() or path.stat().st_size < 100_000:
+        return False
+    try:
+        arr = read_mp4_u8(path)
+        return arr.shape[0] == LEN
+    except Exception:
+        return False
 
 import exp33_h3_temporal_derope as e33
 from exp43_ltx25_22b_live_basins import LTX_DISTILLED_SIGMAS
@@ -64,6 +83,8 @@ def main():
 
     from comfy.cli_args import args
     args.use_pytorch_cross_attention = True
+    args.gpu_only = True
+    args.disable_pinned_memory = True
 
     import comfy.model_management as mm
     import comfy.sd
@@ -97,18 +118,22 @@ def main():
     del clip
     mm.unload_all_models()
     mm.soft_empty_cache()
-    gc.collect()
+    torch.cuda.empty_cache()
+    trim_host_ram()
 
-    # 2. Load LTX-2.5 22B Transformer + VAEs + x2 Upsampler
-    print("=== Loading LTX-2.5 22B Transformer + VAEs + x2 Latent Upsampler ===")
+    # 2. Load LTX-2.5 22B Transformer + VAEs + x2 Upsampler (100% GPU-resident in 96 GiB VRAM!)
+    print("=== Loading LTX-2.5 22B Transformer + VAEs + x2 Latent Upsampler (GPU-only VRAM resident) ===")
     m_ltx = comfy.sd.load_diffusion_model(str(models_root / "diffusion_models/ltx25/ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors"))
     sd_v, meta_v = comfy.utils.load_torch_file(str(models_root / "vae/ltx25/ltx-2.5-video-vae-bf16.safetensors"), return_metadata=True)
     vvae = comfy.sd.VAE(sd=sd_v, metadata=meta_v)
+    del sd_v
     sd_a, meta_a = comfy.utils.load_torch_file(str(models_root / "vae/ltx25/ltx-2.5-audio-vae-bf16.safetensors"), return_metadata=True)
     avae = comfy.sd.VAE(sd=sd_a, metadata=meta_a)
+    del sd_a
     up_model = n_hy.LatentUpscaleModelLoader.execute(
         model_name="ltx25/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors"
     ).result[0]
+    trim_host_ram()
 
     m_c0 = dials_nodes.BasinDialRack.execute(
         model=m_ltx, basin_file="dials/basins/ltx25_early_b10_16_22_spatial.basin.safetensors",
@@ -142,13 +167,23 @@ def main():
         return out_av, time.time() - t0
 
     results = {}
-    stored = {}
     for pk, sd, _ptxt in OOD6_SCENES:
         results[pk] = {"arms": {}}
         for ak, albl, mp1 in [("precliff_c0", "Pre-Cliff c0 (---)", m_c0), ("precliff_c7", "Pre-Cliff c7 (+++)", m_c7)]:
             tag = f"{pk}_{ak}"
             p_norm = vid_dir / f"{tag}_normal.mp4"
             p_dr = vid_dir / f"{tag}_derope.mp4"
+            if valid_mp4_49(p_norm) and valid_mp4_49(p_dr):
+                print(f"  [SKIP CACHED] {tag} (both 49f HD MP4s valid on disk)")
+                results[pk]["arms"][ak] = {
+                    "label": albl,
+                    "normal_s": 0.0,
+                    "derope_s": 0.0,
+                    "dilated_frames": 0,
+                    "normal_mp4": f"exp56_ltx25_ood6_2x_hd_derope/videos/{tag}_normal.mp4",
+                    "derope_mp4": f"exp56_ltx25_ood6_2x_hd_derope/videos/{tag}_derope.mp4",
+                }
+                continue
             print(f"\n--- Exp 56 Running {tag} (640x384 -> 2x HD 1280x768) ---")
             with torch.inference_mode():
                 v_lat = n_lt.EmptyLTXVLatentVideo.execute(width=W_S1, height=H_S1, length=LEN, batch_size=1).result[0]
@@ -157,19 +192,18 @@ def main():
                 p1_av, t_s1 = sample_ltx_av(mp1, conds_24[pk][0], conds_24[pk][1], init_av, sd, sigmas_s1)
                 p1_vlat, p1_alat = n_lt.LTXVSeparateAVLatent.execute(av_latent=p1_av).result
                 p1_aud = n_aud.VAEDecodeAudio.execute(samples=p1_alat, vae=avae).result[0]
+                del v_lat, a_lat, init_av, p1_av, p1_alat
 
                 up_norm_v = n_ltu.LTXVLatentUpsampler.execute(samples=p1_vlat, upscale_model=up_model, vae=vvae).result[0]
                 norm_a = n_lta.LTXVEmptyLatentAudio.execute(frames_number=LEN, frame_rate=24.0, batch_size=1, audio_vae=avae).result[0]
                 norm_av_in = n_lt.LTXVConcatAVLatent.execute(video_latent=up_norm_v, audio_latent=norm_a).result[0]
-                mm.unload_all_models(); mm.soft_empty_cache()
                 norm_av_out, t_norm_s2 = sample_ltx_av(m_ltx, conds_24[pk][0], conds_24[pk][1], norm_av_in, sd + 100, sigmas_s2)
                 norm_v_out, _ = n_lt.LTXVSeparateAVLatent.execute(av_latent=norm_av_out).result
-                mm.unload_all_models(); mm.soft_empty_cache()
                 norm_hd_imgs = vae_dec_tiled.decode(vae=vvae, samples=norm_v_out, tile_size=512, overlap=64, temporal_size=64, temporal_overlap=16)[0]
                 u8_norm = (norm_hd_imgs.detach().float().cpu().numpy() * 255.0).round().clip(0, 255).astype(np.uint8)
                 e33.write_mp4(u8_norm, p1_aud, p_norm, fps=24)
-                del up_norm_v, norm_a, norm_av_in, norm_av_out, norm_v_out, norm_hd_imgs
-                mm.soft_empty_cache()
+                del up_norm_v, norm_a, norm_av_in, norm_av_out, norm_v_out, norm_hd_imgs, u8_norm
+                torch.cuda.empty_cache()
 
                 p1_s1_imgs = vae_dec_tiled.decode(vae=vvae, samples=p1_vlat, tile_size=512, overlap=64, temporal_size=64, temporal_overlap=16)[0]
                 hold_raw, _, _, _, _, _ = n_oracle.read(
@@ -189,8 +223,8 @@ def main():
                     smeared_imgs, hold_used, dil_f, _ = n_smear.smear(
                         images=p1_s1_imgs, dilation=4, hold_map=hold_ltx, expand_to_end=False,
                     )
-                del p1_s1_imgs
-                mm.unload_all_models(); mm.soft_empty_cache(); gc.collect()
+                del p1_s1_imgs, p1_vlat
+                torch.cuda.empty_cache()
 
                 dil_vlat = vae_enc_tiled.encode(vae=vvae, pixels=smeared_imgs, tile_size=512, overlap=64, temporal_size=64, temporal_overlap=16)[0]
                 del smeared_imgs
@@ -199,16 +233,19 @@ def main():
                 dil_alat = n_lta.LTXVEmptyLatentAudio.execute(frames_number=int(dil_f), frame_rate=48.0, batch_size=1, audio_vae=avae).result[0]
                 dil_av = n_lt.LTXVConcatAVLatent.execute(video_latent=up_dil_v, audio_latent=dil_alat).result[0]
                 del up_dil_v, dil_alat
-                mm.unload_all_models(); mm.soft_empty_cache()
 
                 p2_av, t_dr_s2 = sample_ltx_av(m_ltx, conds_48[pk][0], conds_48[pk][1], dil_av, sd + 100, sigmas_s2)
                 p2_vlat, _ = n_lt.LTXVSeparateAVLatent.execute(av_latent=p2_av).result
                 del dil_av, p2_av
-                mm.unload_all_models(); mm.soft_empty_cache()
                 p2_dil_imgs = vae_dec_tiled.decode(vae=vvae, samples=p2_vlat, tile_size=512, overlap=64, temporal_size=64, temporal_overlap=16)[0]
+                del p2_vlat
                 rec_imgs = n_recover.recover(images=p2_dil_imgs, hold_map=hold_used)[0]
+                del p2_dil_imgs
                 u8_dr = (rec_imgs.detach().float().cpu().numpy() * 255.0).round().clip(0, 255).astype(np.uint8)
                 e33.write_mp4(u8_dr, p1_aud, p_dr, fps=24)
+                del rec_imgs, u8_dr, p1_aud
+                torch.cuda.empty_cache()
+                trim_host_ram()
 
             t_norm = t_s1 + t_norm_s2
             t_dr = t_s1 + t_dr_s2
@@ -221,20 +258,22 @@ def main():
                 "normal_mp4": f"exp56_ltx25_ood6_2x_hd_derope/videos/{tag}_normal.mp4",
                 "derope_mp4": f"exp56_ltx25_ood6_2x_hd_derope/videos/{tag}_derope.mp4",
             }
-            stored[tag] = (u8_norm, u8_dr)
 
     del m_ltx, m_c0, m_c7, vvae, avae, up_model
-    mm.unload_all_models(); mm.soft_empty_cache(); gc.collect()
+    mm.unload_all_models(); mm.soft_empty_cache(); torch.cuda.empty_cache(); trim_host_ram()
 
-    # 3. Score ALL 24 Unseen HD AV MP4s + Build 6-Scene Showcase Contact Sheet!
-    print("\n=== Exp 56: Scoring 24 Unseen OOD-6 Native HD 1280x768 AV Clips ===")
+    # 3. Score ALL 24 Unseen HD AV MP4s streaming ONE scene at a time from disk (zero RAM bloat!)
+    print("\n=== Exp 56: Scoring 24 Unseen OOD-6 Native HD 1280x768 AV Clips (Streaming from Disk) ===")
     dino = DinoScorer(device)
     rows_sheet, rlbls_sheet = [], []
     tcos_lifts, keeps, dino_ratios, pat_ratios, dr_times = [], [], [], [], []
     for pk, _sd, _ptxt in OOD6_SCENES:
         row_ims = []
-        for ak in ("precliff_c0", "precliff_c7"):
-            u8_n, u8_d = stored[f"{pk}_{ak}"]
+        u8_c0_n = read_mp4_u8(vid_dir / f"{pk}_precliff_c0_normal.mp4")
+        u8_c0_d = read_mp4_u8(vid_dir / f"{pk}_precliff_c0_derope.mp4")
+        u8_c7_n = read_mp4_u8(vid_dir / f"{pk}_precliff_c7_normal.mp4")
+        u8_c7_d = read_mp4_u8(vid_dir / f"{pk}_precliff_c7_derope.mp4")
+        for ak, u8_n, u8_d in [("precliff_c0", u8_c0_n, u8_c0_d), ("precliff_c7", u8_c7_n, u8_c7_d)]:
             burst_idxs, peak_f, _ = e33.peak_motion_window(u8_n, count=6, step=2)
             m_n = e33.clip_metrics(u8_n, burst_idxs, dino)
             m_d = e33.clip_metrics(u8_d, burst_idxs, dino)
@@ -253,17 +292,18 @@ def main():
             })
             tcos_lifts.append(m_d["tcos"] - m_n["tcos"])
             keeps.append(keep)
-            dr_times.append(rec["derope_s"])
+            if rec["derope_s"] > 0:
+                dr_times.append(rec["derope_s"])
             row_ims.extend([Image.fromarray(u8_n[peak_f]), Image.fromarray(u8_d[peak_f])])
 
         # Same-seed c0 <-> c7 HD Basin Survival across Joint 2x HD DeRoPE!
-        u8_c0_n, u8_c0_d = stored[f"{pk}_precliff_c0"]
-        u8_c7_n, u8_c7_d = stored[f"{pk}_precliff_c7"]
         sample_fs = [0, 12, 24, 36, 48]
         cn0, pn0 = dino.embed_cls_and_patches([Image.fromarray(u8_c0_n[i]) for i in sample_fs])
         cn7, pn7 = dino.embed_cls_and_patches([Image.fromarray(u8_c7_n[i]) for i in sample_fs])
         cd0, pd0 = dino.embed_cls_and_patches([Image.fromarray(u8_c0_d[i]) for i in sample_fs])
         cd7, pd7 = dino.embed_cls_and_patches([Image.fromarray(u8_c7_d[i]) for i in sample_fs])
+        del u8_c0_n, u8_c0_d, u8_c7_n, u8_c7_d
+        trim_host_ram()
         d_n = float(np.mean([pairwise_dino_diversity(torch.stack([cn0[i], cn7[i]]))[0] for i in range(len(sample_fs))]))
         d_d = float(np.mean([pairwise_dino_diversity(torch.stack([cd0[i], cd7[i]]))[0] for i in range(len(sample_fs))]))
         p_n = float(np.mean([pairwise_patch_layout_div(torch.stack([pn0[i], pn7[i]])) for i in range(len(sample_fs))]))
