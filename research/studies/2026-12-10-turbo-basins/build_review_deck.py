@@ -780,6 +780,27 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
                              lap=m.get("lap_rms"), vs_tea=m.get("vs_teacher")))
         for p in ("beach", "clockmaker", "cafe_sign"):
             e18_imgs[p][ak] = {f"s{sd}": f"exp18_ig46_zero_shift/imgs/{ak}__{p}__s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
+    # Append Native 4s & Native 3s (0 KB) controls from Exp 58/59 for direct side-by-side wiping!
+    j58_e18 = load_json_safe(out_root / "exp58_ig46_sub1mb_turbo/exp58_metrics.json")
+    j59_e18 = load_json_safe(out_root / "exp59_ig46_2step_3step_reduction/exp59_metrics.json")
+    if (out_root / "exp58_ig46_sub1mb_turbo/tiles/native_4s__beach__s5001.jpg").is_file():
+        m4 = j58_e18.get("arms", {}).get("native_4s", {})
+        e18_arms.append(_arm("ig46_native_4s", "Native IG 4.6 4s Control (0 KB, 1.60s)", "control",
+                             "Stock 0 KB Native IG 4.6 running 4 steps (Exp 58): 'OPEE 1244H' typo on cafe_sign s5004.",
+                             size_mb=0.0, speed=m4.get("s_per_img"), clip=m4.get("clip_score"),
+                             dino=m4.get("dino_div"), pat=m4.get("patch_div"), lum=m4.get("lum_div"),
+                             lap=m4.get("lap_rms"), vs_tea=m4.get("vs_teacher")))
+        for p in ("beach", "clockmaker", "cafe_sign"):
+            e18_imgs[p]["ig46_native_4s"] = {f"s{sd}": f"exp58_ig46_sub1mb_turbo/tiles/native_4s__{p}__s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
+    if (out_root / "exp59_ig46_2step_3step_reduction/tiles/nat_3s__beach__s5001.jpg").is_file():
+        m3 = j59_e18.get("arms", {}).get("nat_3s", {})
+        e18_arms.append(_arm("ig46_native_3s", "Native IG 4.6 3s Control (0 KB, 1.15s)", "control",
+                             "Stock 0 KB Native IG 4.6 running 3 steps (Exp 59): noticeably softer/foggier (vsTea 29.72).",
+                             size_mb=0.0, speed=m3.get("s_per_img"), clip=m3.get("clip_score"),
+                             dino=m3.get("dino_div"), pat=m3.get("patch_div"), lum=m3.get("lum_div"),
+                             lap=m3.get("lap_rms"), vs_tea=m3.get("vs_teacher")))
+        for p in ("beach", "clockmaker", "cafe_sign"):
+            e18_imgs[p]["ig46_native_3s"] = {f"s{sd}": f"exp59_ig46_2step_3step_reduction/tiles/nat_3s__{p}__s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
     suites.append({
         "id": "ig46_exp18_9arm",
         "model": "Ideogram 4.6 (9.3B Zero-Shift)",
