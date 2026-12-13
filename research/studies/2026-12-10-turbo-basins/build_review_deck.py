@@ -2889,63 +2889,63 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "ref_nat_3s",
         })
 
-    # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
+    # ==================== TAB 3: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
-        {"model": "Ideogram 4.6 (9.3B Zero-Shift)", "arm": "★ SUB-1MB: 820 KB R1 B22–33 w1+w3 No-AdaLN (4s Pure & 5s Graft, 1,033×!)", "suite": "ig46_exp58_sub1mb_4s",
-         "orig_mb": 846.8, "new_mb": 0.82, "comp_x": 1033.2, "orig_s": 4.29, "new_s": 1.59, "speed_x": 2.70,
-         "metric_note": "1,033× smaller & 2.70× faster! Cures TurboTime's beach s5002 cloning bug & Native 4s 'OPEE' typo; 5s Graft hits #1 vsTeacher 10.24!"},
-        {"model": "Ideogram 4.6 (9.3B Zero-Shift)", "arm": "★ EXTREME 383 KB R1 B24–33 Pure AdaLN (5s Native Graft, 2,213×!)", "suite": "ig46_exp58_sub1mb_5s_graft",
-         "orig_mb": 846.8, "new_mb": 0.38, "comp_x": 2213.3, "orig_s": 4.29, "new_s": 1.92, "speed_x": 2.23,
-         "metric_note": "2,213× smaller (10 Rank-1 adaln layers only, 383 KB!) Step-1 Graft -> Native Base: 12/12 spotless, CLIP 29.20, lap 17.44, vsTea 11.66!"},
-        {"model": "MOSS-Image (5B)", "arm": "1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
-         "orig_mb": 1134.0, "new_mb": 1.83, "comp_x": 620.0, "orig_s": 1.78, "new_s": 0.98, "speed_x": 1.82,
-         "metric_note": "20 OOD prompts: 82% Teacher DINO gap closed, ΔCLIP -0.02, sharper lap 14.23 vs 13.79"},
-        {"model": "MOSS-Image (5B)", "arm": "4.47 MB FP32 R1 B21–41 + M=0.00 (4s Max)", "suite": "moss_exp17_ood20",
-         "orig_mb": 1134.0, "new_mb": 4.47, "comp_x": 254.0, "orig_s": 1.78, "new_s": 1.04, "speed_x": 1.71,
-         "metric_note": "20 OOD prompts: 89% Teacher DINO gap closed, CLIP 30.10 (beats full 30.06!)"},
-        {"model": "MOSS-Image (5B)", "arm": "5-Step Quality Graft (R1 M=0.25 -> 8s R4)", "suite": "moss_exp17_ood20",
-         "orig_mb": 1134.0, "new_mb": 4.47, "comp_x": 254.0, "orig_s": 1.78, "new_s": 1.61, "speed_x": 1.11,
-         "metric_note": "STILL faster than 4-step 1.13 GB full while jumping sharpness +26% (lap 17.34)!"},
-        {"model": "MOSS-Image (5B)", "arm": "1.01 MB FFN-Only R1 B25–41 (Beach Extreme)", "suite": "moss_exp3b_4s_speedup",
-         "orig_mb": 1134.0, "new_mb": 1.01, "comp_x": 1122.0, "orig_s": 1.91, "new_s": 0.91, "speed_x": 2.10,
-         "metric_note": "1,122× compression & 2.10× live speedup (attention LoRA completely dropped!)"},
-        {"model": "Ideogram 4.6 (9.3B Zero-Shift)", "arm": "★ 5s Native Graft (26.5 MB R4 Step 1 -> Native Base)", "suite": "ig46_exp18_9arm",
-         "orig_mb": 846.8, "new_mb": 26.46, "comp_x": 32.0, "orig_s": 4.29, "new_s": 2.81, "speed_x": 1.53,
-         "metric_note": "1.53× faster than 4s full & 2.0× faster than 12s Native; top DINO 19.99, closest Teacher 14.02, 0 dups, 4/4 OPEN 24H text!"},
-        {"model": "Ideogram 4.6 (9.3B Zero-Shift)", "arm": "6.62 MB BF16 R1 TurboTime (4s, 128×)", "suite": "ig46_exp18_9arm",
+        {"model": "Ideogram 4.6 (9.3B Zero-Shift)", "basis": "LoRA→Micro (Merged BF16)", "arm": "★ SUB-1MB: 820 KB R1 B22–33 w1+w3 No-AdaLN (4s Pure, 1,033×!)", "suite": "ig46_exp58_sub1mb_4s",
+         "orig_mb": 846.8, "new_mb": 0.82, "comp_x": 1033.2, "orig_s": 1.60, "new_s": 1.59, "speed_x": 1.01,
+         "metric_note": "1,033× smaller LoRA! Same-step merged BF16 speed ≈ 1.00× (1.59s vs 1.60s Native 4s / 1.80s Full 4s; 2.97× faster than 12s Native 4.72s). Cures beach s5002 cloning & 'OPEE' typo!"},
+        {"model": "Ideogram 4.6 (9.3B Zero-Shift)", "basis": "LoRA→Micro (5s Step-1 Graft)", "arm": "★ EXTREME 383 KB R1 B24–33 Pure AdaLN (5s Native Graft, 2,213×!)", "suite": "ig46_exp58_sub1mb_5s_graft",
+         "orig_mb": 846.8, "new_mb": 0.38, "comp_x": 2213.3, "orig_s": 4.72, "new_s": 1.92, "speed_x": 2.46,
+         "metric_note": "2,213× smaller LoRA (10 Rank-1 adaln layers, Step 1 only)! 2.46× faster than 12s Native (4.72s -> 1.92s), 12/12 spotless, CLIP 29.20, lap 17.44, vsTea 11.66!"},
+        {"model": "Ideogram 4.6 (9.3B Zero-Shift)", "basis": "Step Reduction (12s→5s Graft)", "arm": "★ 5s Native Graft (26.5 MB R4 Step 1 -> Native Base, 32×)", "suite": "ig46_exp18_9arm",
+         "orig_mb": 846.8, "new_mb": 26.46, "comp_x": 32.0, "orig_s": 5.59, "new_s": 2.81, "speed_x": 1.99,
+         "metric_note": "1.99× faster than 12s Native (5.59s -> 2.81s; 2.25s in Exp 35 vs 1.80s Full 4s), top DINO 19.99, closest Teacher 14.02, 0 dups, 4/4 OPEN 24H text!"},
+        {"model": "Ideogram 4.6 (9.3B Zero-Shift)", "basis": "LoRA→Micro (Dynamic Hook)", "arm": "6.62 MB BF16 R1 TurboTime (4s, 128×, unmerged hook)", "suite": "ig46_exp18_9arm",
          "orig_mb": 846.8, "new_mb": 6.62, "comp_x": 128.0, "orig_s": 4.29, "new_s": 2.12, "speed_x": 2.02,
-         "metric_note": "128× smaller, 2.02× faster than 847 MB full; matches CLIP (29.69 vs 29.68) at 2.12 s/img!"},
-        {"model": "MiniMax-H3 Video (50-blk)", "arm": "★ 5s Graft: 3.91 MB R1 M=0 -> 21 MB LX2V 8s R4 (39f)", "suite": "h3_exp21_vid_graft",
+         "metric_note": "128× smaller; 2.02× faster ONLY in unmerged dynamic-hook mode (Exp 18: 4.29s -> 2.12s; merged BF16 speed is ~1.62s ≈ 1.00× in Exp 58). Matches CLIP (29.69 vs 29.68)."},
+        {"model": "MOSS-Image (5B)", "basis": "LoRA→Micro (int8 Hook-Mode)", "arm": "★ 1.83 MB BF16 R1 B25–41 + M=0.25 (4s Winner)", "suite": "moss_exp17_ood20",
+         "orig_mb": 1134.0, "new_mb": 1.83, "comp_x": 620.0, "orig_s": 1.78, "new_s": 0.98, "speed_x": 1.82,
+         "metric_note": "620× smaller; 1.82× faster on int8_convrot dynamic hooks (8.9× vs 25s Teacher 8.74s). 20 OOD: 82% Teacher DINO gap closed, ΔCLIP -0.02, lap 14.23 vs 13.79."},
+        {"model": "MOSS-Image (5B)", "basis": "LoRA→Micro (int8 Hook-Mode)", "arm": "4.47 MB FP32 R1 B21–41 + M=0.00 (4s Max)", "suite": "moss_exp17_ood20",
+         "orig_mb": 1134.0, "new_mb": 4.47, "comp_x": 254.0, "orig_s": 1.78, "new_s": 1.04, "speed_x": 1.71,
+         "metric_note": "254× smaller; 1.71× faster on int8 dynamic hooks. 20 OOD: 89% Teacher DINO gap closed, CLIP 30.10 (beats full 30.06!)."},
+        {"model": "MOSS-Image (5B)", "basis": "Step-1 Graft (int8 Hook-Mode)", "arm": "★ 5-Step Quality Graft (R1 M=0.25 -> 8s R4)", "suite": "moss_exp17_ood20",
+         "orig_mb": 1134.0, "new_mb": 4.47, "comp_x": 254.0, "orig_s": 1.78, "new_s": 1.61, "speed_x": 1.11,
+         "metric_note": "1.11× faster than 4s Full int8 hook while jumping sharpness +26% (lap 17.34 vs 13.79) & 83% Teacher DINO!"},
+        {"model": "MOSS-Image (5B)", "basis": "LoRA→Micro (int8 Hook-Mode)", "arm": "1.01 MB FFN-Only R1 B25–41 (Attention Dropped!)", "suite": "moss_exp3b_4s_speedup",
+         "orig_mb": 1134.0, "new_mb": 1.01, "comp_x": 1122.0, "orig_s": 1.91, "new_s": 0.91, "speed_x": 2.10,
+         "metric_note": "1,122× smaller & 2.10× faster in int8 dynamic-hook mode (attention LoRA completely dropped — proves FFN is the 4s engine!)."},
+        {"model": "MiniMax-H3 Video (50-blk)", "basis": "LoRA→Micro (int8 Hook-Mode)", "arm": "★ 5s Graft: 3.91 MB R1 M=0 -> 21 MB LX2V 8s R4 (39f)", "suite": "h3_exp21_vid_graft",
          "orig_mb": 1865.6, "new_mb": 25.3, "comp_x": 73.7, "orig_s": 5.97, "new_s": 4.61, "speed_x": 1.30,
-         "metric_note": "1.30× faster than 4s full & 1.60× faster than Full Pika, HIGHEST sharpness (lap 17.76) & +70% motion vs Pika!"},
-        {"model": "MiniMax-H3 Video (50-blk)", "arm": "3.91 MB BF16 R1 B28–49 (LightX2V 4s, 39f)", "suite": "h3_exp6b_speedup",
+         "metric_note": "74× smaller; 1.30× faster vs unmerged 4s hook (5.97s) & 1.60× vs Pika hook (7.38s; note stock merged 4s is 3.03s in Exp 38). TOP sharpness (lap 17.76) & beats Full Pika on ALL OOD12 metrics!"},
+        {"model": "MiniMax-H3 Video (50-blk)", "basis": "LoRA→Micro (int8 Hook-Mode)", "arm": "3.91 MB BF16 R1 B28–49 (LightX2V 4s, 39f)", "suite": "h3_exp6b_speedup",
          "orig_mb": 1865.6, "new_mb": 3.91, "comp_x": 477.0, "orig_s": 5.88, "new_s": 3.55, "speed_x": 1.66,
-         "metric_note": "39-frame 832×480 video: 1.66× faster with smooth motion (mot 11.09, tCos 0.857)"},
-        {"model": "Pika H3 Flex (6-step Video)", "arm": "21.4 MB BF16 R4 B20–49 (6s, 39f)", "suite": "pika_exp8a_speedup",
+         "metric_note": "477× smaller; 1.66× faster on int8_convrot dynamic hooks (5.88s -> 3.55s; merged BF16 steady speed ≈ 1.00×). Smooth 39f motion (mot 11.09, tCos 0.857)."},
+        {"model": "Pika H3 Flex (6-step Video)", "basis": "LoRA→Micro (int8 Hook-Mode)", "arm": "21.4 MB BF16 R4 B20–49 (6s, 39f)", "suite": "pika_exp8a_speedup",
          "orig_mb": 1956.0, "new_mb": 21.4, "comp_x": 91.4, "orig_s": 9.04, "new_s": 6.28, "speed_x": 1.44,
-         "metric_note": "1.44× faster while BEATING 1.96 GB full on DINO, PatD (57.8 vs 55.9) & motion (5.55)!"},
-        {"model": "MiniMax-H3-Image (Native 6s PDD)", "arm": "Native 4MP (2048px) + Zero-Shot 2D Video Basins", "suite": "h3img_exp20b_4mp_2d",
+         "metric_note": "91× smaller; 1.44× faster on int8 dynamic hooks (9.04s -> 6.28s) while BEATING 1.96 GB full on DINO, PatD (57.8 vs 55.9) & motion (5.55), +30.9% HD 768p DeRoPE!"},
+        {"model": "MiniMax-H3-Image (Native 6s PDD)", "basis": "Spatial Basin (No LoRA Prune)", "arm": "Native 4MP (2048px) + Zero-Shot 2D Video Basins", "suite": "h3img_exp20b_4mp_2d",
          "orig_mb": 6.58, "new_mb": 6.58, "comp_x": 1.0, "orig_s": 3.55, "new_s": 3.55, "speed_x": 1.00,
-         "metric_note": "True native 4MP (3.55 s/img): Beach EarlyRow LumD 5.25× LateCol; Clockmaker hits record locked-seed DINO 30.72!"},
-        {"model": "Krea 2 (13B Full-Weight)", "arm": "9.1 MB Extracted R1 (Zero Retraining!)", "suite": "krea2_exp11_extract_unclamp",
-         "orig_mb": 26280.0, "new_mb": 9.1, "comp_x": 2888.0, "orig_s": 3.64, "new_s": 3.62, "speed_x": 1.01,
-         "metric_note": "2,888× smaller than 26.28 GB diff! Sharper than full (lap 14.69 vs 13.43) + 2× DINO!"},
-        {"model": "Krea 2 (13B Full-Weight)", "arm": "31.0 MB Extracted R4 + M=0.25 -> Basin", "suite": "krea2_exp13_synergy_seeds",
-         "orig_mb": 26280.0, "new_mb": 31.0, "comp_x": 847.7, "orig_s": 3.90, "new_s": 3.90, "speed_x": 1.00,
-         "metric_note": "848× smaller + LumD +184% vs 26 GB full (opens sunlit side window on clockmaker s5004)"},
-        {"model": "DeTangle Zero-Hook LoRAs (7 Families!)", "arm": "265 KB MOSS / 463 KB H3 / 529 KB Krea 2 / 397 KB IG 4.6 / 331 KB Z-Image / 385 KB Qwen 2.1 / 481 KB FLUX.2-Klein", "suite": "flux2_exp54c_detangle_0hook",
+         "metric_note": "True native 4MP (3.55 s/img, 0% overhead): Beach EarlyRow LumD 5.25× LateCol; Clockmaker hits record locked-seed DINO 30.72!"},
+        {"model": "Krea 2 (13B Full-Weight)", "basis": "2nd-Ckpt → LoRA Delta (Honest)", "arm": "9.1 MB Extracted R1 on krea-2-raw (+ 529 KB 0-Hook, 20 OOD)", "suite": "krea2_exp39_ood20",
+         "orig_mb": 26280.0, "new_mb": 9.1, "comp_x": 2888.0, "orig_s": 1.69, "new_s": 3.16, "speed_x": 0.53,
+         "metric_note": "NOT LoRA-to-LoRA: replaces a 2nd 26.3 GB Turbo ckpt with a 9.1 MB additive delta on krea-2-raw! Unmerged BF16 (3.16s) is 0.53× vs merged int8 (1.69s); 20-OOD: 2.08× DINO (20.93 vs 10.08), trade-off CLIP 29.72 vs 30.26 & lap 16.61 vs 18.54."},
+        {"model": "Krea 2 (13B Full-Weight)", "basis": "2nd-Ckpt → LoRA Delta (Honest)", "arm": "31.0 MB Extracted R4 + M=0.25 on krea-2-raw (20 OOD)", "suite": "krea2_exp39_ood20",
+         "orig_mb": 26280.0, "new_mb": 31.0, "comp_x": 847.7, "orig_s": 1.69, "new_s": 3.45, "speed_x": 0.49,
+         "metric_note": "Replaces a 2nd 26.3 GB ckpt with 31 MB delta on krea-2-raw (unmerged BF16 3.45s vs int8 merged 1.69s). 20-OOD: matches sharpness (lap 18.21 vs 18.54), +70% DINO (17.15), +40% LumD (54.26)!"},
+        {"model": "DeTangle Zero-Hook LoRAs (7 Families!)", "basis": "Basin Atlas → 0-Hook Kohya", "arm": "265 KB MOSS / 463 KB H3 / 529 KB Krea 2 / 397 KB IG 4.6 / 331 KB Z-Image / 385 KB Qwen 2.1 / 481 KB FLUX.2-Klein", "suite": "flux2_exp54c_detangle_0hook",
          "orig_mb": 6.58, "new_mb": 0.39, "comp_x": 16.9, "orig_s": 2.49, "new_s": 2.49, "speed_x": 1.00,
-         "metric_note": "0 activation hooks across 7 DiT families! Pre-Norm Qwen 2.1 (1.4-6.0x) & FLUX.2-Klein (1.6-6.6x) BEAT explicit hooks; Sandwich-RMSNorm Z-Image hits TOP CLIP 29.39!"},
-        {"model": "Z-Image (6.15B Zero-Shift)", "arm": "★ 4s Turbo + 2D Spatial Basins (20 OOD, 400 imgs!)", "suite": "zimage_exp42_ood20",
+         "metric_note": "0 activation hooks & 1.00× steady speed across 7 DiT families! Pre-Norm Qwen 2.1 (1.4–6.0×) & FLUX.2-Klein (1.6–6.6×) BEAT explicit hooks; Z-Image hits TOP CLIP 29.39!"},
+        {"model": "Z-Image (6.15B Zero-Shift)", "basis": "Step Reduction (8s → 4s)", "arm": "★ 4s Turbo + 2D Spatial Basins (20 OOD, 400 imgs!)", "suite": "zimage_exp42_ood20",
          "orig_mb": 12300.0, "new_mb": 12300.0, "comp_x": 1.0, "orig_s": 2.43, "new_s": 1.19, "speed_x": 2.04,
-         "metric_note": "2.04× faster than 8s Full while BEATING 8s Full on CLIP (29.38), DINO (8.63), PatD (41.8), LumD (+34% vs 4s) & TOP lapRMS (24.00)!"},
-        {"model": "Z-Image (6.15B Zero-Shift)", "arm": "★ 8s Full Native Graft (Turbo S1-2 -> Pure Base S3-8)", "suite": "zimage_exp40b_9arm",
+         "metric_note": "True 2.04× step-count speedup (8s -> 4s, same checkpoint!) while BEATING 8s Full on CLIP (29.38), DINO (8.63), PatD (41.8), LumD (+34% vs 4s) & TOP lapRMS (24.00)!"},
+        {"model": "Z-Image (6.15B Zero-Shift)", "basis": "Step Reduction (25s → 8s)", "arm": "★ 8s Full Native Graft (Turbo S1-2 -> Pure Base S3-8)", "suite": "zimage_exp40b_9arm",
          "orig_mb": 12300.0, "new_mb": 12300.0, "comp_x": 1.0, "orig_s": 15.55, "new_s": 4.70, "speed_x": 3.31,
-         "metric_note": "3.31× faster than 25s Base Teacher while hitting HIGHEST CLIP of all 9 arms (30.57 > 25s Base 30.01) & +36% DINO over 8s Turbo!"},
-        {"model": "LTX-2.5 (22B Audio-Visual)", "arm": "Live 48-Block AV Spatial Basin Auto-Spread (49f)", "suite": "ltx25_exp43b_seeds",
+         "metric_note": "True 3.31× step-count speedup vs 25s Base Teacher while hitting HIGHEST CLIP of all 9 arms (30.57 > 25s Base 30.01) & +36% DINO over 8s Turbo!"},
+        {"model": "LTX-2.5 (22B Audio-Visual)", "basis": "Spatial Basin (No LoRA Prune)", "arm": "Live 48-Block AV Spatial Basin Auto-Spread (49f)", "suite": "ltx25_exp43b_seeds",
          "orig_mb": 22000.0, "new_mb": 22000.0, "comp_x": 1.0, "orig_s": 2.93, "new_s": 2.99, "speed_x": 0.98,
          "metric_note": "Empirical B26 vertical PR cliff (13.35→8.88) matches Exp 37A B28; +8.3% Knight LumD & +47% 8c motion at 2.99s/clip (tCos 0.958)!"},
-        {"model": "Wan 14B & Qwen-Image (8-Family MI Law)", "arm": "Zero-Sample MI: Wan R256 (2.5 GB) & Qwen 60-blk (1.7 GB)", "suite": "", "atlas_id": "exp16a_5fam",
+        {"model": "Wan 14B & Qwen-Image (8-Family MI Law)", "basis": "Weight-Space MI (Zero-Sample)", "arm": "Zero-Sample MI: Wan R256 (2.5 GB) & Qwen 60-blk (1.7 GB)", "suite": "", "atlas_id": "exp16a_5fam",
          "orig_mb": 2498.0, "new_mb": 16.0, "comp_x": 156.0, "orig_s": 0.0, "new_s": 0.0, "speed_x": 1.00,
          "metric_note": "Click to open MI plot! 8-Family Collapse Law: Wan 72%, IG4.6 79%, MOSS 81%, Krea2 82%, Qwen 86%, H3 88%, LTX-2.5 B26-47, Z-Image B28 (97%)."},
     ]
@@ -3488,6 +3488,9 @@ body.public-mode .hf-only{display:none!important}
 <!-- ==================== TAB 3: SPEEDUP & COMPRESSION BENCHMARKS ==================== -->
 <section class="tabpane" id="t-speed">
   <h2>Cross-Architecture Compression &amp; Live Speedup Table (Click header to sort · Click any row to open its A/B Wipe Suite!)</h2>
+  <p class="small" style="margin:0 0 10px;padding:9px 12px;background:var(--bg2);border:1px solid var(--grid);border-left:3px solid var(--pick);border-radius:7px;line-height:1.5">
+    <b>⚠️ Honest Apples-to-Apples Latency Note:</b> Once ComfyUI merges a LoRA into a <b>BF16</b> checkpoint (<code>LoraLoader</code>), an <code>820 KB</code> LoRA and an <code>847 MB</code> LoRA execute the exact same dense GEMM (<b>~1.00× steady per-step speed</b> — you save disk/download size, LoRA-patch time, and improve quality/diversity). Real wall-clock speedups happen in two regimes explicitly labeled in the <b>Basis</b> column below: <b>(1) Step Reduction</b> (e.g. <code>12s → 4s/5s</code> on IG 4.6, <code>8s → 4s</code> on Z-Image — universal on every backend), and <b>(2) Unmerged Dynamic / <code>int8_convrot</code> Hooks</b> (where pruning Rank-128 → Rank-1/4 cuts live <code>B(A(x))</code> hook FLOPs by <code>1.44×–1.82×</code>). For <b>Krea 2</b>, size reflects replacing a <i>second</i> <code>26.3 GB</code> full checkpoint with a <code>9.1–31 MB</code> LoRA delta on <code>krea-2-raw</code> (unmerged BF16 is slower than merged <code>int8</code> Turbo until merged!).
+  </p>
   <div style="overflow-x:auto"><table id="sp-tbl"><thead></thead><tbody></tbody></table></div>
 </section>
 
@@ -3539,8 +3542,8 @@ body.public-mode .hf-only{display:none!important}
       <h2>The 9 Core Methodologies (Click Any Pill to Jump Straight to Its Live A/B Proof!)</h2>
       <div class="mgrid">
         <div class="mpill">
-          <h4>1. Late-Block Rank-1 Pruning ("Plato's Key") <span class="chip winner">478×–2,888× smaller</span></h4>
-          <p>Across <b>all 10 DiT families</b> (MOSS, MiniMax-H3, Pika, Krea 2, Ideogram 4.6, Z-Image, Qwen-Image, Wan 2.1/2.2 MoE, LTX-2.5, FLUX.2-Klein), early blocks stay high-rank/random while late blocks plunge to <b>Effective Rank PR ≈ 1.0–1.8</b> at <code>72%–97%</code> depth. Pruning early blocks + excess rank shrinks <code>1.1–26 GB</code> distillations to <code>0.38–35 MB</code> AND accelerates inference <code>1.3×–2.7×</code>.</p>
+          <h4>1. Late-Block Rank-1 Pruning ("Plato's Key") <span class="chip winner">32×–2,213× smaller LoRAs</span></h4>
+          <p>Across <b>all 10 DiT families</b> (MOSS, MiniMax-H3, Pika, Krea 2, Ideogram 4.6, Z-Image, Qwen-Image, Wan 2.1/2.2 MoE, LTX-2.5, FLUX.2-Klein), early blocks stay high-rank/random while late blocks plunge to <b>Effective Rank PR ≈ 1.0–1.8</b> at <code>72%–97%</code> depth. Pruning early blocks + excess rank shrinks <code>847 MB – 1.96 GB</code> LoRAs to <code>0.38–22 MB</code> (and extracts a <code>9.1–31 MB</code> delta from Krea 2's <code>26.3 GB</code> merged checkpoint). <i>Note:</i> merged BF16 steady per-step speed is <code>~1.00×</code>; live speedups come from step reduction or avoiding Rank-128 dynamic hooks on <code>int8</code> checkpoints (<code>1.44×–1.82×</code>).</p>
           <div class="mjumps">
             <button data-jump="ig46_exp58_sub1mb_4s">IG 4.6 820 KB</button>
             <button data-jump="moss_exp3b_4s_speedup">MOSS 1.83 MB</button>
@@ -3659,7 +3662,7 @@ v_k ← v_k − (v_kᵀ μ / ‖μ‖²) μ    (moves tangent to the converged f
             <tr><td><b>MiniMax-H3 Video</b></td><td>22B / 50</td><td>1.00–1.23 (91%)</td><td>B43–44 (88%)</td><td>Yes (3-Mod)</td><td><b>3.91 MB R1 (478×) → 21 MB LX8s R4</b> + 463 KB 0-Hook</td><td>Beats 1.96 GB Full Pika on EVERY OOD12 metric (<code>4.51s</code>, <code>+28%</code> mot); HD <code>768p</code> DeRoPE <code>+30.9%</code></td></tr>
             <tr><td><b>MiniMax-H3-Image</b></td><td>22B / 50</td><td>Native 6s PDD</td><td>B36–44 (88%)</td><td>Yes</td><td><b>Native 4MP Spatial Basin</b> + 463 KB 0-Hook</td><td><code>4 MP</code> (<code>3.28s</code>) &amp; <code>9.44 MP</code> (<code>8.3s</code>): TOP OOD CLIP <code>29.37</code>, spotless 1:1 crops, <code>+31.5%</code> LumD</td></tr>
             <tr><td><b>MOSS-Image-SFT</b></td><td>5B / 42</td><td>1.12–1.35 (90%+)</td><td>B34 (81%)</td><td>Yes</td><td><b>1.83 MB R1 M=0.25 (621×)</b> &amp; 5s Graft + 265 KB 0-Hook</td><td><code>0.98s</code> (<code>1.82×</code> faster than 1.13 GB full), recovers <code>82%</code> of 25s Teacher DINO gap (<code>14.09</code>)</td></tr>
-            <tr><td><b>Krea 2 Turbo</b></td><td>13B / 28</td><td>6.8–13.0 (68%)</td><td>B23 (82%)</td><td>Yes</td><td><b>9.1 MB R1 (2,888×)</b> + 529 KB 0-Hook</td><td><b>2.08× OOD DINO</b> (<code>20.93</code> vs <code>10.08</code>) at <code>3.16s</code> with 0 hooks; crisp <code>BOULANGERIE 1924</code></td></tr>
+            <tr><td><b>Krea 2 Turbo</b></td><td>13B / 28</td><td>6.8–13.0 (68%)</td><td>B23 (82%)</td><td>Yes</td><td><b>9.1–31 MB Delta on krea-2-raw</b> + 529 KB 0-Hook</td><td>Replaces 2nd 26.3 GB ckpt; <b>2.08× OOD DINO</b> (<code>20.93</code> vs <code>10.08</code>); unmerged BF16 <code>3.16s</code> vs int8 merged <code>1.69s</code> (trade-off: CLIP <code>29.72</code> vs <code>30.26</code>; R4 matches lap <code>18.21</code>)</td></tr>
             <tr><td><b>Z-Image Turbo</b></td><td>6.15B / 30</td><td>adaLN 4.92 (83% B28)</td><td>B28 (97%)</td><td>No (Zero-Shift)</td><td><b>4s + 2D Spatial</b> (<code>1.19s</code>) &amp; 331 KB 0-Hook</td><td>4s beats 8s Full (<code>2.43s</code>) on EVERY OOD metric at HALF runtime; 0-Hook TOP CLIP <code>29.39</code></td></tr>
             <tr><td><b>LTX-2.5 AV</b></td><td>22B / 48</td><td>117.8 → 17.6 (6.7×)</td><td>B26→47</td><td>Yes (AV)</td><td><b>Pre-Cliff B10/16/22 + Audio Basin</b> (148 KB)</td><td>2× HD <code>1280×768</code> AV DeRoPE in <b>14.8s</b> (<code>10×</code> faster than H3 HD); <code>+6.9%</code> DINO &amp; <code>3.52 dB</code> audio dial</td></tr>
             <tr><td><b>Qwen-Image 2.1</b></td><td>32-blk int8</td><td>13.2 → 8.8 emp.</td><td>B29–31 (97%)</td><td>No (Pre-Norm)</td><td><b>385 KB 0-Hook</b> &amp; 2D Spatial (<code>0.00s</code>)</td><td>0-Hook BEATS explicit hooks <code>1.4×–6.0×</code> at <code>1K/16:9/2K</code>; fixes <code>BOULANGEERIE</code> typo; TOP CLIP <code>29.81</code></td></tr>
@@ -3970,16 +3973,16 @@ function renderSpeedTable(){
   const rng = {};
   SP_COLS.forEach(([k]) => { const vs = M.speedup_rows.map(r=>r[k]).filter(x=>typeof x==="number" && x>0); rng[k] = [Math.min(...vs), Math.max(...vs)]; });
   const rows = M.speedup_rows.slice().sort((x,y) => ((x[spSort]??0) - (y[spSort]??0)) * spDir);
-  $("#sp-tbl thead").innerHTML = "<tr><th>Model</th><th>Pruned / Unclamped Winner</th>" + SP_COLS.map(([k,lbl]) =>
+  $("#sp-tbl thead").innerHTML = "<tr><th>Model</th><th>Basis / Regime</th><th>Pruned / Unclamped Winner</th>" + SP_COLS.map(([k,lbl]) =>
     `<th data-k="${k}" class="${k===spSort?'s':''}">${lbl}${k===spSort?(spDir>0?" ▲":" ▼"):""}</th>`).join("") + "<th style='text-align:left'>Verified Quality &amp; Diversity Proof</th></tr>";
   $$("#sp-tbl th[data-k]").forEach(h => h.onclick = () => {
     if(spSort===h.dataset.k) spDir *= -1; else { spSort = h.dataset.k; spDir = SP_COLS.find(c=>c[0]===spSort)[3] ? 1 : -1; }
     renderSpeedTable();
   });
   $("#sp-tbl tbody").innerHTML = rows.map(r => `<tr data-sid="${r.suite||''}" data-aid="${r.atlas_id||''}">
-    <td style="white-space:normal;max-width:170px"><b>${r.model}</b></td><td style="text-align:left;white-space:normal;max-width:240px">${r.arm}</td>` +
+    <td style="white-space:normal;max-width:160px"><b>${r.model}</b></td><td style="text-align:left;white-space:nowrap"><span class="chip">${r.basis||""}</span></td><td style="text-align:left;white-space:normal;max-width:230px">${r.arm}</td>` +
     SP_COLS.map(([k,_,dec,lb]) => `<td${r[k]>0?barStyle(r[k],rng[k][0],rng[k][1],lb):""}>${r[k]>0?(k.endsWith("_x")?r[k].toFixed(dec)+"×":r[k].toFixed(dec)):"MI"}</td>`).join("") +
-    `<td style="text-align:left;white-space:normal;min-width:210px;max-width:340px;color:var(--dim)">${r.metric_note}</td></tr>`).join("");
+    `<td style="text-align:left;white-space:normal;min-width:220px;max-width:350px;color:var(--dim)">${r.metric_note}</td></tr>`).join("");
   $$("#sp-tbl tbody tr").forEach(tr => tr.onclick = () => {
     if(tr.dataset.aid){
       atA = tr.dataset.aid;

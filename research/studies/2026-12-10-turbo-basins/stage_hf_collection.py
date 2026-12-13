@@ -67,6 +67,15 @@ class RepoSpec:
     upstream_credits: str
     files: list[FileSpec] = field(default_factory=list)
     workflows: list[str] = field(default_factory=list)
+    script_keywords: list[str] = field(default_factory=list)
+
+
+SHARED_CORE_SCRIPTS = [
+    "moss_turbo_pipe.py",
+    "metrics.py",
+    "turbo_basin_cli.py",
+    "plot_atlas.py",
+]
 
 
 def fmt_size(nbytes: int) -> str:
@@ -98,8 +107,8 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                 ("Creator Style Triple-Stack (Exp 31A)", "#suite=ig46_exp31a1_triple_stack"),
             ],
             summary_bullets=[
-                "**Sub-1 MB Breakthrough (`Exp 58`):** Weight-norm MI ranked `adaln_modulation` `4×–20×` above SwiGLU, *yet* unbalanced `adaln` causes RMSNorm gain cloning on 4s Pure! Dropping `adaln` and keeping **24 Rank-1 SwiGLU layers (`B22–33 w1+w3`, `819.6 KB`, `1,033×` smaller than `846.8 MB` Full)** hits `12/12` spotless renders in `1.59s` (`2.70×` faster), **cures `TurboTime`'s headless beach-clone bug**, fixes `Native 4s`'s `OPEE 1244H` typo to crisp `OPEN 24H / FLAT WHITE $4.50`, and scores `#1` closest to 12s Teacher (`vsTea 14.53` 4s / `10.24` 5s Graft)!",
-                "**Sub-400 KB Step-1 Graft (`382.6 KB`, `2,213×` smaller!):** Confining `B24–33 Pure AdaLN` (`10` Rank-1 layers) strictly to Step 1 of a `5s Native Graft` (`1.92s`) eliminates all cloning (`12/12` spotless, `CLIP 29.20 > 12s Native 28.97`, `lap 17.44` vs `17.47`).",
+                "**Sub-1 MB Breakthrough (`Exp 58`):** Weight-norm MI ranked `adaln_modulation` `4×–20×` above SwiGLU, *yet* unbalanced `adaln` causes RMSNorm gain cloning on 4s Pure! Dropping `adaln` and keeping **24 Rank-1 SwiGLU layers (`B22–33 w1+w3`, `819.6 KB`, `1,033×` smaller than `846.8 MB` Full)** hits `12/12` spotless renders in `1.59s` (`2.97×` faster than 12s Native; same `~1.00×` steady speed as merged 4s BF16), **cures `TurboTime`'s headless beach-clone bug**, fixes `Native 4s`'s `OPEE 1244H` typo to crisp `OPEN 24H / FLAT WHITE $4.50`, and scores `#1` closest to 12s Teacher (`vsTea 14.53` 4s / `10.24` 5s Graft)!",
+                "**Sub-400 KB Step-1 Graft (`382.6 KB`, `2,213×` smaller!):** Confining `B24–33 Pure AdaLN` (`10` Rank-1 layers) strictly to Step 1 of a `5s Native Graft` (`1.92s`, `2.46×` faster than 12s Native) eliminates all cloning (`12/12` spotless, `CLIP 29.20 > 12s Native 28.97`, `lap 17.44` vs `17.47`).",
                 "**Zero-Hook 397 KB DeTangle Basins (`Exp 22C, 31B`):** Plain FP32 Kohya LoRAs (`SNR -> 80.4×` late-step silencing), zero custom nodes, `0/8` beach duplicates, scaling cleanly to `16:9` & `2K` (`6.36s`).",
                 "**2D Orthogonal Depth Basins + Creator Style Coexistence (`Exp 24B, 31A, 35`):** `5s Graft + 2D Spatial` hits TOP 20-OOD `DINO 12.28` & `LumD +18%` (`2.30s`), and stacks with Realism LoKr / Vintage R32 with zero style dilution.",
             ],
@@ -211,6 +220,7 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                 ),
             ],
             workflows=["dials_ig46_native_graft_5s_basins.json", "dials_ig46_native_graft_5s_basins_api.json"],
+            script_keywords=["ig46"],
         ),
         RepoSpec(
             slug="minimax-h3-turbo-shrink",
@@ -338,6 +348,7 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                 "dials_h3_image_4mp_9mp_basins.json",
                 "dials_h3_image_4mp_9mp_basins_api.json",
             ],
+            script_keywords=["_h3", "pika", "hyperflow", "exp41_", "exp46_"],
         ),
         RepoSpec(
             slug="moss-image-turbo-shrink",
@@ -421,15 +432,16 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                 "dials_moss_turbo_quality_graft_5s.json",
                 "dials_moss_turbo_quality_graft_5s_api.json",
             ],
+            script_keywords=["exp0_", "exp1_", "exp2_", "exp3", "exp4", "exp5_", "exp7_", "exp17_", "q1_", "beach_showcase"],
         ),
         RepoSpec(
             slug="krea-2-turbo-shrink",
-            title="Krea 2 (13B) — Turbo Shrink (2,888× Full-Weight Extraction, 2D Coastline-Mirror Basins & 529 KB Zero-Hook)",
+            title="Krea 2 (13B) — Turbo Shrink (Full-Weight Delta Extraction, 2D Coastline-Mirror Basins & 529 KB Zero-Hook)",
             family_short="Krea 2 (`13B` Full-Weight)",
-            base_model_label="Krea 2 (`13B` 28-Block DiT — Extracted from Full-Weight Turbo Diff)",
+            base_model_label="Krea 2 (`13B` 28-Block DiT — Additive LoRA Delta Extracted from Full-Weight Turbo Diff)",
             pipeline_tag="text-to-image",
             tags=["lora", "comfyui", "turbo-shrink", "detangle", "krea-2", "full-weight-extraction"],
-            eyeballed_pick="`9.10 MB` R1 (`2,888×` smaller than `26.3 GB` merged diff!) + `529 KB` Zero-Hook Basins (`2.08×` OOD DINO!) & `B06–14 × B17–23` 2D Coastline-Mirror Grid",
+            eyeballed_pick="`9.1–31 MB` Delta LoRAs on `krea-2-raw` (replaces 2nd `26.3 GB` ckpt!) + `529 KB` Zero-Hook Basins (`2.08×` OOD DINO!) & `B06–14 × B17–23` 2D Coastline-Mirror Grid",
             deep_links=[
                 ("20 Unseen OOD Prompts Pareto (Exp 39 — 2.08× DINO!)", "#suite=krea2_exp39_ood20"),
                 ("Live 4×4 2D Camera × Lighting Grid (Exp 16B — Mirror Coastline!)", "#suite=krea2_exp16b_2d_grid"),
@@ -437,8 +449,8 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                 ("529 KB Zero-Hook DeTangle Basins (Exp 14)", "#suite=krea2_exp14_detangle_529kb"),
             ],
             summary_bullets=[
-                "**Full-Weight Distillation Extraction (`26.28 GB → 9.10 MB`, `2,888×` smaller!):** Even when a Turbo model ships ONLY as a merged full-weight checkpoint (never a LoRA!), subtracting `Turbo − Raw` and running exact SVD extracts a `9.10 MB` Rank-1 BF16 LoRA (`31.0 MB` Rank-4) that runs live on `krea-2-raw`!",
-                "**2.08× Unseen OOD Diversity with Zero Hooks (`Exp 39`):** Stacking `9.10 MB` R1 + `529 KB × 3` Zero-Hook DeTangle LoRAs (`SNR 31.1×`, `17.2×` quiet) **more than doubles OOD DINO (`20.93` vs `10.08`)** at `3.16s` with letter-perfect `BOULANGERIE 1924` signage!",
+                "**Full-Weight Distillation Delta Extraction (`Exp 9, 11, 39`):** Even when a Turbo model ships ONLY as a merged `26.28 GB` checkpoint (never a LoRA!), subtracting `Turbo − Raw` and running exact SVD extracts a **`9.10 MB` Rank-1 / `31.03 MB` Rank-4 BF16 LoRA** that runs on top of `krea-2-raw` (saving a *second* `26.3 GB` checkpoint on disk — not apples-to-apples with standalone LoRA pruning, and note unmerged BF16 hooks run at `3.16–3.45s` vs `1.69s` for merged `int8` Turbo until merged!).",
+                "**2.08× Unseen OOD Diversity with Zero Hooks (`Exp 39`, `400` renders):** Stacking `9.10 MB` R1 + `529 KB × 3` Zero-Hook DeTangle LoRAs (`SNR 31.1×`, `17.2×` quiet) **more than doubles OOD DINO (`20.93` vs `10.08`)** with crisp `BOULANGERIE 1924` signage (honest trade-off: slightly softer `lap 16.61` vs `18.54` & `CLIP 29.72` vs `30.26`; **`31.0 MB` R4 `M=0.25`** recovers sharpness to `lap 18.21` while still hitting `+70%` DINO & `+40%` LumD!).",
                 "**First 2×2 Depth Double Dissociation (`Exp 15 & 16B`):** Early-Mid `B06+10+14` owns global landscape geometry (`c7` mirrors the entire Pacific coastline & pier left↔right!), while Late `B17+20+23` independently controls studio lighting & props (`sunlit ivory ↔ moody chiaroscuro`).",
             ],
             upstream_credits="Extracted via white-box weight diff `(Krea-2-Turbo − Krea-2-Raw)` and counterfactual activation analysis on Krea 2 (`13B`).",
@@ -446,14 +458,14 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                 FileSpec(
                     "micro_turbo/krea2_turbo_s71_r1_bf16.safetensors",
                     loras / "krea2/minimal_r1/krea2_turbo_s71_r1_bf16.safetensors",
-                    "★ `2,888×` smaller (`26.28 GB → 9.10 MB` BF16)! Extracted Rank-1 Turbo LoRA for `krea-2-raw` (`2.08×` OOD DINO with `529 KB` 0-Hook!).",
+                    "★ Extracted Rank-1 Turbo delta (`9.10 MB` BF16) for `krea-2-raw` — replaces a 2nd `26.3 GB` Turbo ckpt (`2.08×` OOD DINO with `529 KB` 0-Hook; slight softness trade-off vs R4).",
                     "`MAIDialTurboUnclamp` or stock `LoraLoaderModelOnly` @ `1.0` on `krea-2-raw` (4 steps, CFG 1.0).",
                     star=True,
                 ),
                 FileSpec(
                     "micro_turbo/krea2_turbo_s71_r4_bf16.safetensors",
                     loras / "krea2/minimal_r1/krea2_turbo_s71_r4_bf16.safetensors",
-                    "Extracted Rank-4 BF16 (`31.03 MB`, `847×` smaller) — pairs with `MAIDialTurboUnclamp` `M=0.25` for `+40%` OOD `LumD` (`54.26`)!",
+                    "★ Extracted Rank-4 BF16 (`31.03 MB`) — matches Full sharpness on 20-OOD (`lap 18.21` vs `18.54`) + `+70%` DINO & `+40%` LumD with `M=0.25`!",
                     "`MAIDialTurboUnclamp` (`mean_clamp=0.25`, `gate_steps=1`) on `krea-2-raw`.",
                     star=True,
                 ),
@@ -500,6 +512,7 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                 ),
             ],
             workflows=["dials_krea2_turbo_unclamp_micro_basins.json", "dials_krea2_turbo_unclamp_micro_basins_api.json"],
+            script_keywords=["krea2", "exp16_"],
         ),
         RepoSpec(
             slug="z-image-turbo-shrink",
@@ -595,6 +608,7 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                 ),
             ],
             workflows=["dials_zimage_2d_spatial_basins.json", "dials_zimage_2d_spatial_basins_api.json"],
+            script_keywords=["zimage"],
         ),
         RepoSpec(
             slug="ltx-2.5-turbo-shrink",
@@ -639,6 +653,7 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                 ),
             ],
             workflows=["dials_ltx25_joint_av_basins.json", "dials_ltx25_joint_av_basins_api.json"],
+            script_keywords=["ltx25"],
         ),
         RepoSpec(
             slug="qwen-image-2.1-turbo-shrink",
@@ -695,6 +710,7 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                 ),
             ],
             workflows=["dials_qwen21_2d_spatial_basins.json", "dials_qwen21_2d_spatial_basins_api.json"],
+            script_keywords=["qwen21"],
         ),
         RepoSpec(
             slug="flux2-klein-9b-turbo-shrink",
@@ -752,6 +768,7 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                 ),
             ],
             workflows=["dials_flux2_klein_hybrid_2d_basins.json", "dials_flux2_klein_hybrid_2d_basins_api.json"],
+            script_keywords=["flux2"],
         ),
     ]
 
@@ -775,9 +792,9 @@ Why does a single rank-1 vector per layer turn a 50-step flow-matching DiT into 
 
 ## 2. The 9 Core Methodologies Included in This Collection
 
-1. **Late-Block Rank-1 Pruning ("Plato's Key"):** Across all 10 DiT families, early blocks remain high-rank while late blocks (`72%–97%` depth) plunge to `PR ≈ 1.0–1.8`. Pruning early blocks + excess rank shrinks `847 MB – 26.3 GB` distillations `32×–2,888×` down to **`383 KB – 35 MB`** while accelerating inference `1.3×–2.7×`.
+1. **Late-Block Rank-1 Pruning ("Plato's Key"):** Across all 10 DiT families, early blocks remain high-rank while late blocks (`72%–97%` depth) plunge to `PR ≈ 1.0–1.8`. Pruning early blocks + excess rank shrinks `847 MB – 1.96 GB` LoRAs `32×–2,213×` down to **`383 KB – 22 MB`** (and extracts `9.1–31 MB` additive delta LoRAs from Krea 2's `26.3 GB` merged full-weight checkpoint). *Honest Latency Note:* once ComfyUI merges a LoRA into a BF16 checkpoint (`LoraLoader`), steady per-step sampling speed is `~1.00×` regardless of LoRA size (the wins are disk/download footprint, instant switching, and quality/diversity); live wall-clock speedups come from **step reduction** (`12s→4s`, `8s→4s`, `25s→5s`) or avoiding Rank-128 dynamic hooks on quantized `int8_convrot` models (`1.44×–1.82×`).
 2. **Exact Single-Scalar `M`-Unclamp (`Exp 4C`, `rel_L2 = 0.000000`):** Decomposing Step-1 AdaLN input into `h = S [shift(σ)] + M [global spatial mean] + D [per-token deviation]` proves ONE single scalar per layer (`M`) is both necessary and sufficient for 100% of Turbo mode collapse on shift-AdaLN DiTs (`MOSS`, `MiniMax-H3`, `Pika`, `Krea 2`). Dialing `M ∈ [0, 0.25]` recovers 82% of Teacher diversity with **0 extra NFEs**.
-3. **Zero-Shift Architecture Boundary & SwiGLU-Only Sub-1 MB Discovery (`Exp 18, 58`):** Zero-shift NextDiTs (`Ideogram 4.6`, `Z-Image`, `Qwen-Image 2.1`) have no AdaLN shift vector. On Ideogram 4.6, keeping unbalanced `adaln_modulation` causes RMSNorm gain cloning on 4s Pure; dropping `adaln` and keeping **24 Rank-1 SwiGLU layers (`B22–33 w1+w3`, `819.6 KB`, `1,033×` smaller)** **cures cloning**, fixes `Native 4s`'s `OPEE` typo, and beats the `847 MB` full LoRA on speed (`1.59s`) and Teacher fidelity!
+3. **Zero-Shift Architecture Boundary & SwiGLU-Only Sub-1 MB Discovery (`Exp 18, 58`):** Zero-shift NextDiTs (`Ideogram 4.6`, `Z-Image`, `Qwen-Image 2.1`) have no AdaLN shift vector. On Ideogram 4.6, keeping unbalanced `adaln_modulation` causes RMSNorm gain cloning on 4s Pure; dropping `adaln` and keeping **24 Rank-1 SwiGLU layers (`B22–33 w1+w3`, `819.6 KB`, `1,033×` smaller)** **cures cloning**, fixes `Native 4s`'s `OPEE` typo, and beats the `847 MB` full LoRA on Teacher fidelity (`vsTea 14.53` 4s / `10.24` 5s Graft) at `1.59s` (`2.97×` faster than 12s Native)!
 4. **Step-1 Quality Grafting (`4s R1 → 8s R4 / Native Base`):** Run the tiny 4-step micro-LoRA on Step 1 only, then hand off Steps 2–5 to a crisp 8-step R4 LoRA or the untouched Native Base. Faster than 4s Full, sharper than 4s Full & 6s Pika, eliminates anatomy/text errors, and preserves 100% of Creator Style LoRAs/LoKrs (`0%` dilution!).
 5. **Counterfactual & Cross-Turbo 2D Depth-Factorized Basins:** Extract μ-orthogonalized `4×4` resolution-agnostic spatial subspaces at two separate depths: **Early blocks = Camera, Pose & Coastline Geometry**; **Late blocks = Studio Lighting, Wardrobe & Finish**. Flipping `(±1, ±1, ±1)` on a locked seed deterministically visits 8–16 sharp local minima from `1024px` up to `9.44 MP` & `22B` AV video.
 6. **Closed-Form Zero-Hook Self-Gating DeTangle Kohya LoRAs (`265–529 KB`):** Solve `min_A ‖(B A) X_step1 − Y_basin‖² + λ_null ‖(B A) X_steps2..N‖² + λ_ridge ‖A‖²` in closed form (zero backprop!). Exports plain FP32 Rank-2 Kohya `.safetensors` files that fire on Step 1 and self-silence `5×–80×` on Steps 2–N inside stock `LoraLoaderModelOnly`. On Pre-Norm DiTs (`Qwen-Image 2.1`, `FLUX.2-Klein-9B`), they even beat explicit hooks `1.4×–6.6×`!
@@ -821,6 +838,7 @@ def build_repo_readme(
     space_slug: str,
     staged_files: list[tuple[FileSpec, int]],
     staged_workflows: list[str],
+    staged_scripts: list[str],
 ) -> str:
     space_url = f"https://huggingface.co/spaces/{namespace}/{space_slug}"
     tags_yaml = "\n".join(f"- {t}" for t in repo.tags)
@@ -848,6 +866,17 @@ Drop any of the included JSON graphs straight into ComfyUI (requires [`ComfyUI-D
 {wf_list}
 """
 
+    sc_block = ""
+    if staged_scripts:
+        sc_list = "\n".join(f"- `scripts/{s}`" for s in staged_scripts)
+        sc_block = f"""
+## Reproducible Research & Extraction Scripts (`{len(staged_scripts)}` Files)
+
+All Python scripts used to inspect, prune/extract, compile, and benchmark the weights in this repository are included directly under `scripts/` (full `83`-script study archive also lives inside the companion Space's `scripts/` folder and [`matlowai/DeTangle`](https://github.com/matlowai/DeTangle)):
+
+{sc_list}
+"""
+
     return f"""---
 license: other
 license_name: inherits-upstream-base-and-adapter-license
@@ -873,7 +902,7 @@ tags:
 | File | Size | What It Is & Eyeball Verdict | ComfyUI Usage Recipe |
 |---|---:|---|---|
 {file_table}
-{wf_block}
+{wf_block}{sc_block}
 ## Complete Methodology & Quantitative Tables
 
 Every weight in this repo was produced via deterministic white-box SVD pruning, closed-form `DeTangle` activation refitting, or exact-nested secant distillation — **zero black-box guesswork**.
@@ -917,9 +946,10 @@ def main() -> None:
         shutil.rmtree(stage_root)
     stage_root.mkdir(parents=True, exist_ok=True)
 
-    # 1. Stage Interactive Static Space (ALL models + ALL methodologies unless curation hides specific oops arms)
+    # 1. Stage Interactive Static Space (ALL models + ALL methodologies + ALL clean research scripts!)
     space_dir = stage_root / f"space-{args.space_slug}"
     space_bytes = 0
+    all_study_scripts = sorted(STUDY_DIR.glob("*.py"))
     if not args.skip_space:
         cmd = [sys.executable, str(STUDY_DIR / "export_hf_space.py"), "--out", str(space_dir)]
         if args.curation:
@@ -928,6 +958,16 @@ def main() -> None:
             cmd += ["--hardlink"]
         print(f"[STAGE 1/2] Building Interactive Static Space -> {space_dir}")
         subprocess.run(cmd, check=True)
+        # Copy all clean Python study/tooling scripts into space/scripts/
+        sp_scripts = space_dir / "scripts"
+        sp_scripts.mkdir(parents=True, exist_ok=True)
+        sc_idx = ["# Turbo Shrink — Complete Research & Tooling Scripts\n",
+                  f"All `{len(all_study_scripts)}` Python scripts used across the 61-experiment Turbo Shrink & Micro-LoRA Basins study:\n"]
+        for sp in all_study_scripts:
+            stage_file(sp, sp_scripts / sp.name, hardlink=False)
+            sc_idx.append(f"- [`{sp.name}`](./{sp.name}) ({fmt_size(sp.stat().st_size)})")
+        (sp_scripts / "README.md").write_text("\n".join(sc_idx) + "\n", encoding="utf-8")
+        (space_dir / "METHODOLOGY.md").write_text(build_methodology_md(args.namespace, args.space_slug), encoding="utf-8")
         space_bytes = sum(p.stat().st_size for p in space_dir.rglob("*") if p.is_file())
 
     # 2. Stage all 8 per-family Model Repos
@@ -966,8 +1006,15 @@ def main() -> None:
                 stage_file(wsrc, rdir / "workflows" / wf, hardlink=False)
                 staged_wfs.append(wf)
 
+        staged_scripts: list[str] = []
+        for sp in all_study_scripts:
+            nm = sp.name
+            if nm in SHARED_CORE_SCRIPTS or any(kw in nm for kw in repo.script_keywords):
+                stage_file(sp, rdir / "scripts" / nm, hardlink=False)
+                staged_scripts.append(nm)
+
         (rdir / "METHODOLOGY.md").write_text(methodology_md, encoding="utf-8")
-        readme = build_repo_readme(repo, repos, args.namespace, args.space_slug, staged_files, staged_wfs)
+        readme = build_repo_readme(repo, repos, args.namespace, args.space_slug, staged_files, staged_wfs, staged_scripts)
         (rdir / "README.md").write_text(readme, encoding="utf-8")
 
         summary_rows.append({
@@ -975,10 +1022,11 @@ def main() -> None:
             "family": repo.family_short,
             "weights": len(staged_files),
             "workflows": len(staged_wfs),
+            "scripts": len(staged_scripts),
             "bytes": r_bytes,
             "eyeballed_pick": repo.eyeballed_pick,
         })
-        print(f"  ✓ {repo.slug:32s} | {len(staged_files):2d} weights ({fmt_size(r_bytes):>9s}) | {len(staged_wfs)} workflows")
+        print(f"  ✓ {repo.slug:32s} | {len(staged_files):2d} weights ({fmt_size(r_bytes):>9s}) | {len(staged_wfs)} workflows | {len(staged_scripts):2d} scripts")
 
     assert not missing_required, f"Missing required weight files:\n" + "\n".join(missing_required)
 
