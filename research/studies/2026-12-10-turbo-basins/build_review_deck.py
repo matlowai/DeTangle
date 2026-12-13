@@ -1695,6 +1695,47 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
                                 "burst_lap_gain_pct": gain_c,
                                 "choreo_cos_p1_p2": hv.get("tCos", 0.89),
                             }
+        # Merge Exp 65 ~5.4 MiB Learned Mini Neural Jerk-Guide (HiddenJerkGuide3D @ B38+B44, Unseen OOD Anime!)
+        e65_sum = load_json_safe(out_root / "exp65_h3_mini_jerk_guide/exp65_metrics.json")
+        if e65_sum:
+            sw_b25 = e65_sum.get("ood_base25s", {}).get("swordswoman_cartwheel", {})
+            if "ctrl_normal" in sw_b25 and "guide_hidden_10" in sw_b25:
+                cn, gh = sw_b25["ctrl_normal"], sw_b25["guide_hidden_10"]
+                gain_b = round(100.0 * (gh["burst_lapRMS"] - cn["burst_lapRMS"]) / max(1e-5, cn["burst_lapRMS"]), 1)
+                derope_video_data["prompts"]["swordswoman_cartwheel"]["arms"]["exp65_neural_guide_base25s"] = {
+                    "label": "★ Exp 65 OOD (1-Pass, 5.4MB, +0.2s!): Base 25s Mini Neural Jerk-Guide (+21% BurstL, +17.4% CropL!)",
+                    "size_mb": 5.4,
+                    "p1_s": cn.get("wall_s", 36.0),
+                    "total_s": gh.get("wall_s", 36.2),
+                    "dilated_frames": 73,
+                    "dilation_ratio": 1.0,
+                    "peak_frame": 43,
+                    "normal_mp4": cn["mp4"],
+                    "derope_mp4": gh["mp4"],
+                    "normal": cn,
+                    "derope": gh,
+                    "burst_lap_gain_pct": gain_b,
+                    "choreo_cos_p1_p2": gh.get("tCos", 0.89),
+                }
+            sw_p6 = e65_sum.get("ood_pika6s", {}).get("swordswoman_cartwheel", {})
+            if "ctrl_normal" in sw_p6 and "guide_hidden_10" in sw_p6:
+                cn, gh = sw_p6["ctrl_normal"], sw_p6["guide_hidden_10"]
+                gain_b = round(100.0 * (gh["burst_lapRMS"] - cn["burst_lapRMS"]) / max(1e-5, cn["burst_lapRMS"]), 1)
+                derope_video_data["prompts"]["swordswoman_cartwheel"]["arms"]["exp65_neural_guide_pika6s"] = {
+                    "label": "★ Exp 65 OOD (1-Pass, 5.4MB, 10.7s!): 6s Pika R4 Mini Neural Jerk-Guide (+10.1% BurstL!)",
+                    "size_mb": 5.4,
+                    "p1_s": 10.6,
+                    "total_s": 10.7,
+                    "dilated_frames": 73,
+                    "dilation_ratio": 1.0,
+                    "peak_frame": 41,
+                    "normal_mp4": cn["mp4"],
+                    "derope_mp4": gh["mp4"],
+                    "normal": cn,
+                    "derope": gh,
+                    "burst_lap_gain_pct": gain_b,
+                    "choreo_cos_p1_p2": gh.get("tCos", 0.89),
+                }
         e33_arms_meta = [
             ("pika_full_6s",     "Normal Pika Full 6s (1,956 MB)",   "baseline"),
             ("lx4s_full_4s",     "Normal LightX2V 4s (1,866 MB)",    "baseline"),
@@ -3240,6 +3281,9 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp65_b25_sw_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 65 (UNSEEN OOD Anime, Normal Base 25s) · ★ 5.4 MiB Mini Neural Jerk-Guide (+0.2s!) Destroys 200.7s 2-Pass DeRoPE (+21% BurstL, +17.4% CropL, +0.026 tCos!)", "exp65_h3_mini_jerk_guide/exp65_base25s_swordswoman_cartwheel_crop1to1.jpg", "Trained ONLY 25s on 5 photoreal Pika clips (0 anime, 0 Base 25s!) — tested 100% OOD on anime Base 25s: Row 3 (1.0x, 36.2s = 5.5x faster than 200.7s DeRoPE!) hits crisp cel lineart, BurstL 16.91 (+21% vs 13.98, > DeRoPE 14.42!), CropL 25.97 (+17.4% vs 22.13, > DeRoPE 21.96!) & tCos 0.8921!"),
+        ("exp65_b25_gm_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 65 (UNSEEN OOD Aerial Gymnast, Normal Base 25s) · ★ 5.4 MiB Mini Neural Jerk-Guide @ 1.0x (+0.1s!): 100% Clean Anatomy +17.3% CropL & tCos 0.9118!", "exp65_h3_mini_jerk_guide/exp65_base25s_gymnast_backflip_crop1to1.jpg", "Unseen photoreal gymnastics OOD 1:1 crop: Row 2 (1.0x, 34.2s) keeps clean 2-arm anatomy while boosting CropL 12.96->15.20 (+17.3%), BurstL 16.57->18.42 (+11.2%) & tCos 0.8854->0.9118 (Row 3 1.5x shows honest upper strength bound where arms begin splitting)."),
+        ("exp65_p6_sw_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 65 (UNSEEN OOD Anime, Fast 6s Pika R4) · ★ 5.4 MiB Mini Neural Jerk-Guide (10.7s = 6.0x Faster Than DeRoPE!) Lifts BurstL 17.37→19.13 & CropL 24.15→26.09!", "exp65_h3_mini_jerk_guide/exp65_pika6s_swordswoman_cartwheel_crop1to1.jpg", "Zero-shot anime transfer on 6s Pika R4 (10.7s vs 64.0s DeRoPE): Row 3 (1.0x) produces razor-sharp anime hair, ribbons, hands & straight blades (+10.1% BurstL, +8.0% CropL, higher tCos 0.8865 & +15% motion)!"),
         ("exp66b_hd_kn_c", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 66B (Native HD 1280×704 Base 25s) · ★ 1-Pass Per-Token Virtual Micro-DeRoPE (+1.7s vs ~500s HD DeRoPE!) Lifts Knight 1:1 CropL +24.9% (15.28→19.08)!", "exp66a_h3_virtual_derope_and_hd768p/exp66b_hd768p_knight_sword_arc_crop1to1.jpg", "Native HD 768p 1:1 Peak-Jerk Zoom Crop: Row 1 Normal 1-Pass (106.6s) smears helmet/arms into grey motion-blur soup (CropL 15.28); Row 2 Per-Token Virtual Micro-DeRoPE (108.3s, +1.7s!) snaps every visor slit, rivet & steel blade razor-sharp (CropL 19.08, +24.9%, higher tCos)!"),
         ("exp66b_hd_sw_c", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 66B (Native HD 1280×704 Base 25s) · ★ 1-Pass Grand Synergy (+11s!) Lifts HD Swordswoman BurstL +17.2% (11.00→12.89, Top tCos 0.8928!)", "exp66a_h3_virtual_derope_and_hd768p/exp66b_hd768p_swordswoman_cartwheel_crop1to1.jpg", "Native HD 768p 1:1 Peak-Jerk Zoom Crop: Row 4 Grand Fixed Synergy (Tok-MicroDeRoPE + HW0.25 + Δh + Loop, 121.7s) delivers crisp anime sakuga crossed straps, straight parallel golden beams & top temporal coherence (tCos 0.8928)!"),
         ("exp66b_hd_sw_b", "MiniMax-H3 Video (50-blk)", "Basins & 2D Depth", "Exp 66B (Native HD 1280×704 Base 25s) · Full-Frame HD Burst Comparison (Normal vs Per-Token Micro-DeRoPE vs Dual-RoPE vs Synergy)", "exp66a_h3_virtual_derope_and_hd768p/exp66b_hd768p_swordswoman_cartwheel_burst.jpg", "Full-frame Native HD 768p burst comparison (f34-f44): Per-Token Micro-DeRoPE (+0.9s), Dual-Phase RoPE (+1.4s, +13.1% BurstL) and Grand Synergy (+17.2% BurstL, top tCos 0.8928)."),
