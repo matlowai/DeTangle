@@ -2740,6 +2740,60 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "r1_B24_33_adaln__5s_graft",
         })
 
+    # 6Z-59: Exp 59 — Ideogram 4.6 Extreme 2-Step (~0.75s) & 3-Step (~1.2s) Step-Reduction Cliff
+    j59 = load_json_safe(out_root / "exp59_ig46_2step_3step_reduction/exp59_metrics.json")
+    if j59 and (out_root / "exp59_ig46_2step_3step_reduction/tiles/w1w3_3s__beach__s5002.jpg").is_file():
+        a59 = j59.get("arms", {})
+        p59 = [
+            ("beach", "89-Word Sunset Beach (2s Cliff vs 3s 820KB Crisp Photo!)"),
+            ("clockmaker", "65-Word Clockmaker (0.77s 2-Step Rescue vs 0 KB Ghost!)"),
+            ("cafe_sign", "OPEN 24H / FLAT WHITE $4.50 (Typography Cliff: 2s -> 3s -> 4s)"),
+        ]
+        s59_spec = [
+            ("ref_12s", "Ref: Native IG 4.6 12s Teacher (4.72s)", "reference", "12-step Teacher Oracle (cached from Exp 58).", "exp58_ig46_sub1mb_turbo/tiles/native_12s"),
+            ("ref_4s_820kb", "Ref: 4s 820 KB w1+w3 Winner (1.59s)", "winner", "12/12 spotless 4-step sub-1MB winner (cached from Exp 58).", "exp58_ig46_sub1mb_turbo/tiles/r1_B22_33_w1w3__4s"),
+            ("w1w3_3s", "★ 3s 820 KB w1+w3 Pure (1.24s, 3.8× Faster!)", "winner", "3-step photographic crossover! 4/4 clean beach (0 clones) & crisp clockmaker in 1.24s (minor cafe_sign s5004 'FLAT WHIITE $4.5c').", None),
+            ("graft_w1w3_3s", "3s Graft: 820 KB S1 -> Native S2-3 (1.26s)", "basin", "Clean 3-step photos with pure Native polish on Steps 2-3 (vsTea 25.00).", None),
+            ("full_3s", "3s 847 MB Full TurboTime (1.24s)", "baseline", "Sharp CLIP 29.14 / vsTea 20.16, but brings back crushed blacks, beach s5002 double-woman clone & messy chalk.", None),
+            ("nat_3s", "3s Native Control (0 KB, 1.15s)", "control", "Zero-LoRA 3-step baseline: visibly softer/foggier on beach & clockmaker (vsTea 29.72).", None),
+            ("full_2s_def", "2s 847 MB Full Default [0.83] (0.77s)", "baseline", "Huge rescue over 0 KB 2s ghost (CLIP 21.33->26.08, vsTea 64.25->33.76!), but burned/cloned on beach.", None),
+            ("r1_2s_def", "2s 6.69 MB R1 Default [0.83] (0.77s)", "basin", "127× smaller R1 matches 847 MB Full at 2 steps (CLIP 25.74, vsTea 34.19); recognizable clockmaker in 0.77s!", None),
+            ("w1w3_2s_def", "2s 820 KB w1+w3 Default [0.83] (0.76s)", "basin", "Halfway rescue over 0 KB 2s (CLIP 24.30 vs 21.33, vsTea 47.03 vs 64.25) without adaln burn.", None),
+            ("nat_2s_def", "2s Native Default [0.83] (0 KB, 0.74s)", "control", "Ghostly blurry mush (CLIP 21.33, vsTea 64.25) — proves TurboTime is genuinely doing heavy lifting at 2s!", None),
+            ("full_2s_065", "2s 847 MB Full Warped [0.65] (0.80s — Falsified!)", "control", "Physics proof: jumping 0.9999 -> 0.65 on Step 1 overshoots the data manifold into neon ripple melt (CLIP 21.94, vsTea 55.13)!", None),
+            ("graft_full_2s_065", "2s Graft Full S1 -> Native S2 [0.65] (0.96s)", "control", "Still melts because Step 1's 0.9999->0.65 Euler leap already left the manifold (vsTea 51.82).", None),
+            ("nat_2s_065", "2s Native Warped [0.65] (0 KB, 0.75s — Total Melt)", "control", "Pure neon/golden noise blob (CLIP 13.12, vsTea 93.49) — proves why ideogram4_sigmas stays >= 0.83 on Step 1!", None),
+        ]
+        e59_arms, e59_imgs = [], {p[0]: {} for p in p59}
+        for ak, lbl, grp, desc, alt_prefix in s59_spec:
+            m = a59.get(ak, {})
+            e59_arms.append(_arm(
+                ak, lbl, grp, desc,
+                steps=m.get("steps"), speed=m.get("s_per_img"), clip=m.get("clip_score"),
+                vs_tea=m.get("vs_teacher"), lap=m.get("lap_rms"), dino=m.get("dino_div"),
+            ))
+            for pid, _nm in p59:
+                if alt_prefix:
+                    e59_imgs[pid][ak] = {f"s{sd}": f"{alt_prefix}__{pid}__s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
+                else:
+                    e59_imgs[pid][ak] = {f"s{sd}": f"exp59_ig46_2step_3step_reduction/tiles/{ak}__{pid}__s{sd}.jpg" for sd in (5001, 5002, 5003, 5004)}
+        suites.append({
+            "id": "ig46_exp59_2s_3s_cliff",
+            "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+            "exp_class": "Speedup & Compression",
+            "title": "Exp 59 · Extreme 2-Step (~0.76s!) & 3-Step (~1.24s!) Step-Reduction Cliff (0 KB vs 820 KB vs 847 MB!)",
+            "subtitle": "Maps the exact flow-matching step cliff: at 2s (0.76s), 0 KB Native collapses to ghost mush (vsTea 64.3) while 6.69 MB R1 / Full rescues clockmaker (vsTea 33.8); warping Step 1 to 0.65 melts (proving sigma>=0.83 is mandatory); at 3s (1.24s), 820 KB w1+w3 crosses into crisp, clone-free photography!",
+            "aspect": "1/1",
+            "col_label": "Seed",
+            "cols": [{"id": f"s{sd}", "label": f"s{sd}"} for sd in (5001, 5002, 5003, 5004)],
+            "prompts": [{"id": pid, "name": nm, "sheet": f"exp59_ig46_2step_3step_reduction/exp59_ig46_2s_3s_{pid}.jpg"} for pid, nm in p59],
+            "metric_cols": [["steps","Steps ↓",0,True],["speed","s/img ↓",2,True],["clip","CLIP ↑",2,False],["vs_tea","vsTea ↓",2,True],["lap","Sharp",2,False],["dino","DINO ↑",2,False]],
+            "arms": e59_arms,
+            "images": e59_imgs,
+            "default_a": "w1w3_3s",
+            "default_b": "nat_2s_def",
+        })
+
     # ==================== TAB 2: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "Ideogram 4.6 (9.3B Zero-Shift)", "arm": "★ SUB-1MB: 820 KB R1 B22–33 w1+w3 No-AdaLN (4s Pure & 5s Graft, 1,033×!)", "suite": "ig46_exp58_sub1mb_4s",
@@ -2803,6 +2857,9 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
     atlas_raw = [
+        ("exp59_pareto", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 59 · Extreme 2-Step (~0.76s) & 3-Step (~1.24s) Step-Reduction Cliff Pareto (19 Arms!)", "exp59_ig46_2step_3step_reduction/exp59_ig46_2s_3s_pareto.png", "Maps the exact 12s -> 4s -> 3s -> 2s quality cliff: proves why Step 1 must stay >=0.83, shows 6.69 MB R1 rescuing 0 KB 2s ghost mush (vsTea 64.3->34.2) & 820 KB w1+w3 hitting clean photography at 3 steps (1.24s)!"),
+        ("exp59_bch", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 59 · 2-Step & 3-Step Beach Contact Sheet (0 KB 2s Ghost vs Sigma-0.65 Neon Melt vs 3s 820 KB Crisp!)", "exp59_ig46_2step_3step_reduction/exp59_ig46_2s_3s_beach.jpg", "Visual physics lesson: warping Step 1 to 0.65 explodes into neon red ripples; 3s 820 KB w1+w3 (Row 18, 1.24s) is 4/4 clean photography with 0 clones!"),
+        ("exp59_clk", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 59 · 2-Step & 3-Step Clockmaker Sheet (0.77s 6.69 MB R1 Rescue vs 0 KB 2s Fog!)", "exp59_ig46_2step_3step_reduction/exp59_ig46_2s_3s_clockmaker.jpg", "At 2 steps (0.77s), 6.69 MB R1 / 847 MB Full pull a recognizable clockmaker, lamp & tabby cat straight out of 0 KB Native 2s's foggy blur!"),
         ("exp58_pareto", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 58 · ★ Sub-1 MB Ideogram 4.6 Turbo Pruning Pareto (383 KB – 6.69 MB vs 846.8 MB Full R128!)", "exp58_ig46_sub1mb_turbo/exp58_ig46_sub1mb_pareto.png", "3-panel Size (log KB) vs CLIP, lapRMS & vsTeacher across 25 arms: exposes the 4s AdaLN-only runaway spike (lap 20.5) & crowns 820 KB B22-33 w1+w3 (1,033x, #1 vsTea 10.24) + 383 KB B24-33 AdaLN 5s Graft (2,213x)!"),
         ("exp58_4s_bch", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 58A · Sub-1 MB 4s Pure Beach Sheet (Row 9: 820 KB w1+w3 Eliminates 6.69 MB & AdaLN Cloning!)", "exp58_ig46_sub1mb_turbo/exp58_ig46_4s_pure_beach.jpg", "Eyeball proof: AdaLN-only causes 2-3 cloned women; even 6.69 MB R1 All has a headless dress ghost on s5002; 820 KB B22-33 w1+w3 (No AdaLN) is 4/4 spotless in 1.59s!"),
         ("exp58_4s_caf", "Ideogram 4.6 (9.3B Zero-Shift)", "Speedup & Compression", "Exp 58A · Sub-1 MB 4s Pure Cafe Sign Sheet (820 KB w1+w3 Fixes Native 4s 'OPEE 1244H' -> OPEN 24H!)", "exp58_ig46_sub1mb_turbo/exp58_ig46_4s_pure_cafe_sign.jpg", "4/4 museum-grade OPEN 24H / FLAT WHITE $4.50 chalk lettering at 820 KB (1,033x smaller), beating both 0 KB Native 4s and AdaLN-only arms!"),
