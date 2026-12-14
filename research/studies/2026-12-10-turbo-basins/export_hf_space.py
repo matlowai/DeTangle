@@ -123,28 +123,37 @@ def filter_manifest(
     return out
 
 
+MEDIA_EXTS = (".mp4", ".png", ".jpg", ".jpeg", ".webp", ".gif")
+
+
 def collect_referenced_files(manifest: dict[str, Any]) -> set[str]:
     refs: set[str] = set()
-    for s in manifest["suites"]:
-        for p in s.get("prompts", []):
-            sh = p.get("sheet", "")
-            if sh:
-                refs.add(sh)
-        for amap in s["images"].values():
-            for cmap in amap.values():
-                for rel in cmap.values():
-                    if rel:
-                        refs.add(rel)
-    for a in manifest["atlas_rows"]:
-        if a.get("src"):
-            refs.add(a["src"])
-    if manifest.get("derope_video"):
-        for pdata in manifest["derope_video"].get("prompts", {}).values():
-            for adata in pdata.get("arms", {}).values():
-                for vk in ("normal_mp4", "derope_mp4", "oracle_mp4"):
-                    if adata.get(vk):
-                        refs.add(adata[vk])
+
+    def _walk(obj: Any) -> None:
+        if isinstance(obj, dict):
+            for v in obj.values():
+                _walk(v)
+        elif isinstance(obj, list):
+            for v in obj:
+                _walk(v)
+        elif isinstance(obj, str) and not obj.startswith(("http://", "https://", "/")):
+            if obj.lower().endswith(MEDIA_EXTS):
+                refs.add(obj)
+
+    _walk(manifest)
     return refs
+
+
+def rewrite_media_urls(obj: Any, media_base_url: str) -> Any:
+    base = media_base_url.rstrip("/") + "/"
+    if isinstance(obj, dict):
+        return {k: rewrite_media_urls(v, media_base_url) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [rewrite_media_urls(v, media_base_url) for v in obj]
+    if isinstance(obj, str) and not obj.startswith(("http://", "https://", "/")):
+        if obj.lower().endswith(MEDIA_EXTS):
+            return base + obj.lstrip("/")
+    return obj
 
 
 def main() -> None:
@@ -152,11 +161,14 @@ def main() -> None:
     parser.add_argument("--curation", type=str, default="", help="Path to hf_curation.json downloaded from Review Deck Tab 5")
     parser.add_argument("--core-only", action="store_true", help="Keep only Core Models (Ideogram 4.6, MiniMax-H3, MOSS-Image)")
     parser.add_argument("--out", type=str, default="", help="Output staging directory (defaults to $DETANGLE_TURBO_OUT/hf_space_staging)")
+    parser.add_argument("--media-out", type=str, default="", help="Optional separate directory for media files (e.g. companion HF Dataset to keep Static Space < 1 GB)")
+    parser.add_argument("--media-base-url", type=str, default="", help="Optional CDN base URL prefix for all media paths in index.html (e.g. https://huggingface.co/datasets/MATLOWAI/turbo-shrink-media/resolve/main)")
     parser.add_argument("--hardlink", action="store_true", help="Use hardlinks instead of copies (instant on same filesystem; safe for git/hf upload)")
     args = parser.parse_args()
 
     out_root = env_path("DETANGLE_TURBO_OUT")
     stage_dir = Path(args.out) if args.out else (out_root / "hf_space_staging")
+    media_dir = Path(args.media_out) if args.media_out else stage_dir
 
     hidden_suites: set[str] = set()
     hidden_arms: set[str] = set()
@@ -180,6 +192,10 @@ def main() -> None:
     if stage_dir.exists():
         shutil.rmtree(stage_dir)
     stage_dir.mkdir(parents=True, exist_ok=True)
+    if media_dir != stage_dir:
+        if media_dir.exists():
+            shutil.rmtree(media_dir)
+        media_dir.mkdir(parents=True, exist_ok=True)
 
     missing: list[str] = []
     total_bytes = 0
@@ -188,7 +204,7 @@ def main() -> None:
         if not src.is_file():
             missing.append(rel)
             continue
-        dst = stage_dir / rel
+        dst = media_dir / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         if args.hardlink:
             dst.hardlink_to(src)
@@ -198,16 +214,21 @@ def main() -> None:
 
     assert not missing, f"Missing referenced media files: {missing[:10]}"
 
-    html_out = brd.HTML_TEMPLATE.replace("__MANIFEST__", json.dumps(pub_manifest))
+    render_manifest = (
+        rewrite_media_urls(pub_manifest, args.media_base_url)
+        if args.media_base_url
+        else pub_manifest
+    )
+    html_out = brd.HTML_TEMPLATE.replace("__MANIFEST__", json.dumps(render_manifest))
     (stage_dir / "index.html").write_text(html_out, encoding="utf-8")
     (stage_dir / "README.md").write_text(SPACE_README, encoding="utf-8")
 
     print(
-        f"[HF SPACE STAGED] {stage_dir}\n"
+        f"[HF SPACE STAGED] {stage_dir} (media -> {media_dir})\n"
         f"  Suites: {len(pub_manifest['suites'])} across {len(pub_manifest['models'])-1} models\n"
         f"  Atlas sheets/plots: {len(pub_manifest['atlas_rows'])}\n"
         f"  DeRoPE scenes: {len(pub_manifest['derope_video']['prompts']) if pub_manifest.get('derope_video') else 0}\n"
-        f"  Media files copied: {len(refs)} ({total_bytes / 1e6:.1f} MB) | missing=0\n"
+        f"  Media files staged: {len(refs)} ({total_bytes / 1e6:.1f} MB) | missing=0 | base_url={args.media_base_url or '(relative)'}\n"
         f"  Ready for local preview or `hf upload` when approved!"
     )
 
