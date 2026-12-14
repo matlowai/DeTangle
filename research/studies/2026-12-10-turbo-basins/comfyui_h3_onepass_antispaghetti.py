@@ -749,6 +749,189 @@ class H3AntiBrickVAEDecode(io.ComfyNode):
         return io.NodeOutput(out)
 
 
+class H3AutoBurstInpaintMask(io.ComfyNode):
+    """100% Programmatic (Zero Human Masking!) Stage-1 Floating-Limb & 4f-Smear Inpaint Mask for MiniMax-H3!
+
+    Exp 84 proved two things:
+      1. ComfyUI's `DifferentialDiffusion` (continuous mask + `denoise_mask_function`) breaks MiniMax-H3 because
+         `MiniMaxH3.denoise_mask_conds()` bakes the mask ONCE into per-token timesteps before sampling.
+      2. Feeding a STRICTLY BINARY `0/1` `NestedTensor` `noise_mask` into Sub-Pass 1A (`[0.923 -> 0.80 -> 0.571]`,
+         no `denoise_mask_function`) and stripping it cleanly via `H3StripNoiseMask` for Sub-Pass 1B (`[0.571 -> 0.333]`,
+         `DisableNoise`) completely eradicates Stage-1 detached floating limbs while locking calm frames & neon
+         at ~90% identity!
+
+    Modes:
+      - `burst_4f_cels`: Flags the top `burst_cel_frac` worst 4f-compressed peak-motion/jerk cels (auto-skipping
+        crisp 1f singleton anchors) for full-frame 0.923->0.571 inpainting (zero spatial seam!).
+      - `surgical_3d_motion_jerk`: Spatiotemporal 3D motion + 2nd-derivative jerk mask (dilated by `dilation_cells`).
+    """
+
+    @classmethod
+    def define_schema(cls) -> io.Schema:
+        return io.Schema(
+            node_id="H3AutoBurstInpaintMask",
+            display_name="H3 Auto Burst Limb-Fix Binary Mask (Zero-Human!)",
+            category="MAINodes/Motion",
+            description="Programmatically detects Stage-1 4f-compressed floating limbs/smears via motion + 2nd-derivative temporal jerk and attaches a strictly binary 0/1 NestedTensor noise_mask for native MiniMax-H3 Sub-Pass 1A inpaint (0.923->0.571). Pair with H3StripNoiseMask before Sub-Pass 1B!",
+            inputs=[
+                io.Image.Input("step1_images"),
+                io.Latent.Input("v2v_latent"),
+                io.Combo.Input("mode", options=["burst_4f_cels", "surgical_3d_motion_jerk"], default="burst_4f_cels"),
+                io.Int.Input("step_stride", default=2, min=1, max=4, step=1),
+                io.Int.Input("hold_factor", default=4, min=2, max=6, step=1),
+                io.Float.Input("burst_cel_frac", default=0.22, min=0.05, max=0.50, step=0.02,
+                               tooltip="Fraction of worst non-singleton 4f cels to re-roll in `burst_4f_cels` mode (~0.22 = top 8 cels on 73f clip)."),
+                io.Float.Input("spatial_quantile", default=0.94, min=0.75, max=0.99, step=0.01,
+                               tooltip="Motion+jerk quantile threshold for `surgical_3d_motion_jerk` mode."),
+                io.Int.Input("dilation_cells", default=2, min=0, max=6, step=1,
+                             tooltip="Latent-cell (16px) dilation radius around high-jerk limbs in surgical mode."),
+                io.Mask.Input("override_mask", optional=True,
+                              tooltip="Optional manual mask unioned onto the programmatic mask (leave unwired for 100% automatic mode)."),
+            ],
+            outputs=[
+                io.Latent.Output(display_name="masked_v2v_latent"),
+                io.Image.Output(display_name="mask_preview"),
+            ],
+        )
+
+    @classmethod
+    def execute(
+        cls,
+        step1_images: torch.Tensor,
+        v2v_latent: dict,
+        mode: str = "burst_4f_cels",
+        step_stride: int = 2,
+        hold_factor: int = 4,
+        burst_cel_frac: float = 0.22,
+        spatial_quantile: float = 0.94,
+        dilation_cells: int = 2,
+        override_mask: torch.Tensor | None = None,
+    ) -> io.NodeOutput:
+        import comfy.nested_tensor
+
+        samples = v2v_latent["samples"]
+        if getattr(samples, "is_nested", False):
+            vid_lat, aud_lat = samples.unbind()
+        else:
+            vid_lat, aud_lat = samples, None
+
+        t_lat, h_lat, w_lat = int(vid_lat.shape[2]), int(vid_lat.shape[3]), int(vid_lat.shape[4])
+        n_orig = int(step1_images.shape[0])
+        stride = max(1, int(step_stride))
+        hold = max(2, int(hold_factor))
+        n_cels = max(1, (n_orig - 1) // stride)
+        cel_idx = [min(n_orig - 1, i * stride) for i in range(n_cels)]
+
+        c_t = step1_images[torch.tensor(cel_idx, dtype=torch.long, device=step1_images.device)].detach().float().cpu()
+        z_sp = F.interpolate(c_t.permute(0, 3, 1, 2), size=(h_lat, w_lat), mode="area")  # [n_cels, 3, h_lat, w_lat]
+        prev_z = torch.cat([z_sp[:1], z_sp[:-1]], dim=0)
+        next_z = torch.cat([z_sp[1:], z_sp[-1:]], dim=0)
+        vel = 0.5 * ((z_sp - prev_z).abs() + (next_z - z_sp).abs()).mean(dim=1)
+        jerk = (next_z - 2.0 * z_sp + prev_z).abs().mean(dim=1)
+        v_n = vel / max(1e-5, float(torch.quantile(vel, 0.99)))
+        j_n = jerk / max(1e-5, float(torch.quantile(jerk, 0.99)))
+        score = 0.45 * v_n + 0.55 * j_n
+
+        # Boost Stage-1 4f-compressed positions vs crisp 1f singleton anchors (f % 17 == 0)
+        phase_w = torch.ones(n_cels, 1, 1, dtype=torch.float32)
+        is_1f = []
+        for c in range(n_cels):
+            f_orig = c * stride
+            dist_1f = min(f_orig % 17, 17 - (f_orig % 17))
+            is_1f.append(dist_1f <= 1)
+            phase_w[c] = 0.70 if dist_1f <= 1 else 1.25
+        score_w = score * phase_w
+        k_top = max(1, int(0.035 * h_lat * w_lat))
+        cel_energy = torch.topk(score_w.reshape(n_cels, -1), k=k_top, dim=1).values.mean(dim=1)
+
+        if mode == "burst_4f_cels":
+            bin_cels = torch.zeros((n_cels, h_lat, w_lat), dtype=torch.float32)
+            cand = [(float(cel_energy[c].item()), c) for c in range(n_cels) if not is_1f[c]]
+            cand.sort(reverse=True)
+            n_pick = max(1, int(round(float(burst_cel_frac) * n_cels)))
+            for _, c in cand[:n_pick]:
+                bin_cels[c] = 1.0
+        else:
+            e_hi = max(1e-6, float(torch.quantile(cel_energy, 0.65)))
+            thr_hi = max(1e-6, float(torch.quantile(score_w, float(spatial_quantile))))
+            hi = (score_w >= thr_hi).float()
+            for c in range(n_cels):
+                if float(cel_energy[c].item()) < e_hi:
+                    hi[c].zero_()
+            r = max(0, int(dilation_cells))
+            if r > 0:
+                hi = F.max_pool2d(hi.unsqueeze(1), kernel_size=2 * r + 1, stride=1, padding=r).squeeze(1)
+            hi = torch.maximum(hi, torch.maximum(torch.cat([hi[:1], hi[:-1]], 0), torch.cat([hi[1:], hi[-1:]], 0)))
+            bin_cels = (hi >= 0.5).float()
+
+        if override_mask is not None:
+            om = override_mask.detach().float().cpu()
+            if om.ndim == 2:
+                om = om.unsqueeze(0).expand(n_cels, -1, -1)
+            elif om.shape[0] != n_cels:
+                oi = torch.linspace(0, om.shape[0] - 1, n_cels).round().long()
+                om = om[oi]
+            om_lat = (F.interpolate(om.unsqueeze(1), size=(h_lat, w_lat), mode="area").squeeze(1) >= 0.5).float()
+            bin_cels = torch.maximum(bin_cels, om_lat)
+
+        # Fold onto exact legal 17k+5 dilated length -> t_lat tokens via (1,4,4,4,4) chunk max-pool!
+        length_dil = ((t_lat - 2) // 5) * 17 + 5 if t_lat >= 2 else 1
+        idx_dil: list[int] = []
+        for c in range(n_cels):
+            idx_dil.extend([c] * hold)
+        while len(idx_dil) < length_dil:
+            idx_dil.append(n_cels - 1)
+        f_map = bin_cels[torch.tensor(idx_dil[:length_dil], dtype=torch.long)]
+        toks = []
+        pos = 0
+        while pos < length_dil and len(toks) < t_lat:
+            toks.append(f_map[pos])
+            pos += 1
+            for _ in range(4):
+                if pos >= length_dil or len(toks) >= t_lat:
+                    break
+                end = min(length_dil, pos + 4)
+                toks.append(f_map[pos:end].max(dim=0).values)
+                pos = end
+        while len(toks) < t_lat:
+            toks.append(toks[-1])
+        vid_mask = (torch.stack(toks[:t_lat], dim=0) >= 0.5).float()[None, None].contiguous()
+
+        out_lat = dict(v2v_latent)
+        if aud_lat is not None:
+            aud_mask = torch.ones_like(aud_lat, dtype=torch.float32, device="cpu")
+            out_lat["noise_mask"] = comfy.nested_tensor.NestedTensor((vid_mask, aud_mask))
+        else:
+            out_lat["noise_mask"] = vid_mask
+
+        # Lightweight preview tensor [n_cels, H, W, 3] with red tint on masked cells
+        m_up = F.interpolate(bin_cels.unsqueeze(1), size=(int(step1_images.shape[1]), int(step1_images.shape[2])), mode="nearest").permute(0, 2, 3, 1)
+        red = torch.tensor([1.0, 0.16, 0.24], dtype=torch.float32).view(1, 1, 1, 3)
+        prev = torch.where(m_up >= 0.5, 0.58 * c_t + 0.42 * red, c_t).clamp(0.0, 1.0)
+        return io.NodeOutput(out_lat, prev)
+
+
+class H3StripNoiseMask(io.ComfyNode):
+    """Strips `noise_mask` from a MiniMax-H3 latent cleanly between Binary Inpaint Sub-Pass 1A (0.923->0.571)
+    and Full-Frame Polish Sub-Pass 1B (0.571->0.333, DisableNoise)."""
+
+    @classmethod
+    def define_schema(cls) -> io.Schema:
+        return io.Schema(
+            node_id="H3StripNoiseMask",
+            display_name="H3 Strip Noise Mask (Inpaint -> Polish Handoff)",
+            category="MAINodes/Motion",
+            description="Drops `noise_mask` cleanly between MiniMax-H3 Binary 0/1 Sub-Pass 1A (0.923->0.571) and Full-Frame Polish Sub-Pass 1B (0.571->0.333, DisableNoise).",
+            inputs=[io.Latent.Input("latent")],
+            outputs=[io.Latent.Output()],
+        )
+
+    @classmethod
+    def execute(cls, latent: dict) -> io.NodeOutput:
+        out = {k: v for k, v in latent.items() if k != "noise_mask"}
+        return io.NodeOutput(out)
+
+
 class H3OnePassAntiSpaghettiExtension(ComfyExtension):
     async def get_node_list(self) -> list[type[io.ComfyNode]]:
         return [
@@ -759,6 +942,8 @@ class H3OnePassAntiSpaghettiExtension(ComfyExtension):
             H3Anime48fpsK3Clock,
             H3AnimeHold4Recover,
             H3AntiBrickVAEDecode,
+            H3AutoBurstInpaintMask,
+            H3StripNoiseMask,
         ]
 
 

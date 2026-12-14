@@ -395,7 +395,36 @@ Running Stage-2 `K=3` NO-RYS with **`LCM` on Pika's exact 2 native sigma knots (
 | **★★★ `arm_lcm31s_antibrick` (`73s` LCM + `H3AntiBrickVAEDecode`!)** | **69.5s (`31.6s` S2!)** | **16.09 (`+13.9% > DeRoPE!`)** | **19.09 (`> DeRoPE!`)** | 0.8261 | **0.9006** | **`0.928` / `0.943`** | **NEW PRODUCTION NATIVE HD CHAMPION!** `2.52×` faster than Gold DeRoPE (`60.3s` SW, `72.5s` Shonen, `75.6s` Kunoichi!), beats Gold DeRoPE on `BurstL` & `CropL`, `90.1%` Step-1 feature lock, untouched Step-1 native audio, zero `ViT3D` sky bricks, **ALL `108/108` CELS SPOTLESS!** |
 | **★★★ Kunoichi `arm_euler065_antibrick` (`Euler @ 0.65` + AntiBrick)** | 107.1s *(63.0s S2)* | 12.88 | **14.76** *(vs `11.69` ctrl)* | 0.7783 | **0.9206** | **`0.883`** *(Kunoichi)* | Highest close-up eye/face polish & lowest `RAW s16 = 0.883` (`MP4 crf12 = 1.223`), all 36 cels spotless! |
 
-- **All 7 Production ComfyUI V3 Nodes Now Packaged & Unit-Tested in `comfyui_h3_onepass_antispaghetti.py`:** `H3DualShiftSigmas`, `H3VirtualMicroDeRoPE`, `H3MiniJerkGuide`, `H3AnimeHold4Prepare`, `H3Anime48fpsK3Clock`, `H3AnimeHold4Recover`, **`H3AntiBrickVAEDecode`**.
+- **All 9 Production ComfyUI V3 Nodes Now Packaged & Unit-Tested in `comfyui_h3_onepass_antispaghetti.py`:** `H3DualShiftSigmas`, `H3VirtualMicroDeRoPE`, `H3MiniJerkGuide`, `H3AnimeHold4Prepare`, `H3Anime48fpsK3Clock`, `H3AnimeHold4Recover`, `H3AntiBrickVAEDecode`, **`H3AutoBurstInpaintMask`**, **`H3StripNoiseMask`**.
+
+---
+
+## Part 16 — `Exp 84`: 100% Programmatic (Zero Human Masking!) Stage-1 Floating-Limb Eradication + MiniMax-H3 `DifferentialDiffusion` Gotcha (COMPLETE, ALL `7 × 36` CELS + `f26–36` / `f16–26` `1:1` SHEETS EYEBALL-VERIFIED!)
+
+**Script:** `exp84_h3_hd768p_auto_limb_eradicator.py` (LIVE at very top of `💎 DeRoPE & 1-Stage Gems` on `:8780/review_deck.html#tab=t-gems`, `missing=0`!).  
+**Target Failure (Dylan's Visual Catch on `Exp 83` Kunoichi HD `f30–32`):** Stage 1 (`Pika 6s`) split a rapid `4f`-compressed leg sweep into a **detached floating ghost boot** hanging at the top of `f30–32`. Uniform low-`σ` (`0.571`) Stage 2 locked faces/neon cleanly (`Keep = 0.91`), **but faithfully sharpened Stage 1's detached ghost boot** instead of dissolving it!
+
+### 1. Critical Undocumented ComfyUI + MiniMax-H3 Gotcha (`Exp 84 v1 → v2`)
+- **Why ComfyUI `DifferentialDiffusion` (`denoise_mask_function` on continuous masks) breaks MiniMax-H3:** In `comfy/model_base.py:2440-2456`, `MiniMaxH3.denoise_mask_conds()` bakes `noise_mask` **ONCE** before sampling into per-token timestep embeddings (`t_tok`), and `scale_latent_inpaint` feeds `0.0` tokens CLEAN at `VISUAL_COND_TIMESTEP = 0.999`. Mutating a continuous mask mid-run via `denoise_mask_function` desyncs `t_tok` from `KSamplerX0Inpaint` and paints **golden leopard-spot rune artifacts** inside masked tokens!
+- **The Exact Native MiniMax-H3 Fix (100% Clean, Zero Artifacts):** Use **two sequential `SamplerCustomAdvanced` calls with a STRICTLY BINARY `0.0 / 1.0` `NestedTensor` `noise_mask`** (zero `denoise_mask_function`!):
+  - **Sub-Pass 1A (`H3AutoBurstInpaintMask` → `σ = [0.923077, 0.80, 0.571429]`):** Frozen `0.0` tokens run on MiniMax-H3's native clean `t = 0.999` cond manifold; live `1.0` tokens (programmatically flagged high-motion + high 2nd-derivative jerk `4f` zones) inpaint cleanly down to exact `σ = 0.571429`.
+  - **Sub-Pass 1B + Pass 2 (`H3StripNoiseMask` → `DisableNoise`, `σ = [0.571429, 0.333333]` + `[0.333333, 0.0]`):** Because `CONST.inverse_noise_scaling(0.571)` and `CONST.noise_scaling(0.571, zeros)` cancel identically to `1.0`, the `0.571` latent hands off seamlessly into full-frame sharpening with **zero mask seam and zero golden runes**!
+
+### 2. Full 5-Arm Programmatic Comparison (`anime_kunoichi_rooftop_flip`, `1280×704` HD, `seed=8001`, Zero Human Intervention!)
+
+| Arm (`1280×704` Native HD, +`H3AntiBrickVAEDecode`) | Total *(S2)* | `FaceCL` (`f16–26`) | `FlipCL` (`f26–36`) | `tCos` | `FaceKeep` ↑ | `RAW s16` | Honest `f26–36` + `ALL 36 CELS` Eyeball Verdict |
+|---|---:|---:|---:|---:|---:|---:|---|
+| `0A. ctrl_step1_raw` (HD Pika `6s`) | 44.9s *(0s)* | 11.75 | 9.52 | 0.7815 | 1.0000 | 1.376 | **HAS detached floating boot at top of `f30–32`** + soft eyes & `16×16` grid. |
+| `0B. ctrl_exp83_uniform_057` (`Exp 83` ref) | 76.3s *(31.4s)* | 14.61 | 11.44 | 0.7841 | 0.9098 | 0.928 *(raw)* | Crisp eyes & smooth sky, **but sharpened Stage-1's detached `f30–32` floating boot!** |
+| **★★★ `5. arm5_s1_hd_pika_minijerk_v2` (PREVENTION #1!)** | **71.0s (`29.9s` S2!)** | **16.32 (`#1!`)** | **13.35 (`#1!`)** | **0.8050 (`#1!`)** | *(new S1)* | 1.142 | **#1 ZERO-EXTRA-TIME PREVENTION WINNER!** Attaching our `4.1 MB` `Exp 68` `MiniJerkGuide v2` (`+0.3s`) to HD Pika Step 1 **prevented the detached floating boot from ever forming** on the exact same HD seed `8001`! Two solid connected legs across `f26–36`, `#1` sharpness, `#1 tCos`, **36/36 cels spotless in `71.0s` total HD!** |
+| **★★★ `2. arm2_auto_4f_burst_infill_093` (REPAIR #1!)** | **108.8s** *(63.9s)* | **15.73** | 11.39 | **0.7935** | **0.8928** | **0.954** | **#1 IN-PLACE REPAIR WINNER!** Programmatically flags the top 8 worst `4f`-compressed peak-motion cels (`f24,26,28,30,32,36,38,40`) while automatically keeping the crisp `f34` `1f` singleton anchor (`0.0` clean cond!) as a mid-flip waypoint! **100% ERASED the floating boot** into two clean connected legs, zero spatial mask seam, calm `f16–22` faces 100% faithful! |
+| **★★ `1. arm1_auto_3d_motion_jerk_093` (Surgical Mask)** | 108.9s *(64.0s)* | **16.14 (`#2!`)** | **12.40 (`#2!`)** | 0.7887 | 0.8656 | **0.941** | **100% ERASED the floating boot** with even higher raw sharpness (`16.14/12.40`), slight `f22` hand/face shift vs `Arm 2`. |
+| `3. arm3_auto_fg_flip_reroll_097` (Wide `0.973` Wipe) | 126.3s *(81.4s)* | 15.15 | 10.29 | 0.8048 | 0.8360 | 0.960 | **100% erased floating boot** by re-choreographing the flip into a clean diving summersault (`f26–36`), keeping `f00–20` & `f48–70` locked — best only when original flip pose is unsalvageable. |
+| `4. arm4_s1_480p_base25s_ds_to_hd` (`480p Base → HD`) | 107.0s *(60.1s)* | 7.38 | 5.61 | 0.7532 | *(new S1)* | — | Clean 36-cel flip with zero floating boots, **but** wider framing & noticeably softer mid-air `f26–36` detail after `480p → 768p` upscale — strictly dominated by `71s` Native HD `Arm 5` (`Pika + MiniJerkGuide v2`). |
+
+- **Two-Layer Production Craft Recipe (100% Automated in ComfyUI — Zero Human Masking!):**
+  1. **Always run `H3MiniJerkGuide` (`4.1 MB v2`, `+0.3s`) on Stage-1 HD Pika `6s`** → prevents most `4f` detached-limb glitches before Stage 2 ever runs (`~71s` total HD!).
+  2. **Whenever an existing Stage-1 clip still has a stubborn `4f` burst glitch**, plug in **`H3AutoBurstInpaintMask` (`mode="burst_4f_cels"`)** → Sub-Pass 1A (`0.923 → 0.80 → 0.571`) → **`H3StripNoiseMask`** → Sub-Pass 1B (`0.571 → 0.333`, `DisableNoise`) → Pass 2 (`0.333 → 0.0`) + **`H3AntiBrickVAEDecode`** (`108.8s` total HD, zero human masking, untouched native 24fps audio!).
 
 ---
 
