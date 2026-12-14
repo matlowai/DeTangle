@@ -33,7 +33,7 @@ colorTo: indigo
 sdk: static
 app_file: index.html
 pinned: false
-short_description: Interactive A/B wipe sliders, 600 synced slow-mo HD video clips (Exp 0-88), and full white-box methodology across 10 DiT families (sub-1MB Turbo LoRAs, M-Unclamp, MiniJerkGuide v2, AntiBrick & Zero-Hook DeTangle Basins).
+short_description: A/B wipes & 600 HD videos across 10 DiT models (Exp 0-88)
 ---
 
 # ⚡ Turbo Shrink — Interactive A/B Deck & Complete Methodology (`Exp 0–88`)
