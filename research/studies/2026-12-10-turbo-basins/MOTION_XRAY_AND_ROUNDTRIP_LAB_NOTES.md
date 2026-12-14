@@ -425,6 +425,64 @@ Running Stage-2 `K=3` NO-RYS with **`LCM` on Pika's exact 2 native sigma knots (
 - **Two-Layer Production Craft Recipe (100% Automated in ComfyUI — Zero Human Masking!):**
   1. **Always run `H3MiniJerkGuide` (`4.1 MB v2`, `+0.3s`) on Stage-1 HD Pika `6s`** → prevents most `4f` detached-limb glitches before Stage 2 ever runs (`~71s` total HD!).
   2. **Whenever an existing Stage-1 clip still has a stubborn `4f` burst glitch**, plug in **`H3AutoBurstInpaintMask` (`mode="burst_4f_cels"`)** → Sub-Pass 1A (`0.923 → 0.80 → 0.571`) → **`H3StripNoiseMask`** → Sub-Pass 1B (`0.571 → 0.333`, `DisableNoise`) → Pass 2 (`0.333 → 0.0`) + **`H3AntiBrickVAEDecode`** (`108.8s` total HD, zero human masking, untouched native 24fps audio!).
+- **Seed Audit (`Exp 84B`, 2026-12-13):** Audited `arm4_s1_480p_base25s_ds_to_hd` on seeds `8002, 8003, 8004`; `s8004` (`84.2s`, `FaceCL=9.24`, `FlipCL=8.82`, `tCos=0.7709`) verified 100% SFW across all 36 cels and cache-busted directly in `review_deck.html`.
+
+---
+
+## Part 17 — `Exp 87`: 6-Scene Native HD `1280×704` Multi-Genre Sweet-Spot Proof (4 Anime `12fps hold=4` + 2 Live-Action Fantasy `24fps hold=2`) & Production `ComfyUI-MAINodes` Port (COMPLETE, ALL 6 × 36 CELS + 1:1 CROPS EYEBALL-VERIFIED!)
+
+**Script:** `exp87_h3_hd768p_anime_and_fantasy_sweetspot.py` (`1802.9s`, all 6 scenes live at the very top of `:8780/review_deck.html#tab=t-gems`, Tab 2 `Videos`, and Tab 3 `Atlas`, `missing=0`!).  
+**Goal:** Lock down exact production defaults for BOTH **Anime (`12fps on-twos`, `step_stride=2, hold_factor=4, cel_offset=2`)** AND **Over-the-Top Live-Action Fantasy (`FULL 24fps`, `step_stride=1, hold_factor=2, cel_offset=0`, expanding `73f → 158f = 17×9+5` at exact `t_scale = 0.50`)**, then port our tested nodes & workflows cleanly into `ComfyUI-MAINodes`.
+
+### 1. Full 6-Scene Native HD `1280×704` Quantitative & Visual Summary (`73f @ 24fps`, Untouched Step-1 Native Audio, `MAIVideoOut crf=12`)
+
+| Scene (`1280×704` HD, Seed) | Mode | `0. Step-1 Raw` (`CropL / FullL / tCos / s16`) | `1. Exp 83 2s LCM+AB` (`~57–69s`) | `2. Exp 84 Binary 8-Tok Infill+AB` (`~87–99s`) | `3. ★ Exp 84 MiniJerk v2 → LCM+AB` (`~56–58s!`) | Eyeball Verdict (`1:1 Burst` + `ALL 36 CELS`) |
+|---|---|---|---|---|---|---|
+| **Anime 1 · Cyber-Valkyrie Spear Dive** (`s8701`) | `12fps hold=4` | `38.7s` · `10.96 / 11.38 / 0.644 / 1.248` | `68.8s` · `10.61 / 12.44 / 0.728 / 0.936` | **`99.4s` · `13.31 (+21%) / 12.70 / 0.763 / 0.932`** | `57.8s` · `11.55 / 13.66 (#1) / 0.711 / 0.929` | Binary Infill snaps holographic wings, armor & spear razor-sharp; MiniJerk hits `#1 FullL` in `57.8s`; 36/36 cels spotless! |
+| **Anime 2 · Kitsune Flame-Fan Spin** (`s8702`) | `12fps hold=4` | `26.2s` · `20.71 / 17.68 / 0.907 / 1.184` | `56.9s` · `23.36 / 20.01 / 0.928 (#1) / 1.153` | `90.9s` · `23.25 / 19.83 / 0.923 / 1.120` | **`58.1s` · `30.48 (+47%!) / 24.44 (+38%!) / 0.907`** | **INSANE sakuga leap** on MiniJerk v2 → LCM: gold kimono embroidery, twin fire fans, fox hair & maple leaves crisp across 36/36 cels! |
+| **Anime 3 · 90s Pilot Grapple Vault** (`s8703`) | `12fps hold=4` | `26.9s` · `17.96 / 13.83 / 0.809 / 1.200` | `57.1s` · `20.87 / 15.76 / 0.829 (#1) / 1.142` | **`89.0s` · `24.35 (+36%!) / 16.09 / 0.813 / 1.093`** | **`56.3s` · `23.86 (+33%) / 19.20 (+39%!) / 0.780 / 1.096`** | Theatrical 90s OVA cel quality; Binary Infill & MiniJerk both razor-sharp on mech panels, goggles & explosions across 36/36 cels! |
+| **Anime 4 · Neon Alley Dragon Uppercut** (`s8704`) | `12fps hold=4` | `26.0s` · `15.18 / 14.52 / 0.908 / 1.211` | `56.7s` · `17.62 / 16.23 / 0.912 / 1.000` | **`87.1s` · `18.07 (+19%) / 16.24 / 0.915 (#1) / 0.996`** | **`57.9s` · `17.66 / 19.89 (+37%!) / 0.858 / 0.968`** | Binary Infill erases raw `f48` kicking-leg blur; MiniJerk renders a roaring golden dragon head bursting through mist in `57.9s`! |
+| **Live Fantasy 1 · Volcanic Sorcerer & Dragon** (`s8705`) | **`24fps hold=2`** | `25.8s` · `7.90 / 7.64 / 0.725 / 1.309` | `55.6s` · `8.29 / 7.76 / 0.750 / 0.917` *(vs `hold=4` ctrl `tCos 0.714`, mot `-31%`!)* | `86.7s` · `8.35 / 7.74 / 0.764 (#1) / 0.922` | **`58.4s` · `10.37 (+31%!) / 9.39 (+23%!) / 0.741 / 0.916`** | **`hold=2` 24fps beats `hold=4` on live-action!** MiniJerk v2 → LCM turns soft lava/armor into IMAX-crisp gold scale mail & roaring dragon in `58.4s`! |
+| **Live Fantasy 2 · Silver Elf Waterfall Leap** (`s8706`) | **`24fps hold=2`** | `26.3s` · `9.58 / 7.85 / 0.803 / 1.123` | `57.3s` · `9.48 / 7.70 / 0.793 / 0.905` | `90.6s` · `9.61 / 7.84 / 0.805 / 0.877` | **`57.4s` · `11.32 (+18%!) / 8.82 (+12%!) / 0.836 (#1!) / 0.944`** | Confirms 2/2 on live-action fantasy: `hold=2` + AntiBrick wipes bricks (`1.12→0.91`), and **MiniJerk v2 → LCM (`57.4s`)** wins EVERY metric (`#1 CropL`, `#1 FullL`, `#1 tCos`)! |
+
+### 2. Key Engineering Findings & `ComfyUI-MAINodes` Production Port (`dials-turbo-basins-2026-12-11`)
+1. **Exact Genre Split Locked Down:**
+   - **Anime:** `step_stride=2, hold_factor=4, cel_offset=2` (`12fps on-twos` → `158f = 17×9+5`, zero Causal VAE Nyquist ripple!).
+   - **Live-Action Fantasy:** `step_stride=1, hold_factor=2, cel_offset=0` (`FULL 24fps` → `158f = 17×9+5`, cuts `4f` compression in half while keeping full smooth 24fps; `hold=4` cuts live-action motion `-31%` and drops `tCos 0.750 → 0.714`).
+2. **Single-Sampler Stage-2 Simplification (Bit-for-Bit Identical to Split 2-Pass!):** Verified directly in ComfyUI's `sample_lcm`: setting `H3Anime48fpsK3Clock(handoff_sigma=0.40, rys_alpha=0.0)` with ONE `SamplerCustomAdvanced` + `ManualSigmas("0.571429, 0.333333, 0.0")` runs `0.571429` under `K=3` clock and automatically reverts to pure native stock at `0.333333 <= 0.40` — cutting Stage 2 down to **one clean sampler node (`~30s`)**!
+3. **Ported into `ComfyUI-MAINodes` (100% Verified Headless Tests):**
+   - Module: `ComfyUI-MAINodes/h3_fast_antispaghetti.py` (9 V3 nodes registered in `__init__.py`).
+   - Shipped UI + API Workflow Pairs (`examples/`):
+     1. `motion_pipeline_exp83_fast_lcm_antibrick.json` (+ `_api.json`) — 0-extra-weight `~57–68s` HD `K=3` LCM + AntiBrick (`crf=12`, untouched Step-1 audio).
+     2. `motion_pipeline_exp84_minijerk_lcm_58s.json` (+ `_api.json`) — **`~57–58s` HD Sweet-Spot Champion** (`Step-1 + 4.1 MB MiniJerkGuide v2 → 2-Step K=3 LCM + AntiBrick`, live-action `24fps hold=2` default + 1-click anime `12fps hold=4` toggle).
+     3. `motion_pipeline_exp84_auto_burst_infill_90s.json` (+ `_api.json`) — Zero-human Binary `0/1` `H3AutoBurstInpaintMask` (`0.923→0.571`) → `H3StripNoiseMask` → Full-Frame Polish + AntiBrick.
+   - Tests: `tests/test_h3_fast_antispaghetti.py` (`15/15 passed`), `tests/test_dial_basins.py` (passed), `tests/test_dial_turbo_unclamp.py` (passed), `tests/test_widget_order_vs_release.py` (`all checks passed`, `0` widget slot regressions!).
+4. **Next In-Flight Calibration (`Exp 88`, running on GPU 1):** Sweeping `MiniJerk v2` strength (`0.65 / 0.85 / 1.05`), Stage-2 entry `σ` (`0.571` vs `0.65`), and the **Grand Stack (`MiniJerk 0.85` + `Binary 8-Tok Infill`)**, plus 4 more brand-new HD scenes (2 Live-Action Fantasy + 2 Sakuga Anime).
+
+---
+
+## Part 18 — `Exp 88`: Sweet-Spot Calibration (`MiniJerk 0.65 / 0.85 / 1.05`, `70s 3s LCM @ 0.65`, Grand Stack) & 4 More Epic Native HD `1280×704` Showcases (COMPLETE, ALL 4 × 36 CELS + 7 × 1:1 CROPS EYEBALL-VERIFIED!)
+
+**Script:** `exp88_h3_hd768p_sweetspot_calibration.py` (`2317.1s`, LIVE at the very top of `:8780/review_deck.html#tab=t-gems`, `600` MP4s, `missing=0`!).
+
+### 1. Part A — Exact Sweet-Spot Calibration (`Sorcerer` `hold=2`, `Elf` `hold=2`, `Valkyrie` `hold=4`)
+
+| Scene | `57s` Fast (`MJ 0.85 → 2s 0.57`, Exp 87) | `56s` Gentle (`MJ 0.65 → 2s 0.57`) | **`★★★ 70s` Ultra-Crisp (`MJ 0.85 → 3s 0.65`)** | **`★★★ 86s` Grand Stack (`MJ 0.85 + Binary Infill`)** | `55s` Upper Bound (`MJ 1.05 → 2s 0.57`) |
+|---|---|---|---|---|---|
+| **Live Sorcerer & Dragon** (`24fps hold=2`) | `10.37 / 9.39 / 0.741` | `10.26 / 8.74 / 0.745` | **`10.87 (#1!) / 10.09 (#1!) / 0.724`** | `10.02 / 9.39 / 0.748` | `9.52 / 9.20 / 0.755` *(drops off!)* |
+| **Live Silver Elf Waterfall** (`24fps hold=2`) | `11.32 / 8.82 / 0.836` | `11.51 / 8.61 / 0.839 (#1)` | **`12.36 (#1!) / 9.50 (#1!) / 0.822`** | `11.72 / 8.92 / 0.823` | `11.87 / 9.16 / 0.829` |
+| **Anime Cyber-Valkyrie** (`12fps hold=4`) | `11.55 / 13.66 / 0.711` | `11.67 / 13.11 / 0.734` | **`13.16 / 14.82 / 0.783 (#1!)`** | **`14.06 (#1!) / 13.74 / 0.764`** | `13.07 / 14.85 / 0.754` |
+
+- **Locked Production Defaults:** `MiniJerk v2` `strength = 0.85` is the exact peak; switching `ManualSigmas` from `"0.571429, 0.333333, 0.0"` (`~55–58s` Fast Champion) to **`"0.65, 0.571429, 0.333333, 0.0"`** (`+1` LCM step, `~70s`) unlocks the **Ultra-Crisp Tier** (`#1` on both Live-Action scenes and `#1 tCos` on Anime Valkyrie), while the **Grand Stack (`86–91s`)** adds peak-burst limb/detail repair on complex anime scenes!
+
+### 2. Part B — 4 More Epic Native HD `1280×704` Showcases (`10/10` Visual Audit across ALL 36 Cels, 100% SFW!)
+
+| Scene (`1280×704` HD, Seed) | Mode | `0. Raw` (`CropL / FullL / tCos / s16`) | `1. Exp 83 LCM+AB` (`~55–58s`) | **`2. ★ 55s MiniJerk 0.85 → LCM+AB`** | **`3. ★ 90s Grand Stack`** |
+|---|---|---|---|---|---|
+| **Live Fantasy 3 · Sky-Island Paladin vs Crystal Storm-Hydra** (`s8801`) | `24fps hold=2` | `8.05 / 10.32 / 0.797 / 1.150` | `8.41 / 10.88 / 0.795 / 0.995` | **`55.3s` · `10.20 (+27%!) / 12.73 (+23%) / 0.812 (#1!)`** | `86.1s` · `10.02 / 12.68 / 0.793 / 1.010` |
+| **Live Fantasy 4 · Crimson Phoenix Empress in Shattering Ice Hall** (`s8802`) | `24fps hold=2` | `17.77 / 11.54 / 0.801 / 1.029` | `19.78 / 12.02 / 0.818 / 0.924` | **`55.4s` · `20.40 (+15%!) / 12.88 (#1!) / 0.798 / 0.925`** | `90.0s` · `19.24 / 12.77 / 0.796 / 0.914` |
+| **Anime 5 · 90s Samurai Blood-Moon Cherry Blossom Iaido** (`s8803`) | `12fps hold=4` | `23.39 / 18.62 / 0.845 / 1.022` | `28.22 / 22.44 / 0.855 / 0.968` | `56.8s` · `29.41 (+26%) / 24.03 (+29%) / 0.831` | **`91.3s` · `30.12 (+29%!) / 24.69 (+33%!) / 0.858 (#1!) / 0.963`** |
+| **Anime 6 · Sky-Witch Meteor Slalom Over Floating Cloud-City** (`s8804`) | `12fps hold=4` | `17.59 / 11.54 / 0.796 / 1.197` | `18.11 / 13.62 / 0.799 / 0.886` | **`55.8s` · `21.11 (+20%!) / 15.96 (+38%!) / 0.788 / 0.938`** | **`89.7s` · `21.09 / 16.34 (+42%!) / 0.787 / 0.938`** |
 
 ---
 

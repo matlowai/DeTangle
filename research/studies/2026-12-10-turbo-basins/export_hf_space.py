@@ -33,16 +33,17 @@ colorTo: indigo
 sdk: static
 app_file: index.html
 pinned: false
-short_description: Interactive A/B wipe sliders, synced slow-mo HD video DeRoPE, and full white-box methodology across 10 DiT families (sub-1MB Turbo LoRAs, M-Unclamp, Quality Graft & Zero-Hook DeTangle Basins).
+short_description: Interactive A/B wipe sliders, 600 synced slow-mo HD video clips (Exp 0-88), and full white-box methodology across 10 DiT families (sub-1MB Turbo LoRAs, M-Unclamp, MiniJerkGuide v2, AntiBrick & Zero-Hook DeTangle Basins).
 ---
 
-# ⚡ Turbo Shrink — Interactive A/B Deck & Complete Methodology
+# ⚡ Turbo Shrink — Interactive A/B Deck & Complete Methodology (`Exp 0–88`)
 
-Browse **74+ interactive A/B Wipe / Side-by-Side / Blink suites** across **10 DiT model families**, **106 synced slow-motion Temporal DeRoPE video comparisons** (MiniMax-H3 `480p` & native HD `768p`, HyperFlow `14B`, LTX-2.5 `22B` Joint 2× HD), **cross-architecture speedup & compression tables**, **179+ full contact sheets & MI plots**, and the **complete white-box methodology & equations** directly in `index.html`.
+Browse **82 interactive A/B Wipe / Side-by-Side / Blink suites** across **10 DiT model families**, **600 synced slow-motion video comparisons** (MiniMax-H3 `480p` & Native HD `1280×704` `Exp 83/84/87/88` Anime `12fps hold=4` + Live-Action Fantasy `24fps hold=2`, HyperFlow `14B`, LTX-2.5 `22B` Joint 2× HD), **cross-architecture speedup & compression tables**, **262 full contact sheets & MI plots**, and the **complete white-box methodology & equations** directly in `index.html`.
 
-Supports direct deep-links from every model card in the **Turbo Shrink** Hugging Face Collection:
-- `#suite=<suite_id>` — jumps directly to an exact A/B Wipe slider (e.g. `#suite=ig46_exp58_sub1mb_4s`)
-- `#tab=t-derope&derope=hd768` — opens the synced slow-motion HD video DeRoPE player
+Supports direct deep-links from every model card in the **MATLOWAI Turbo Shrink** Hugging Face Collection:
+- `#tab=t-gems` — opens the curated **💎 DeRoPE & 1-Stage Gems** showcase (`Exp 83/84/87/88` Native HD `55–70s` Anime & Live-Action Fantasy winners!)
+- `#suite=<suite_id>` — jumps directly to an exact A/B Wipe slider (e.g. `#suite=ig46_exp58_sub1mb_4s`, `#suite=ig46_exp64_2s_loop_ood3`)
+- `#tab=t-derope&derope=hd768` — opens the synced slow-motion HD video player
 - `#tab=t-method` — opens the complete Methodology, Story & Equations reference tab
 """
 

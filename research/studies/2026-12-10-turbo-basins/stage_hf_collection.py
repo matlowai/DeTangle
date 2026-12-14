@@ -43,6 +43,10 @@ def dials_examples_dir() -> Path:
     return env_path("DETANGLE_COMFYUI") / "custom_nodes/ComfyUI-Dials/examples/dials"
 
 
+def mainodes_examples_dir() -> Path:
+    return env_path("DETANGLE_COMFYUI") / "custom_nodes/ComfyUI-MAINodes/examples"
+
+
 @dataclass
 class FileSpec:
     rel_dst: str
@@ -99,15 +103,15 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
             base_model_label="Ideogram 4.6 (`9.3B` Zero-Shift NextDiT)",
             pipeline_tag="text-to-image",
             tags=["lora", "comfyui", "turbo-shrink", "detangle", "ideogram-4.6", "sub-1mb"],
-            eyeballed_pick="`820 KB` `B22–33 w1+w3` R1 (`1,033×` smaller — cures cloning & fixes `OPEE` typo!) & `383 KB` `B24–33 AdaLN` 5s Native Graft (`2,213×`)",
+            eyeballed_pick="`820 KB` `B22–33 w1+w3` R1 (`1,033×` smaller — cures cloning & fixes `OPEE` typo!), `5.69 MB` `B26–33 AdaLN` `0.76s` 2-Step single-file winner (`Exp 64/66C`) & `383 KB` `B24–33 AdaLN` 5s Native Graft (`2,213×`)",
             deep_links=[
+                ("★ 0.76s Single-File 2-Step Miracle: BOULANGERIE 1924 (Exp 64)", "#suite=ig46_exp64_2s_loop_ood3"),
                 ("Sub-1 MB 4s Pure A/B Wipe (Exp 58A)", "#suite=ig46_exp58_sub1mb_4s"),
                 ("Sub-1 MB 5s Native Graft A/B Wipe (Exp 58B)", "#suite=ig46_exp58_sub1mb_5s_graft"),
                 ("Unseen OOD-3: 820 KB 4s/3s Spotless vs L1 Haze (Exp 61)", "#suite=ig46_exp61_unseen_ood3"),
-                ("Regression vs Reverse-KL Sharpness Proof (Exp 61)", "#suite=ig46_exp61_path2_secant"),
+                ("Layered-Ref 3-Stage Curriculum Frame Cleaner (Exp 85B/86B)", "#suite=ig46_exp86b_frame_cleaner_f32"),
                 ("20 Unseen OOD Prompts Pareto (Exp 35)", "#suite=ig46_exp35_ood20"),
                 ("Zero-Hook 397 KiB DeTangle Basins (Exp 22C)", "#suite=ig46_exp22c_detangle"),
-                ("Extreme 2s/3s Path 1 Curvature Solvers (Exp 60)", "#suite=ig46_exp60_path1_2s_3s"),
                 ("Creator Style Triple-Stack (Exp 31A)", "#suite=ig46_exp31a1_triple_stack"),
             ],
             summary_bullets=[
@@ -131,6 +135,21 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                     "★ #1 Sub-400 KB Winner (`2,213×` smaller!). 10 Rank-1 AdaLN layers. **Use on Step 1 ONLY (`5s Native Graft`)** — `1.92s`, `12/12` spotless, exact 12s sharpness!",
                     "`MAIDialTurboUnclamp` (`graft_lora=(native_base)`, Step 1 only, 5 steps) or ComfyUI `HookKeyframe` sigma-gated to Step 1.",
                     star=True,
+                ),
+                FileSpec(
+                    "2s_singlefile/ig46_2s_B26_33_adaln_5690kb_bf16.safetensors",
+                    turbo_out / "exp66c_ig46_2s_fine_adaln/pruned_loras/ig46_2s_b26_10_bf16.safetensors",
+                    "★ #1 Single-File **2-Step (`0.76s`!)** Miracle (`Exp 64/66C`): pinpoints cloning to `B22–25 AdaLN` and keeps ONLY `B26–33 AdaLN` (`5.69 MB`) -> letter-perfect `BOULANGERIE 1924`, `4/4` single beach woman, `CLIP6 27.47 (>12s)` & exact 12s sharpness (`18.99`)!",
+                    "Stock `LoraLoaderModelOnly` @ `1.0`, 2 steps `[0.9999, 0.8880, 0.0]`, `euler`, CFG 1.0.",
+                    star=True,
+                    optional=True,
+                ),
+                FileSpec(
+                    "2s_singlefile/ig46_2s_no_adaln_5390kb_bf16.safetensors",
+                    turbo_out / "exp64_ig46_2s_loop_and_late_adaln/pruned_loras/no_adaln_bf16.safetensors",
+                    "Zero-AdaLN 2-Step baseline (`5.39 MB`, `0.80s`, `Exp 62/64`): `0%` cloning on all OOD prompts (cures 3-headed fox; stacks cleanly with Yan 2026 inner block looping).",
+                    "Stock `LoraLoaderModelOnly` @ `1.0`, 2 steps `[0.9999, 0.8880, 0.0]`, `euler`, CFG 1.0.",
+                    optional=True,
                 ),
                 FileSpec(
                     "native_2s_3s/ig46_native_3s_sub1mb_w1w3_r1_bf16.safetensors",
@@ -233,9 +252,10 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
             base_model_label="MiniMax-H3 (`22B` 50-Block AV Video & Native 6s PDD Image)",
             pipeline_tag="text-to-video",
             tags=["lora", "comfyui", "turbo-shrink", "detangle", "minimax-h3", "video", "derope"],
-            eyeballed_pick="`3.91 MB` R1 `B28–49` (`478×` smaller!), `22.4 MB` Pika Flex R4 (`91×`, `+30.9%` HD `768p` DeRoPE un-smear!), & `463 KB` Zero-Hook LoRAs (`480p` → `9.44 MP`!)",
+            eyeballed_pick="`4.0 MB` `MiniJerkGuide v2` (`55–58s` Fast & `70s` Ultra-Crisp HD Anime `12fps hold=4` + Live Fantasy `24fps hold=2` w/ `+15%..+47%` sharpness & AntiBrick!), `3.91 MB` R1 `B28–49` (`478×`), `21.4 MB` Pika R4 (`91×`) & `463 KB` Zero-Hook Basins!",
             deep_links=[
-                ("Synced Slow-Mo Native HD 768p DeRoPE Video Player", "#tab=t-derope&derope=hd768"),
+                ("★★★ Curated DeRoPE & Exp 83/84/87/88 Native HD Gems (10 New Anime & Live Fantasy Scenes!)", "#tab=t-gems"),
+                ("Synced Slow-Mo Native HD 768p Video Player", "#tab=t-derope&derope=hd768"),
                 ("Synced 3-Way Pika 21 MB DeRoPE Video Player", "#tab=t-derope&derope=pika3"),
                 ("Synced HyperFlow 14B Calibrated c0/c7 Video Player", "#tab=t-derope&derope=hfcal"),
                 ("H3 22B Video 12-Unseen OOD Pareto (Exp 38)", "#suite=h3_exp38_vid_ood12"),
@@ -244,13 +264,27 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                 ("H3-Image 9.44 MP Spotless 1:1 Crops (Exp 46B)", "#suite=h3img_exp46b_9mp_calibrated"),
             ],
             summary_bullets=[
-                "**99.8% Late-Block Rank-1 Collapse (`Exp 6`):** Six of eight `1.87 GB` MiniMax-H3 Turbo LoRAs hit literal `PR = 1.00` past `B26` with zero-sampling AdaLN kick peaking at `B43–44` (matching ReDiverse's `B45` to within 1 block!). Pruning `ref2v_4s` to `B28–49` R1 shrinks **`1,866 MB → 3.94 MiB` (`477×`)** and runs `1.66×` faster in `int8_convrot` dynamic-hook mode (`~1.00×` once merged in BF16).",
+                "**★★★ Fast `55–70s` Native HD `1280×704` De-Smearing & Anti-Brick (`Exp 65–88`):** Combining our **`4.0 MiB` `MiniJerkGuide v2`** (`B30+38+44`, `strength=0.85`, `+0.1s` on Step 1!) with lightweight `158f` (`17×9+5`) `K=3` LCM Stage 2 (`hold=4` `12fps` for Anime / `hold=2` **FULL `24fps`** for Live-Action Fantasy, untouched Step-1 native audio!) and our `~15ms` GPU float32 `H3AntiBrickVAEDecode` (curing MiniMax-H3 `ViT3DDecoder`'s disjoint `16×16` unpatchify grid `s16: 1.52 → 1.00`, paired with `MAIVideoOut crf=12`) lifts sharpness **`+15%..+47%`** across 10 unseen HD Anime & Live-Action Fantasy scenes in **`55–58s`** (or **`70s`** Ultra-Crisp with `ManualSigmas='0.65, 0.571429, 0.333333, 0.0'`), plus `86–91s` zero-human Binary `0/1` `H3AutoBurstInpaintMask` limb repair!",
+                "**99.8% Late-Block Rank-1 Collapse (`Exp 6`):** Six of eight `1.87 GB` MiniMax-H3 Turbo LoRAs hit literal `PR = 1.00` past `B26` with zero-sampling AdaLN kick peaking at `B43–44`. Pruning `ref2v_4s` to `B28–49` R1 shrinks **`1,866 MB → 3.94 MiB` (`477×`)** and runs `1.66×` faster in `int8_convrot` dynamic-hook mode.",
                 "**Pika Flex `1,956 MB → 21.4 MiB` (`91×`) & Native HD `768p` DeRoPE (`Exp 8, 33, 34C`):** `pika_h3_flex_fl2va_r4_B20_49_bf16` beats the `1.96 GB` full checkpoint on motion & diversity (`1.44×` faster in `int8` dynamic-hook mode) and hits **`+30.9%` peak burst un-smearing** in Native HD `1280×704` (`768p`) Temporal DeRoPE!",
-                "**One `463 KiB` Zero-Hook DeTangle Trio Transfers Across 4 Distillation Paradigms (`Exp 10, 25C, 30, 41A`):** Compiled once on LightX2V (`53.6×` late-step quiet), the exact same `463 KiB` LoRAs transfer zero-shot to FastVideo VSA, FastH3 8s v2, AND remapped HyperFlow 14B (`47`-blk) — executing a full inverted mid-air cartwheel under a Torii gate in `50.5s`!",
-                "**Native `4 MP` & `9.44 MP` H3-Image (`Exp 26, 28, 36, 41B, 46B`):** `h3img_4mp_native_b36_40_44` (`space=spatial`, `s=1.2–1.6`) kills `100%` of `c0` stippling at `9.44 MP` (`8.05s`), while `h3img_4mp_detangle_basin_{1..3}` (`463 KiB` 0-hook) hits **TOP `4 MP` OOD CLIP `29.37`** & `100%` spotless `1:1` crops across all 6 unseen `9.44 MP` scenes!",
+                "**One `463 KiB` Zero-Hook DeTangle Trio Transfers Across 4 Distillation Paradigms (`Exp 10, 25C, 30, 41A`):** Compiled once on LightX2V (`53.6×` late-step quiet), the exact same `463 KiB` LoRAs transfer zero-shot to FastVideo VSA, FastH3 8s v2, AND remapped HyperFlow 14B (`47`-blk) — plus `h3img_4mp_detangle_basin_{1..3}` hits TOP `4 MP` OOD CLIP `29.37` & `100%` spotless `9.44 MP` `1:1` crops!",
             ],
             upstream_credits="Pruned from MiniMax-H3 LightX2V (`4s`/`8s`) and Pika H3 Flex (`fl2va`) LoRAs on MiniMax-H3 (`22B` Video & Native 6s PDD Image). Temporal DeRoPE pipelines built on `ComfyUI-MAINodes` Motion Lab.",
             files=[
+                FileSpec(
+                    "jerk_guides/h3_mini_jerk_guide_v2_B30_38_44_multidomain_bf16.safetensors",
+                    loras / "dials/jerk_guides/h3_mini_jerk_guide_v2_B30_38_44_multidomain_bf16.safetensors",
+                    "★★★ **#1 Multi-Domain Motion De-Smear Champion (`4.00 MiB` BF16, `Exp 68/84/87/88`)!** 3D spatiotemporal residual guide (`B30+38+44`, `+0.1s` Step-1 overhead) — lifts Native HD sharpness `+15%..+47%` across BOTH Anime (`12fps hold=4`) & Live-Action Fantasy (`24fps hold=2`) in `55–58s` (or `70s` Ultra-Crisp w/ `0.65, 0.571, 0.333, 0`)!",
+                    "Place in `ComfyUI/models/loras/dials/jerk_guides/` and load with `H3MiniJerkGuide` (`strength=0.85`, `bell_anneal=False`, `max_rel_norm=0.40`) on Stage 1 (see `workflows/motion_pipeline_exp84_minijerk_lcm_58s.json`).",
+                    star=True,
+                ),
+                FileSpec(
+                    "jerk_guides/h3_mini_jerk_guide_v1_B38_44_sharp_bf16.safetensors",
+                    loras / "dials/jerk_guides/h3_mini_jerk_guide_v1_B38_44_sharp_bf16.safetensors",
+                    "Original `Exp 65/67` `5.39 MiB` late-block (`B38+44`) 3D spatiotemporal jerk-guide (`+21%` OOD anime Base 25s sharpness).",
+                    "`H3MiniJerkGuide` (`strength=0.85–1.00`).",
+                    optional=True,
+                ),
                 FileSpec(
                     "micro_turbo/minimax_h3_ref2v_4step_r1_B28_49_bf16.safetensors",
                     loras / "minimax_h3-lightx2v/minimal_r1/minimax_h3_ref2v_4step_r1_B28_49_bf16.safetensors",
@@ -347,12 +381,18 @@ def build_repo_specs(models_root: Path, turbo_out: Path) -> list[RepoSpec]:
                 ),
             ],
             workflows=[
+                "motion_pipeline_exp84_minijerk_lcm_58s.json",
+                "motion_pipeline_exp84_minijerk_lcm_58s_api.json",
+                "motion_pipeline_exp83_fast_lcm_antibrick.json",
+                "motion_pipeline_exp83_fast_lcm_antibrick_api.json",
+                "motion_pipeline_exp84_auto_burst_infill_90s.json",
+                "motion_pipeline_exp84_auto_burst_infill_90s_api.json",
                 "dials_h3_turbo_unclamp_video_basins.json",
                 "dials_h3_turbo_unclamp_video_basins_api.json",
                 "dials_h3_image_4mp_9mp_basins.json",
                 "dials_h3_image_4mp_9mp_basins_api.json",
             ],
-            script_keywords=["_h3", "pika", "hyperflow", "exp41_", "exp46_"],
+            script_keywords=["_h3", "pika", "hyperflow", "exp41_", "exp46_", "comfyui_h3_onepass"],
         ),
         RepoSpec(
             slug="moss-image-turbo-shrink",
@@ -934,7 +974,7 @@ def stage_file(src: Path, dst: Path, hardlink: bool) -> int:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Stage the complete 'Turbo Shrink' Hugging Face Collection locally.")
-    parser.add_argument("--namespace", type=str, default="matlod", help="Hugging Face username or org for Collection links (default: matlod)")
+    parser.add_argument("--namespace", type=str, default="MATLOWAI", help="Hugging Face username or org for Collection links (default: MATLOWAI)")
     parser.add_argument("--space-slug", type=str, default="turbo-shrink", help="Hugging Face Static Space repo name (default: turbo-shrink)")
     parser.add_argument("--curation", type=str, default="", help="Optional hf_curation.json to hide any flagged arms/suites from the Space")
     parser.add_argument("--out", type=str, default="", help="Output staging directory (defaults to $DETANGLE_TURBO_OUT/hf_collection_staging)")
@@ -966,12 +1006,16 @@ def main() -> None:
         sp_scripts = space_dir / "scripts"
         sp_scripts.mkdir(parents=True, exist_ok=True)
         sc_idx = ["# Turbo Shrink — Complete Research & Tooling Scripts\n",
-                  f"All `{len(all_study_scripts)}` Python scripts used across the 61-experiment Turbo Shrink & Micro-LoRA Basins study:\n"]
+                  f"All `{len(all_study_scripts)}` Python scripts used across the 88-experiment Turbo Shrink, Micro-LoRA Basins & Fast HD Motion De-Smear study:\n"]
         for sp in all_study_scripts:
             stage_file(sp, sp_scripts / sp.name, hardlink=False)
             sc_idx.append(f"- [`{sp.name}`](./{sp.name}) ({fmt_size(sp.stat().st_size)})")
         (sp_scripts / "README.md").write_text("\n".join(sc_idx) + "\n", encoding="utf-8")
         (space_dir / "METHODOLOGY.md").write_text(build_methodology_md(args.namespace, args.space_slug), encoding="utf-8")
+        for doc_nm in ("MOTION_XRAY_AND_ROUNDTRIP_LAB_NOTES.md", "AGENTIC_REF_CLEANER_ROADMAP.md"):
+            doc_p = STUDY_DIR / doc_nm
+            if doc_p.is_file():
+                stage_file(doc_p, space_dir / doc_nm, hardlink=False)
         space_bytes = sum(p.stat().st_size for p in space_dir.rglob("*") if p.is_file())
 
     # 2. Stage all 8 per-family Model Repos
@@ -1003,10 +1047,10 @@ def main() -> None:
             total_weight_bytes += sz
 
         staged_wfs: list[str] = []
-        wf_root = dials_examples_dir()
+        wf_roots = (dials_examples_dir(), mainodes_examples_dir(), mainodes_examples_dir() / "dials")
         for wf in repo.workflows:
-            wsrc = wf_root / wf
-            if wsrc.is_file():
+            wsrc = next((r / wf for r in wf_roots if (r / wf).is_file()), None)
+            if wsrc is not None:
                 stage_file(wsrc, rdir / "workflows" / wf, hardlink=False)
                 staged_wfs.append(wf)
 
@@ -1018,6 +1062,11 @@ def main() -> None:
                 staged_scripts.append(nm)
 
         (rdir / "METHODOLOGY.md").write_text(methodology_md, encoding="utf-8")
+        if repo.slug == "minimax-h3-turbo-shrink":
+            for doc_nm in ("MOTION_XRAY_AND_ROUNDTRIP_LAB_NOTES.md", "AGENTIC_REF_CLEANER_ROADMAP.md"):
+                doc_p = STUDY_DIR / doc_nm
+                if doc_p.is_file():
+                    stage_file(doc_p, rdir / doc_nm, hardlink=False)
         readme = build_repo_readme(repo, repos, args.namespace, args.space_slug, staged_files, staged_wfs, staged_scripts)
         (rdir / "README.md").write_text(readme, encoding="utf-8")
 

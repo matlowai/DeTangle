@@ -2063,16 +2063,138 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
                     ("arm1_auto_3d_motion_jerk_093", "e84_auto_3d_jerk_093", 1956.0, "★★★ Exp 84 Auto-Fix: 1. 3D Motion+Jerk Wake-Sigma Mask (0.93/0.57!)"),
                     ("arm2_auto_4f_burst_infill_093", "e84_auto_4f_burst_093", 1956.0, "★★★ Exp 84 Auto-Fix: 2. 4f-Burst Cel Dropout/Infill (6 Cels @ 0.93!)"),
                     ("arm3_auto_fg_flip_reroll_097", "e84_auto_fg_flip_097", 1956.0, "★★★ Exp 84 Auto-Fix: 3. Dilated Flip Silhouette Wipe (σ=0.973/0.57!)"),
-                    ("arm4_s1_480p_base25s_ds_to_hd", "e84_s1_480p_base25s_hd", 1956.0, "★★★ Exp 84 Auto-Fix: 4. 480p Base 25s Dual-Shift Step-1 -> HD LCM K=3!"),
+                    ("arm4_s1_480p_base25s_ds_to_hd", "e84_s1_480p_base25s_hd", 1956.0, "★★★ Exp 84 Auto-Fix: 4. 480p Base 25s Dual-Shift Step-1 (s8004 SFW!) -> HD LCM K=3!"),
                     ("arm5_s1_hd_pika_minijerk_v2", "e84_s1_pika_minijerk_v2", 1956.0, "★★ Exp 84 Auto-Fix: 5. HD Pika Step-1 + 4MB MiniJerk v2 -> HD LCM K=3!"),
                 ):
                     av84 = ar84.get(ak84)
                     if av84 and "mp4" in av84:
+                        av84_use = dict(av84)
+                        # Cache-bust Arm 4 directly to verified SFW s8004 MP4 so browser cache cannot replay old s8001!
+                        s8004_rel = "exp84b_arm4_clean_seeds/videos/hd768__anime_kunoichi_rooftop_flip__arm4_480p_base25s_ds_to_hd_s8004.mp4"
+                        if ak84 == "arm4_s1_480p_base25s_ds_to_hd" and (out_root / s8004_rel).is_file():
+                            av84_use["mp4"] = s8004_rel
                         derope_video_data["prompts"]["exp80_hd768_kunoichi_flip"]["arms"][outk84] = _mk_1pass(
-                            lbl84, sz84, c84, av84,
+                            lbl84, sz84, c84, av84_use,
                             default_p1=float(c84.get("wall_s", 44.0)),
-                            default_tot=float(av84.get("wall_s", 105.0)),
+                            default_tot=float(av84_use.get("wall_s", 105.0)),
                             peak_frame=32,
+                        )
+        # Merge Exp 87 Multi-Scene Native HD 1280x704 Anime (12fps hold=4) & Over-the-Top Live-Action Fantasy (24fps hold=2)!
+        e87_sum = load_json_safe(out_root / "exp87_h3_hd768p_anime_and_fantasy_sweetspot/exp87_metrics.json")
+        if e87_sum:
+            for sk87, s87 in e87_sum.get("scenes", {}).items():
+                ar87 = s87.get("arms", {})
+                c87 = ar87.get("arm0_s1_raw")
+                if not c87 or "mp4" not in c87:
+                    continue
+                dpk87 = f"exp87_{sk87}"
+                is_live87 = s87.get("mode") == "hold2" or s87.get("genre") == "live_fantasy"
+                mode_tag87 = "24fps hold=2" if is_live87 else "12fps hold=4"
+                pkf87 = int(s87.get("peak_frame", 32))
+                s16_raw87 = c87.get("mp4_sky_s16")
+                a1_87 = ar87.get("arm1_exp83_lcm") or {}
+                s16_ab87 = a1_87.get("mp4_sky_s16")
+                s16_str87 = f" · Sky s16 <b>{s16_raw87:.3f}→{s16_ab87:.3f}</b>" if (s16_raw87 and s16_ab87) else ""
+                derope_video_data["prompts"][dpk87] = {
+                    "label": f"★★★ Exp 87 HD · {s87.get('title', sk87)} ({mode_tag87}, s{s87.get('seed', '')})",
+                    "arms": {},
+                    "basin_survival": None,
+                    "scene_badge": f"Exp 87 Native HD 1280×704 (<b>{mode_tag87}</b>, s{s87.get('seed', '')}, peak f{pkf87}): Exp 83 2s LCM+AB vs Exp 84 Binary 8-Tok Infill vs MiniJerk v2→LCM{s16_str87}",
+                    "exp87_meta": {
+                        "scene_key": sk87,
+                        "title": s87.get("title", sk87),
+                        "genre": s87.get("genre", "anime"),
+                        "mode": s87.get("mode", "hold4"),
+                        "seed": s87.get("seed", 0),
+                        "peak_frame": pkf87,
+                        "s16_raw": s16_raw87,
+                        "s16_ab": s16_ab87,
+                    },
+                }
+                for ak87, outk87, sz87, lbl87 in (
+                    ("arm1_exp83_lcm", "e87_exp83_lcm", 1956.0, f"★★★ Exp 87 · 1. Exp 83 2s LCM K=3 ({mode_tag87}) + AntiBrick (CRF 12!)"),
+                    ("arm2_exp84_burst_fix", "e87_exp84_burst_fix", 1956.0, f"★★★ Exp 87 · 2. Exp 84 Binary 8-Tok Infill ({mode_tag87}) + AntiBrick (CRF 12!)"),
+                    ("arm3_exp84_minijerk", "e87_exp84_minijerk", 1960.1, f"★★★ Exp 87 · 3. Exp 84 Pika+MiniJerk v2 -> LCM ({mode_tag87}) + AntiBrick!"),
+                    ("arm4_live_hold4_12fps", "e87_live_hold4_ctrl", 1956.0, "Exp 87 Control · 4. Live-Action Anime hold=4 (12fps) vs hold=2 (24fps) A/B!"),
+                ):
+                    av87 = ar87.get(ak87)
+                    if av87 and "mp4" in av87:
+                        derope_video_data["prompts"][dpk87]["arms"][outk87] = _mk_1pass(
+                            lbl87, sz87, c87, av87,
+                            default_p1=float(c87.get("wall_s", 35.0)),
+                            default_tot=float(av87.get("wall_s", 70.0)),
+                            peak_frame=pkf87,
+                        )
+        # Merge Exp 88 Sweet-Spot Calibration (MiniJerk 0.65/0.85/1.05 + 3s LCM 0.65 + Grand Stack) & 4 Brand-New Epic HD Scenes!
+        e88_sum = load_json_safe(out_root / "exp88_h3_hd768p_sweetspot_calibration/exp88_metrics.json")
+        if e88_sum:
+            # Part A: attach calibration arms directly onto their parent exp87_<sk> scenes!
+            for sk88, cal88 in e88_sum.get("calibration", {}).items():
+                dpk_par = f"exp87_{sk88}"
+                if dpk_par not in derope_video_data["prompts"]:
+                    continue
+                ar_par = derope_video_data["prompts"][dpk_par]["arms"]
+                c_par = (ar_par.get("e87_exp83_lcm") or {}).get("normal")
+                if not c_par:
+                    continue
+                pkf88 = int(cal88.get("peak_frame", 32))
+                mode_tag88 = "24fps hold=2" if cal88.get("mode") == "hold2" else "12fps hold=4"
+                for ak88, outk88, lbl88 in (
+                    ("cal_mj065_lcm57", "e88_mj065_lcm57", f"Exp 88 Cal · MiniJerk 0.65 -> 2s LCM 0.57 ({mode_tag88}) + AB"),
+                    ("cal_mj085_lcm65", "e88_mj085_lcm65", f"★★★ Exp 88 Cal WINNER · MiniJerk 0.85 -> 3s LCM 0.65 ({mode_tag88}, ~70s!) + AB"),
+                    ("cal_mj085_infill", "e88_mj085_infill", f"★★★ Exp 88 GRAND STACK · MiniJerk 0.85 + Binary 8-Tok Infill ({mode_tag88}) + AB"),
+                    ("cal_mj105_lcm57", "e88_mj105_lcm57", f"Exp 88 Cal · MiniJerk 1.05 -> 2s LCM 0.57 ({mode_tag88}, Upper Bound)"),
+                ):
+                    av88 = cal88.get("arms", {}).get(ak88)
+                    if av88 and "mp4" in av88:
+                        ar_par[outk88] = _mk_1pass(
+                            lbl88, 1960.1, c_par, av88,
+                            default_p1=float(c_par.get("wall_s", 26.0)),
+                            default_tot=float(av88.get("wall_s", 70.0)),
+                            peak_frame=pkf88,
+                        )
+            # Part B: register each completed new Exp 88 scene under exp88_<sk>
+            for sk88, s88 in e88_sum.get("scenes", {}).items():
+                ar88 = s88.get("arms", {})
+                c88 = ar88.get("arm0_s1_raw")
+                if not c88 or "mp4" not in c88:
+                    continue
+                dpk88 = f"exp88_{sk88}"
+                is_live88 = s88.get("mode") == "hold2" or s88.get("genre") == "live_fantasy"
+                mode_tag88 = "24fps hold=2" if is_live88 else "12fps hold=4"
+                pkf88 = int(s88.get("peak_frame", 32))
+                s16_raw88 = c88.get("mp4_sky_s16")
+                a2_88 = ar88.get("arm2_mj085_lcm") or {}
+                s16_ab88 = a2_88.get("mp4_sky_s16")
+                s16_str88 = f" · Sky s16 <b>{s16_raw88:.3f}→{s16_ab88:.3f}</b>" if (s16_raw88 and s16_ab88) else ""
+                derope_video_data["prompts"][dpk88] = {
+                    "label": f"★★★ Exp 88 HD · {s88.get('title', sk88)} ({mode_tag88}, s{s88.get('seed', '')})",
+                    "arms": {},
+                    "basin_survival": None,
+                    "scene_badge": f"Exp 88 Native HD 1280×704 (<b>{mode_tag88}</b>, s{s88.get('seed', '')}, peak f{pkf88}): Raw vs Exp 83 LCM vs ★55s MiniJerk 0.85→LCM vs ★Grand Stack{s16_str88}",
+                    "exp88_meta": {
+                        "scene_key": sk88,
+                        "title": s88.get("title", sk88),
+                        "genre": s88.get("genre", "anime"),
+                        "mode": s88.get("mode", "hold4"),
+                        "seed": s88.get("seed", 0),
+                        "peak_frame": pkf88,
+                        "s16_raw": s16_raw88,
+                        "s16_ab": s16_ab88,
+                    },
+                }
+                for ak88, outk88, sz88, lbl88 in (
+                    ("arm1_exp83_lcm", "e88_exp83_lcm", 1956.0, f"1. Exp 83 2s LCM K=3 ({mode_tag88}) + AntiBrick"),
+                    ("arm2_mj085_lcm", "e88_mj085_lcm", 1960.1, f"★★★ 2. 55s Champion: MiniJerk 0.85 -> 2s LCM ({mode_tag88}) + AntiBrick!"),
+                    ("arm3_mj085_infill", "e88_mj085_infill", 1960.1, f"★★★ 3. GRAND STACK: MiniJerk 0.85 + Binary 8-Tok Infill ({mode_tag88}) + AB!"),
+                ):
+                    av88 = ar88.get(ak88)
+                    if av88 and "mp4" in av88:
+                        derope_video_data["prompts"][dpk88]["arms"][outk88] = _mk_1pass(
+                            lbl88, sz88, c88, av88,
+                            default_p1=float(c88.get("wall_s", 26.0)),
+                            default_tot=float(av88.get("wall_s", 56.0)),
+                            peak_frame=pkf88,
                         )
         # Merge Exp 83 3-Scene Native HD 73s 2-Step LCM K=3 + ~15ms Float32 H3AntiBrickVAEDecode!
         e83_sum = load_json_safe(out_root / "exp83_h3_hd768p_3scene_lcm31s_antibrick/exp83_metrics.json")
@@ -3674,6 +3796,122 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
             "default_b": "uni_l26_10",
         })
 
+    # 6Y: Exp 85B / 86 / 86B — Ideogram 4.6 Layered-Reference Frame Cleaner & 3-Stage Curriculum (Kunoichi HD f32 + AR Chain!)
+    j85b = load_json_safe(out_root / "exp85b_ig46_layered_ref_cleaner/exp85b_metrics.json") or {}
+    j86b = load_json_safe(out_root / "exp86b_ig46_curriculum_and_ar/exp86b_metrics.json") or {}
+    if (out_root / "exp86b_ig46_curriculum_and_ar/tiles/c5_turbo4_r4_full_curric.png").is_file():
+        sw86b = j86b.get("kunoichi_f32_sweep", {})
+        a85b = j85b.get("arms", {})
+        e86b_arms = [
+            _arm("raw_f32", "0. Input: Raw H3 Step-1 f32 (Detached Floating Boot!)", "baseline",
+                 "Raw Stage-1 MiniMax-H3 frame with detached floating boot at top edge.", steps=0, speed=0.0, lap=7.78, dino=1.000, vs_tea=0.0),
+            _arm("h3_arm2_oracle", "Ref Oracle: Native H3 Exp 84 Arm 2 Binary Infill (Video-Native!)", "reference",
+                 "Video-native MiniMax-H3 Exp 84 Arm 2 binary 8-token infill (clean connected legs + rock-solid video motion!).", steps=2, speed=0.0, lap=14.60),
+            _arm("exp85b_arm3", "Exp 85B Arm 3: 5-Ref Layered + Clip Prompt (12s, 10.7s)", "control",
+                 "First 5-ref layered fix (char sheet + empty BG plate + clean_{t-1} + j_{t+1} + j_t) erasing the floating boot.",
+                 steps=12, speed=a85b.get("arm3_5ref_layered_clip_12s", {}).get("dt_s"),
+                 lap=a85b.get("arm3_5ref_layered_clip_12s", {}).get("flip_lapRMS"),
+                 dino=a85b.get("arm3_5ref_layered_clip_12s", {}).get("dino_vs_janky_t"),
+                 vs_tea=a85b.get("arm3_5ref_layered_clip_12s", {}).get("l1_bg_vs_raw")),
+            _arm("c1_12s_open3", "Exp 86B · 1. Generic 12s Curriculum (Open@3 Clean@9, 9.3s)", "basin",
+                 "Pure generic prompt + 3-Stage Ref Curriculum ([j_t] early -> 5-ref mid -> clean-only late): breaks motion freeze!",
+                 steps=12, speed=sw86b.get("c1_kopen3_kclean9_12s", {}).get("dt_s"),
+                 lap=sw86b.get("c1_kopen3_kclean9_12s", {}).get("flip_lapRMS"),
+                 dino=sw86b.get("c1_kopen3_kclean9_12s", {}).get("dino_vs_janky_t"),
+                 vs_tea=sw86b.get("c1_kopen3_kclean9_12s", {}).get("l1_bg_vs_raw")),
+            _arm("c2_12s_open4", "Exp 86B · 2. Generic 12s Curriculum (Open@4 Clean@8, 7.7s, FlipL 12.1!)", "basin",
+                 "Sharpest pure-generic 12s curriculum setting (FlipL 12.10, strong boot-zone cleanup).",
+                 steps=12, speed=sw86b.get("c2_kopen4_kclean8_12s", {}).get("dt_s"),
+                 lap=sw86b.get("c2_kopen4_kclean8_12s", {}).get("flip_lapRMS"),
+                 dino=sw86b.get("c2_kopen4_kclean8_12s", {}).get("dino_vs_janky_t"),
+                 vs_tea=sw86b.get("c2_kopen4_kclean8_12s", {}).get("l1_bg_vs_raw")),
+            _arm("c5_4s_turbo", "★ Exp 86B · 5. FAST 4s Turbo R4 Curriculum (Open@1 Clean@3, 3.12s!)", "winner",
+                 "0-VLM pure generic 4-step TurboTime R4 (3.12s/frame!): erases floating boot while hitting DINOj=0.9135 & FlipL 11.30!",
+                 steps=4, speed=sw86b.get("c5_turbo4_r4_full_curric", {}).get("dt_s"),
+                 lap=sw86b.get("c5_turbo4_r4_full_curric", {}).get("flip_lapRMS"),
+                 dino=sw86b.get("c5_turbo4_r4_full_curric", {}).get("dino_vs_janky_t"),
+                 vs_tea=sw86b.get("c5_turbo4_r4_full_curric", {}).get("l1_bg_vs_raw")),
+            _arm("c6_5s_turbo", "Exp 86B · 6. FAST 5s Turbo R4 Curriculum (Open@2 Clean@4, 3.22s)", "basin",
+                 "5-step TurboTime R4 curriculum (3.22s/frame, FlipL 11.60).",
+                 steps=5, speed=sw86b.get("c6_turbo5_r4_full_curric", {}).get("dt_s"),
+                 lap=sw86b.get("c6_turbo5_r4_full_curric", {}).get("flip_lapRMS"),
+                 dino=sw86b.get("c6_turbo5_r4_full_curric", {}).get("dino_vs_janky_t"),
+                 vs_tea=sw86b.get("c6_turbo5_r4_full_curric", {}).get("l1_bg_vs_raw")),
+            _arm("c7_tier2_surgeon", "★ Exp 86B · 7. TIER-2 Agentic Surgeon + Curriculum (8.02s, #1 DINOj 0.926!)", "winner",
+                 "Agentic per-frame diagnosis prompt + 3-Stage Ref Curriculum: #1 Pose DINO (0.9261) & #1 BG Lock (L1=5.23)!",
+                 steps=12, speed=sw86b.get("c7_tier2_surgeon_c2_12s", {}).get("dt_s"),
+                 lap=sw86b.get("c7_tier2_surgeon_c2_12s", {}).get("flip_lapRMS"),
+                 dino=sw86b.get("c7_tier2_surgeon_c2_12s", {}).get("dino_vs_janky_t"),
+                 vs_tea=sw86b.get("c7_tier2_surgeon_c2_12s", {}).get("l1_bg_vs_raw")),
+        ]
+        e86b_imgs = {
+            "kunoichi_f32": {
+                "raw_f32": {"f32": "exp85b_ig46_layered_ref_cleaner/inputs/kunoichi__raw_f32.png"},
+                "h3_arm2_oracle": {"f32": "exp85b_ig46_layered_ref_cleaner/inputs/kunoichi__arm2_f32.png"},
+                "exp85b_arm3": {"f32": "exp85b_ig46_layered_ref_cleaner/tiles/arm3_5ref_layered_clip_12s.png"},
+                "c1_12s_open3": {"f32": "exp86b_ig46_curriculum_and_ar/tiles/c1_kopen3_kclean9_12s.png"},
+                "c2_12s_open4": {"f32": "exp86b_ig46_curriculum_and_ar/tiles/c2_kopen4_kclean8_12s.png"},
+                "c5_4s_turbo": {"f32": "exp86b_ig46_curriculum_and_ar/tiles/c5_turbo4_r4_full_curric.png"},
+                "c6_5s_turbo": {"f32": "exp86b_ig46_curriculum_and_ar/tiles/c6_turbo5_r4_full_curric.png"},
+                "c7_tier2_surgeon": {"f32": "exp86b_ig46_curriculum_and_ar/tiles/c7_tier2_surgeon_c2_12s.png"},
+            }
+        }
+        suites.append({
+            "id": "ig46_exp86b_frame_cleaner_f32",
+            "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+            "exp_class": "Unseen OOD & Live Nodes",
+            "title": "Exp 85B/86B · Ideogram 4.6 Layered-Ref Frame Cleaner & 3-Stage Curriculum (Kunoichi HD f32, 1280×704!)",
+            "subtitle": "Interactive 1280×704 pixel wipe! Zero-training 3-Stage Ref Curriculum ([j_t] early -> 5-ref mid -> clean-only late, informed by Exp 86 B14–27 Attention X-Ray) erases the floating boot in 3.12s (4s Turbo R4) and 8.02s (Tier-2 Agentic Surgeon, DINOj 0.926). Parked for later temporal training on motion chains (still micro-wobbles in playback vs native H3 video!).",
+            "aspect": "16/9",
+            "col_label": "Frame",
+            "cols": [{"id": "f32", "label": "f32 (Peak Flip)"}],
+            "prompts": [{"id": "kunoichi_f32", "name": "Kunoichi Rooftop Flip f32 (1280×704 HD)", "sheet": "exp86b_ig46_curriculum_and_ar/exp86b_kunoichi_f32_curriculum_sweep.jpg"}],
+            "metric_cols": [["steps","Steps ↓",0,True],["speed","s/frame ↓",2,True],["lap","FlipLap ↑",2,False],["dino","PoseDINO ↑",3,False],["vs_tea","BG L1 ↓",2,True]],
+            "arms": e86b_arms,
+            "images": e86b_imgs,
+            "default_a": "raw_f32",
+            "default_b": "c5_4s_turbo",
+        })
+        if (out_root / "exp86b_ig46_curriculum_and_ar/tiles/ar_surgeon_12s_f36.png").is_file():
+            ar86b = j86b.get("ar_chains", {})
+            e86b_ar_arms = [
+                _arm("ar_raw", "0. Raw H3 Stage-1 Flip Sequence (f30→f36)", "baseline",
+                     "Original Stage-1 sequence with floating boot on f30–32.", speed=0.0, vs_tea=ar86b.get("raw_stage1", {}).get("bg_jitter")),
+                _arm("ar_c2_12s", "1. Generic 12s Curriculum AR Chain (8.3s/f)", "basin",
+                     "Breaks motion freeze cleanly across f30→f36, but per-frame denoising leaves BG micro-wobble (BG_jit 22.15).",
+                     speed=ar86b.get("c2_12s_pure_generic", {}).get("mean_dt_s"), vs_tea=ar86b.get("c2_12s_pure_generic", {}).get("bg_jitter")),
+                _arm("ar_c6_5s", "2. FAST 5s Turbo R4 Curriculum AR Chain (3.24s/f!)", "winner",
+                     "3.24s/frame zero-VLM generic AR chain (highest single-frame FlipLap up to 17.20; parked pending temporal training).",
+                     speed=ar86b.get("c6_5s_turbo_r4_pure_generic", {}).get("mean_dt_s"), vs_tea=ar86b.get("c6_5s_turbo_r4_pure_generic", {}).get("bg_jitter")),
+                _arm("ar_surgeon", "3. Tier-2 Agentic Surgeon AR Chain (8.14s/f)", "winner",
+                     "Best pose adherence across f30→f34 (DINO 0.908–0.921, lowest BG jitter 21.76; parked pending temporal training).",
+                     speed=ar86b.get("tier2_surgeon_plus_c2_12s", {}).get("mean_dt_s"), vs_tea=ar86b.get("tier2_surgeon_plus_c2_12s", {}).get("bg_jitter")),
+            ]
+            e86b_ar_imgs = {
+                "kunoichi_ar": {
+                    "ar_raw": {f"f{fi}": f"exp85b_ig46_layered_ref_cleaner/inputs/kunoichi__raw_f{fi}.png" for fi in (30, 32, 34, 36)},
+                    "ar_c2_12s": {f"f{fi}": f"exp86b_ig46_curriculum_and_ar/tiles/ar_c2_12s_f{fi}.png" for fi in (30, 32, 34, 36)},
+                    "ar_c6_5s": {f"f{fi}": f"exp86b_ig46_curriculum_and_ar/tiles/ar_c6_5s_f{fi}.png" for fi in (30, 32, 34, 36)},
+                    "ar_surgeon": {f"f{fi}": f"exp86b_ig46_curriculum_and_ar/tiles/ar_surgeon_12s_f{fi}.png" for fi in (30, 32, 34, 36)},
+                }
+            }
+            suites.append({
+                "id": "ig46_exp86b_ar_chain",
+                "model": "Ideogram 4.6 (9.3B Zero-Shift)",
+                "exp_class": "Unseen OOD & Live Nodes",
+                "title": "Exp 86B · 4-Frame Closed-Loop AR Chain (f30→f36) · Honest Still-Sharpness vs Playback-Flicker Verdict!",
+                "subtitle": "Step through f30→f32→f34→f36 at 1280×704! Zero motion freeze and spotless individual cels, while honestly showing cross-frame micro-wobble (BG_jit ~22) from independent image denoising — parked for later temporal training; native H3 Exp 83/84/87 stays the active motion lane!",
+                "aspect": "16/9",
+                "col_label": "AR Frame",
+                "cols": [{"id": f"f{fi}", "label": f"f{fi}"} for fi in (30, 32, 34, 36)],
+                "prompts": [{"id": "kunoichi_ar", "name": "Kunoichi Flip AR Chain (f30→f36)", "sheet": "exp86b_ig46_curriculum_and_ar/exp86b_kunoichi_5frame_ar_chain_crop1to1.jpg"}],
+                "metric_cols": [["speed","s/frame ↓",2,True],["vs_tea","BG Jitter ↓",2,True]],
+                "arms": e86b_ar_arms,
+                "images": e86b_ar_imgs,
+                "default_a": "ar_raw",
+                "default_b": "ar_surgeon",
+            })
+
     # ==================== TAB 3: SPEEDUP & COMPRESSION BENCHMARKS ====================
     speedup_rows = [
         {"model": "Ideogram 4.6 (9.3B Zero-Shift)", "basis": "LoRA→Micro (Merged BF16)", "arm": "★ SUB-1MB: 820 KB R1 B22–33 w1+w3 No-AdaLN (4s Pure, 1,033×!)", "suite": "ig46_exp58_sub1mb_4s",
@@ -3736,8 +3974,65 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
     ]
 
     # ==================== TAB 3: COMPLETE FULL-SHEET, TEMPORAL & MI ATLAS ====================
-    atlas_raw = [
-        ("exp84_flip_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 84 Programmatic Limb-Fix Microscope (`f26–36`, 1:1 560px!) · ★★★ Zero-Human Eradication of Stage-1's Detached Floating Foot!", "exp84_h3_hd768p_auto_limb_eradicator/exp84_kunoichi_f26_36_limb_fix_crop1to1.jpg", "Direct f26-36 floating-foot 1:1 microscope comparing Exp 83 uniform sigma=0.571 against 5 100% programmatic (zero human masking) strategies: (1) Auto 3D Motion+Jerk wake-sigma mask (0.93/0.57), (2) Auto 4f-Burst 6-cel infill (0.93), (3) Auto dilated flip wipe (0.973/0.57), (4) 480p Base 25s Dual-Shift Step-1 -> HD LCM K=3, and (5) HD Pika Step-1 + 4.1MB MiniJerkGuide v2!"),
+    atlas_raw = []
+    # Dynamically prepend every completed Exp 88 Sweet-Spot Calibration & New Epic HD 1:1 burst sheet!
+    _e88_atlas = load_json_safe(out_root / "exp88_h3_hd768p_sweetspot_calibration/exp88_metrics.json") or {}
+    for _sk88, _s88 in _e88_atlas.get("scenes", {}).items():
+        _cjpg88 = _s88.get("crop_jpg")
+        if _cjpg88 and (out_root / _cjpg88).is_file():
+            _is_live = _s88.get("mode") == "hold2" or _s88.get("genre") == "live_fantasy"
+            _mtag = "24fps hold=2 LIVE FANTASY" if _is_live else "12fps hold=4 ANIME"
+            _a88 = _s88.get("arms", {})
+            _a0, _a1, _a2, _a3 = _a88.get("arm0_s1_raw", {}), _a88.get("arm1_exp83_lcm", {}), _a88.get("arm2_mj085_lcm", {}), _a88.get("arm3_mj085_infill", {})
+            atlas_raw.append((
+                f"exp88_{_sk88}_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes",
+                f"★★★ Exp 88 HD 1280×704 · {_s88.get('title', _sk88)} ({_mtag}, 1:1 448px!) · 55s MiniJerk 0.85→LCM vs Grand Stack!",
+                _cjpg88,
+                f"Native 1280x704 HD 1:1 peak-burst ({_mtag}, s{_s88.get('seed')}, peak f{_s88.get('peak_frame')}): Raw ({_a0.get('crop_lapRMS',0):.1f}) vs Exp 83 LCM ({_a1.get('crop_lapRMS',0):.1f}) vs 55s MiniJerk 0.85->LCM ({_a2.get('crop_lapRMS',0):.1f}, tCos {_a2.get('tCos',0):.3f}) vs Grand Stack ({_a3.get('crop_lapRMS',0):.1f})!",
+            ))
+    for _sk88, _c88 in _e88_atlas.get("calibration", {}).items():
+        _cjpg88 = _c88.get("crop_jpg")
+        if _cjpg88 and (out_root / _cjpg88).is_file():
+            _a88 = _c88.get("arms", {})
+            _m65 = _a88.get("cal_mj085_lcm65", {})
+            _minf = _a88.get("cal_mj085_infill", {})
+            atlas_raw.append((
+                f"exp88_cal_{_sk88}_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes",
+                f"★★★ Exp 88 Calibration · {_c88.get('title', _sk88)} (1:1 448px!) · MiniJerk 0.65/0.85/1.05 + 70s 3s LCM @ 0.65 + Grand Stack!",
+                _cjpg88,
+                f"Sweet-spot calibration proving MiniJerk 0.85 -> 3s LCM @ 0.65 ({_m65.get('wall_s',0):.0f}s, CropL {_m65.get('crop_lapRMS',0):.1f}, FullL {_m65.get('full_lapRMS',0):.1f}) and Grand Stack ({_minf.get('wall_s',0):.0f}s, CropL {_minf.get('crop_lapRMS',0):.1f})!",
+            ))
+    # Dynamically prepend every completed Exp 87 HD Anime & Live-Action Fantasy 1:1 burst sheet!
+    _e87_atlas = load_json_safe(out_root / "exp87_h3_hd768p_anime_and_fantasy_sweetspot/exp87_metrics.json") or {}
+    for _sk87, _s87 in _e87_atlas.get("scenes", {}).items():
+        _cjpg87 = _s87.get("crop_jpg")
+        if _cjpg87 and (out_root / _cjpg87).is_file():
+            _is_live = _s87.get("mode") == "hold2" or _s87.get("genre") == "live_fantasy"
+            _mtag = "24fps hold=2 LIVE FANTASY" if _is_live else "12fps hold=4 ANIME"
+            _arms87 = _s87.get("arms", {})
+            _a0 = _arms87.get("arm0_s1_raw", {})
+            _a1 = _arms87.get("arm1_exp83_lcm", {})
+            _a2 = _arms87.get("arm2_exp84_burst_fix", {})
+            _a3 = _arms87.get("arm3_exp84_minijerk", {})
+            _desc87 = (
+                f"Native 1280x704 HD 1:1 peak-burst microscope ({_mtag}, seed {_s87.get('seed')}, peak f{_s87.get('peak_frame')}): "
+                f"Step-1 Raw ({_a0.get('wall_s', 0):.0f}s, CropL {_a0.get('crop_lapRMS', 0):.1f}) vs "
+                f"Exp 83 2s LCM+AB ({_a1.get('wall_s', 0):.0f}s, CropL {_a1.get('crop_lapRMS', 0):.1f}, tCos {_a1.get('tCos', 0):.3f}) vs "
+                f"Exp 84 Binary 8-Tok Infill ({_a2.get('wall_s', 0):.0f}s, CropL {_a2.get('crop_lapRMS', 0):.1f}, tCos {_a2.get('tCos', 0):.3f}) vs "
+                f"Exp 84 MiniJerk v2 -> LCM ({_a3.get('wall_s', 0):.0f}s, CropL {_a3.get('crop_lapRMS', 0):.1f})!"
+            )
+            atlas_raw.append((
+                f"exp87_{_sk87}_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes",
+                f"★★★ Exp 87 HD 1280×704 · {_s87.get('title', _sk87)} ({_mtag}, 1:1 448px!) · Exp 83 LCM vs Exp 84 Binary Infill vs MiniJerk v2!",
+                _cjpg87, _desc87,
+            ))
+    atlas_raw.extend([
+        ("exp86_xray", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 86 Ideogram 4.6 Multi-Ref Attention X-Ray (`34 Blocks × 12 Steps × 5 Refs`) · Proof That Ref Routing Lives in `B14–27` (Peak `B20 = 16.2%`!)", "exp86_ig46_clever_surgery/exp86_attention_xray_heatmap.jpg", "Mechanistic X-Ray of Ideogram 4.6 multi-reference self-attention across all 34 blocks and 12 steps: proves reference routing concentrates in Blocks B14-B27 (peaking at B20=16.2% on clean_{t-1} during Steps 0-4, causing motion freeze under pure generic prompting!)."),
+        ("exp86b_sweep", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 86B Ideogram 4.6 3-Stage Ref Curriculum Sweep (`f32`, 1:1 560px!) · 0-VLM `3.1s` 4s Turbo R4 & Tier-2 Agentic Surgeon!", "exp86b_ig46_curriculum_and_ar/exp86b_kunoichi_f32_curriculum_sweep.jpg", "Zero-training 3-Stage Ref Curriculum ([j_t]-only early -> 5-ref layered mid -> clean-only late) breaks motion freeze and erases the floating top-edge boot in 3.12s/frame (4s Turbo R4) and 8.02s (Tier-2 Agentic Surgeon)!"),
+        ("exp86b_ar", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 86B 5-Frame Closed-Loop AR Flip Chain (`f28→f36`) · Honest Motion-Playback Verdict (Sharp Stills vs Per-Frame Flicker!)", "exp86b_ig46_curriculum_and_ar/exp86b_kunoichi_5frame_ar_chain_crop1to1.jpg", "5-frame closed-loop autoregressive chain (f28->f36) proving zero motion freeze and spotless single-frame cleanup, while honestly exposing frame-to-frame micro-wobble (BG_jit ~22) that requires dedicated temporal training before replacing video-native H3 fixes."),
+        ("exp85b_assets", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 85B Ideogram 4.6 Auto-Generated Scene Assets (`7.7s` Char Turnaround Sheet + `5.5s` Pixel-Aligned Empty Rooftop BG Plate!)", "exp85b_ig46_layered_ref_cleaner/exp85b_generated_assets_check.jpg", "Zero-shot Ideogram 4.6 BF16 generating studio-grade 4-view character turnaround sheets (7.7s) and pixel-aligned empty background plates (5.5s) from raw video frames — ready for MiniMax-H3 ref2va asset pipelines!"),
+        ("exp86b_sw", "Ideogram 4.6 (9.3B Zero-Shift)", "Unseen OOD & Live Nodes", "Exp 86B Unseen 2nd Scene (Swordswoman HD `f37 & f41`) · Exposing Back-View Janus Front-Face Bias Under Generic Prompting!", "exp86b_ig46_curriculum_and_ar/exp86b_swordswoman_f37_f41_curriculum.jpg", "Unseen Swordswoman Cartwheel HD test exposing back-view Janus front-face bias when character sheets are front-heavy (critical pre-training finding parked for future temporal LoRA work)."),
+        ("exp84_flip_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 84 Programmatic Limb-Fix Microscope (`f26–36`, 1:1 560px!) · ★★★ Zero-Human Eradication of Stage-1's Detached Floating Foot!", "exp84_h3_hd768p_auto_limb_eradicator/exp84_kunoichi_f26_36_limb_fix_crop1to1.jpg", "Direct f26-36 floating-foot 1:1 microscope comparing Exp 83 uniform sigma=0.571 against 5 100% programmatic (zero human masking) strategies: (1) Auto 3D Motion+Jerk wake-sigma mask (0.93/0.57), (2) Auto 4f-Burst 6-cel infill (0.93), (3) Auto dilated flip wipe (0.973/0.57), (4) 480p Base 25s Dual-Shift Step-1 (s8004 SFW, 84s) -> HD LCM K=3, and (5) HD Pika Step-1 + 4.1MB MiniJerkGuide v2!"),
         ("exp84_mask_diag", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 84 Programmatic Auto-Mask Diagnostic (`f26–36`) · Where Motion+Jerk Automatically Wakes Up σ=0.93–0.97 vs σ=0.57 Lock!", "exp84_h3_hd768p_auto_limb_eradicator/exp84_auto_mask_diagnostic.jpg", "Visual proof of zero-human programmatic masking: red = automatic sigma 0.93-0.97 high-jerk limb re-roll zone, amber = 0.80 halo, clear = 0.57 background & calm-frame lock!"),
         ("exp84_face_c", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 84 Calm Face Faithfulness Check (`f16–26`, 1:1 384px!) · Verifying Auto High-σ Limb Masks Leave Calm Faces Locked!", "exp84_h3_hd768p_auto_limb_eradicator/exp84_kunoichi_f16_26_face_keep_crop1to1.jpg", "Paired 1:1 f16-26 face-faithfulness check verifying that programmatic high-sigma flip masks keep calm frames & close-up anime faces faithful!"),
         ("exp83_zoom_png", "MiniMax-H3 Video (50-blk)", "Unseen OOD & Live Nodes", "Exp 83 Anti-Brick 3× Pixel Zoom (LOSSLESS PNG, ZERO MP4!) · ★★★ Raw Uncompressed Step-1 & 73s LCM vs ~15ms Float32 H3AntiBrickVAEDecode!", "exp83_h3_hd768p_3scene_lcm31s_antibrick/exp83_kunoichi_antibrick_raw_vs_lifted_3x_LOSSLESS.png", "Lossless 3x pixel zoom directly from uncompressed VAEDecode float32 tensors BEFORE any MP4 compression! Compares Raw Step-1 & Raw 73s 2-Step LCM against ~15ms GPU Float32 H3AntiBrickVAEDecode (ViT-16 unpatchify seam-lifter, s16 -> 1.00, >99% ink sharpness!), plus Euler @ 0.65 + AntiBrick & Drop Pika B40-49!"),
@@ -3983,7 +4278,7 @@ def build_manifest(out_root: Path) -> dict[str, Any]:
         ("exp0_r4", "MOSS-Image (5B)", "Speedup & Compression", "Exp 0 · Rank-4 SVD Split Sanity Check (Baseline Entanglement)", "exp0/sheets/exp0_wizard.jpg", "Where it all started: SVD-splitting R1..R4 proves raw weight space entangles velocity & attractor tilt."),
         ("q1_port", "MOSS-Image (5B)", "Unseen OOD & Live Nodes", "Q1 · Resolution-Agnostic 832×1216 Portrait Auto-Spread", "q1_comfy_node_parity/q1_portrait_832x1216_autospread.jpg", "4x4 spatial basin calibrated at 1024x1024 scales cleanly to non-square portraits (PatD 33.4->45.4)."),
         ("beach_all", "MOSS-Image (5B)", "Speedup & Compression", "Beach Showcase · Full 8-Arm × 4-Seed Sunset Beach Sheet", "pages_beach_showcase/beach_seeds_compare.jpg", "Side-by-side overview of all 8 Sunset Beach arms (1.13 GB Full vs 1.83 MB Winner vs 5s Graft vs Teacher)."),
-    ]
+    ])
     atlas_rows = []
     for aid, mdl, cls, title, rel, desc in atlas_raw:
         if (out_root / rel).is_file():
@@ -4378,6 +4673,7 @@ body.public-mode .hf-only{display:none!important}
     <span class="small" style="color:var(--pick);font-weight:700">💎 Curated Video Gems — Click any card below to load its exact 3-way synced comparison (zero giant dropdown hunting!)</span>
     <div class="pillbar" id="gem-pills">
       <button class="on" data-cat="all">All Gems</button>
+      <button data-cat="exp87">★★★ Exp 87 HD Sweet-Spot (Anime &amp; Live)</button>
       <button data-cat="1stage">True Single-Pass</button>
       <button data-cat="reroll">1-Latent Re-Roll (No Dilation)</button>
       <button data-cat="surgical">Local 1× Burst (Mini Stage-2)</button>
@@ -5272,9 +5568,55 @@ function drPopulatePrompt(){
 }
 
 if(DR){
+  // Dynamically add newer HD / Exp 80-87 scenes into Tab 2's #dr-prompt dropdown (Exp 87 & Exp 80 at the top!)
+  (function(){
+    const sel = $("#dr-prompt");
+    const existing = new Set(Array.from(sel.options).map(o => o.value));
+    const extraKeys = Object.keys(DR.prompts || {}).filter(k => !existing.has(k));
+    const prio = k => k.startsWith("exp88_") ? 0 : (k.startsWith("exp87_") ? 1 : (k.startsWith("exp80_") ? 2 : 3));
+    extraKeys.sort((a, b) => prio(a) - prio(b));
+    const firstOpt = sel.options[0] || null;
+    extraKeys.forEach(k => {
+      const opt = new Option((DR.prompts[k] && DR.prompts[k].label) || k, k);
+      if(prio(k) <= 2 && firstOpt) sel.insertBefore(opt, firstOpt);
+      else sel.add(opt);
+    });
+  })();
   $("#dr-prompt").onchange = e => {
     drPrompt = e.target.value; drPopulatePrompt();
-    if(drPrompt.endsWith("_hd768p")){
+    if(drPrompt.startsWith("exp88_")){
+      $$("#dr-presets button").forEach(b => b.classList.remove("on"));
+      const arms = (DR.prompts[drPrompt] && DR.prompts[drPrompt].arms) || {};
+      drSetCols(3);
+      if(arms.e88_mj085_lcm && arms.e88_mj085_infill){
+        drLoadClips(["e88_exp83_lcm:normal", "e88_mj085_lcm:derope", "e88_mj085_infill:derope"]);
+      } else {
+        const opts = drClipOptions(drPrompt);
+        drLoadClips(opts.slice(0, 3).map(o => o.id));
+      }
+    } else if(drPrompt.startsWith("exp87_")){
+      $$("#dr-presets button").forEach(b => b.classList.remove("on"));
+      const arms = (DR.prompts[drPrompt] && DR.prompts[drPrompt].arms) || {};
+      drSetCols(3);
+      if(arms.e87_exp83_lcm && arms.e87_exp84_burst_fix){
+        drLoadClips(["e87_exp83_lcm:normal", "e87_exp83_lcm:derope", "e87_exp84_burst_fix:derope"]);
+      } else {
+        const opts = drClipOptions(drPrompt);
+        drLoadClips(opts.slice(0, 3).map(o => o.id));
+      }
+    } else if(drPrompt.startsWith("exp80_") || drPrompt === "anime_shonen_dash"){
+      $$("#dr-presets button").forEach(b => b.classList.remove("on"));
+      const arms = (DR.prompts[drPrompt] && DR.prompts[drPrompt].arms) || {};
+      drSetCols(3);
+      if(arms.e83_lcm31s_antibrick && arms.e84_auto_4f_burst_093){
+        drLoadClips(["e83_lcm31s_antibrick:normal", "e83_lcm31s_antibrick:derope", "e84_auto_4f_burst_093:derope"]);
+      } else if(arms.e83_lcm31s_antibrick){
+        drLoadClips(["e83_lcm31s_antibrick:normal", "e83_lcm31s_raw:derope", "e83_lcm31s_antibrick:derope"]);
+      } else {
+        const opts = drClipOptions(drPrompt);
+        drLoadClips(opts.slice(0, 3).map(o => o.id));
+      }
+    } else if(drPrompt.endsWith("_hd768p")){
       const onP = $("#dr-presets button.on");
       drApplyPreset(onP && (onP.dataset.p==="hd768" || onP.dataset.p==="onepass_hd") ? onP.dataset.p : "onepass_hd");
     } else if(drPrompt.endsWith("_ltx25_hd")){ drApplyPreset("ltx25hd"); }
@@ -5509,7 +5851,113 @@ function gmArm(pk, ak, which){
 }
 
 function buildGemCatalog(){
-  const raw = [
+  const dyn87 = [];
+  if(DR && DR.prompts){
+    // Exp 88 brand-new epic HD scenes (at the very top!)
+    Object.keys(DR.prompts).filter(pk => pk.startsWith("exp88_")).forEach(pk => {
+      const pd = DR.prompts[pk] || {};
+      const m = pd.exp88_meta || {};
+      const isLive = m.mode === "hold2" || m.genre === "live_fantasy";
+      const mtag = isLive ? "24fps hold=2 LIVE FANTASY" : "12fps hold=4 ANIME";
+      const bcls = isLive ? "gb-sg" : "gb-an";
+      const pkf = m.peak_frame || 32;
+      const a1 = pd.arms && pd.arms.e88_exp83_lcm;
+      const a2 = pd.arms && pd.arms.e88_mj085_lcm;
+      const a3 = pd.arms && pd.arms.e88_mj085_infill;
+      const s16Note = (m.s16_raw && m.s16_ab) ? ` · Sky s16 ${m.s16_raw.toFixed(3)}→${m.s16_ab.toFixed(3)}` : "";
+      if(a1 && a2 && a3){
+        dyn87.push({
+          id:`gem_${pk}_hero`, cat:"exp87", subcat: isLive ? "live" : "anime",
+          badge:`★★★ EXP 88 HD NEW · ${mtag} (${a2.total_s}s!)`, bcls,
+          title:`★★★ Exp 88 HD · ${m.title || pk}: Raw vs 55s MiniJerk 0.85→LCM vs Grand Stack!`,
+          note:`Native 1280×704 HD showcase (${mtag}, seed ${m.seed || ""}, peak f${pkf}): compare Step-1 Raw directly against our 55s MiniJerk 0.85→2s LCM Champion (${a2.total_s}s) and the Grand Stack (MiniJerk 0.85 + Binary 8-Tok Infill, ${a3.total_s}s) — untouched Step-1 native 24fps audio!`,
+          stats:`1280×704 Native HD · ${mtag} · Raw ${a1.p1_s}s | MiniJerk→LCM ${a2.total_s}s | Grand Stack ${a3.total_s}s${s16Note}`,
+          peak:pkf,
+          clips:[
+            {lbl:`0. Step-1 Pika 6s Raw (${a1.p1_s}s)`, ref:gmArm(pk,"e88_exp83_lcm","normal")},
+            {lbl:`★★★ 2. 55s MiniJerk 0.85→LCM (${a2.total_s}s!)`, ref:gmArm(pk,"e88_mj085_lcm","derope")},
+            {lbl:`★★★ 3. Grand Stack Infill (${a3.total_s}s)`, ref:gmArm(pk,"e88_mj085_infill","derope")},
+          ],
+        });
+      }
+    });
+    Object.keys(DR.prompts).filter(pk => pk.startsWith("exp87_")).forEach(pk => {
+      const pd = DR.prompts[pk] || {};
+      const m = pd.exp87_meta || {};
+      const isLive = m.mode === "hold2" || m.genre === "live_fantasy";
+      const mtag = isLive ? "24fps hold=2 LIVE FANTASY" : "12fps hold=4 ANIME";
+      const bcls = isLive ? "gb-sg" : "gb-an";
+      const pkf = m.peak_frame || 32;
+      const a1 = pd.arms && pd.arms.e87_exp83_lcm;
+      const a2 = pd.arms && pd.arms.e87_exp84_burst_fix;
+      const a3 = pd.arms && pd.arms.e87_exp84_minijerk;
+      const a4 = pd.arms && pd.arms.e87_live_hold4_ctrl;
+      const cal65 = pd.arms && pd.arms.e88_mj085_lcm65;
+      const calInf = pd.arms && pd.arms.e88_mj085_infill;
+      const s16Note = (m.s16_raw && m.s16_ab) ? ` · Sky s16 ${m.s16_raw.toFixed(3)}→${m.s16_ab.toFixed(3)}` : "";
+      if(a3 && cal65 && calInf){
+        dyn87.push({
+          id:`gem_${pk}_exp88_cal`, cat:"exp87", subcat: isLive ? "live" : "anime",
+          badge:`★★★ EXP 88 CALIBRATION · 57s vs 70s 3s LCM @ 0.65 vs GRAND STACK!`, bcls,
+          title:`★★★ Exp 88 Sweet-Spot Cal (${m.title || pk}): 57s 2s LCM vs 70s 3s LCM @ 0.65 vs 86s Grand Stack!`,
+          note:`Direct sweet-spot tier comparison on ${m.title || pk} (${mtag}): Fast 57s MiniJerk 0.85→2s LCM (0.571) vs Ultra-Crisp 70s MiniJerk 0.85→3s LCM (0.65, +1 LCM step!) vs 86s Grand Stack (MiniJerk 0.85 + Binary 8-Tok Infill)!`,
+          stats:`1280×704 Native HD · ${mtag} · 57s (0.571) | 70s (0.65 #1 Sharp!) | 86s (Grand Stack!)`,
+          peak:pkf,
+          clips:[
+            {lbl:`Fast 57s: MJ0.85 → 2s LCM 0.57 (${a3.total_s}s)`, ref:gmArm(pk,"e87_exp84_minijerk","derope")},
+            {lbl:`★★★ Ultra 70s: MJ0.85 → 3s LCM 0.65 (${cal65.total_s}s!)`, ref:gmArm(pk,"e88_mj085_lcm65","derope")},
+            {lbl:`★★★ 86s Grand Stack: MJ0.85 + Infill (${calInf.total_s}s)`, ref:gmArm(pk,"e88_mj085_infill","derope")},
+          ],
+        });
+      }
+      if(a1 && a2){
+        dyn87.push({
+          id:`gem_${pk}_main`, cat:"exp87", subcat: isLive ? "live" : "anime",
+          badge:`★★★ EXP 87 HD · ${mtag} (NEW!)`, bcls,
+          title:`★★★ Exp 87 HD · ${m.title || pk}: Step-1 Raw vs Exp 83 LCM+AB vs Exp 84 Binary 8-Tok Infill!`,
+          note:`Native 1280×704 HD sweet-spot showcase (${mtag}, seed ${m.seed || ""}, peak f${pkf}): compare raw Step-1 Pika 6s directly against Exp 83 2-Step LCM K=3 + ~15ms Float32 AntiBrick (${a1.total_s}s) and Exp 84 Zero-Human Binary 8-Token Peak-Burst Infill (${a2.total_s}s) — all with untouched Step-1 native 24fps audio!`,
+          stats:`1280×704 Native HD · ${mtag} · Raw ${a1.p1_s}s | Exp83 ${a1.total_s}s | Exp84 Infill ${a2.total_s}s${s16Note}`,
+          peak:pkf,
+          clips:[
+            {lbl:`0. Step-1 Pika 6s Raw (${a1.p1_s}s)`, ref:gmArm(pk,"e87_exp83_lcm","normal")},
+            {lbl:`★★★ 1. Exp 83 LCM+AB (${a1.total_s}s)`, ref:gmArm(pk,"e87_exp83_lcm","derope")},
+            {lbl:`★★★ 2. Exp 84 Binary Infill (${a2.total_s}s)`, ref:gmArm(pk,"e87_exp84_burst_fix","derope")},
+          ],
+        });
+      }
+      if(a1 && a2 && a3){
+        dyn87.push({
+          id:`gem_${pk}_minijerk`, cat:"exp87", subcat: isLive ? "live" : "anime",
+          badge:`★★★ EXP 87 HD · FAST STEP-1 MINIJERK v2 (${a3.total_s}s!)`, bcls,
+          title:`★★★ Exp 87 HD · ${m.title || pk}: Exp 83 LCM vs Binary Infill vs Fast Step-1 Pika+MiniJerk v2 → LCM (${a3.total_s}s!)`,
+          note:`Compare our 3 production MAINodes recipes head-to-head on ${m.title || pk}: Exp 83 LCM+AB (${a1.total_s}s), Exp 84 Binary 8-Tok Infill (${a2.total_s}s), and Exp 84 Step-1 Pika + 4.1 MB MiniJerkGuide v2 → LCM (${a3.total_s}s total HD!).`,
+          stats:`1280×704 Native HD · ${mtag} · MiniJerk v2 + LCM ${a3.total_s}s · Untouched Native Audio!`,
+          peak:pkf,
+          clips:[
+            {lbl:`1. Exp 83 LCM+AB (${a1.total_s}s)`, ref:gmArm(pk,"e87_exp83_lcm","derope")},
+            {lbl:`2. Exp 84 Binary Infill (${a2.total_s}s)`, ref:gmArm(pk,"e87_exp84_burst_fix","derope")},
+            {lbl:`★★★ 3. Pika+MiniJerk v2→LCM (${a3.total_s}s!)`, ref:gmArm(pk,"e87_exp84_minijerk","derope")},
+          ],
+        });
+      }
+      if(a1 && a4){
+        dyn87.push({
+          id:`gem_${pk}_hold2_vs_hold4`, cat:"exp87", subcat:"live",
+          badge:`★★★ LIVE-ACTION SWEET-SPOT A/B · 24fps hold=2 vs 12fps hold=4!`, bcls:"gb-sg",
+          title:`★★★ Exp 87 Live-Action Frame-Rate A/B (${m.title || pk}): Raw 24fps vs 24fps hold=2 vs 12fps hold=4!`,
+          note:`Direct Live-Action Fantasy smoothness proof: same 158f K=3 LCM Stage 2 (~31s!), comparing NEW hold=2 (FULL smooth 24fps!) against Anime hold=4 (12fps on-twos stutter)!`,
+          stats:`1280×704 Native HD · Exact 158f t_scale=0.50 · 24fps hold=2 (${a1.total_s}s) vs 12fps hold=4 (${a4.total_s}s)!`,
+          peak:pkf,
+          clips:[
+            {lbl:`0. Step-1 Raw 24fps (${a1.p1_s}s)`, ref:gmArm(pk,"e87_exp83_lcm","normal")},
+            {lbl:`★★★ LIVE 24fps hold=2 LCM+AB (${a1.total_s}s!)`, ref:gmArm(pk,"e87_exp83_lcm","derope")},
+            {lbl:`Ctrl: Anime 12fps hold=4 (${a4.total_s}s)`, ref:gmArm(pk,"e87_live_hold4_ctrl","derope")},
+          ],
+        });
+      }
+    });
+  }
+  const raw = dyn87.concat([
     {
       id:"gem_exp84_auto_limb_masks", cat:"anime", badge:"★★★ EXP 84 ZERO-HUMAN LIMB-FIX WINNERS (f30–32 FLOATING BOOT GONE!)", bcls:"gb-an",
       title:"★★★ Exp 84 Programmatic Limb-Fix Winners (Kunoichi HD f32): Ghost Boot vs Binary 4f-Burst Infill vs Step-1 + 4MB MiniJerk v2!",
@@ -5531,7 +5979,7 @@ function buildGemCatalog(){
       clips:[
         {lbl:"★★★ 1. Binary Surgical Motion+Jerk (109s)", ref:gmArm("exp80_hd768_kunoichi_flip","e84_auto_3d_jerk_093","derope")},
         {lbl:"3. Binary Wide Flip Wipe (0.973, 126s)", ref:gmArm("exp80_hd768_kunoichi_flip","e84_auto_fg_flip_097","derope")},
-        {lbl:"4. 480p Base 25s DS → HD LCM K=3", ref:gmArm("exp80_hd768_kunoichi_flip","e84_s1_480p_base25s_hd","derope")},
+        {lbl:"4. 480p Base 25s DS → HD LCM K=3 (s8004, 84s)", ref:gmArm("exp80_hd768_kunoichi_flip","e84_s1_480p_base25s_hd","derope")},
       ],
     },
     {
@@ -5953,7 +6401,7 @@ function buildGemCatalog(){
         {lbl:"★ 21MB Pika R4 M=0 DeRoPE (+16%!)", ref:gmArm("swordswoman_cartwheel","pika_r4_unclamp","derope")},
       ],
     },
-  ];
+  ]);
   return raw.filter(g => g.clips.every(c => c.ref && c.ref.src));
 }
 
@@ -5998,7 +6446,7 @@ function loadGem(gid, jumpPeak){
   if(gmPlaying) setTimeout(() => gmPlayAll(), 120);
 }
 function renderGemGrid(){
-  const list = gmCat === "all" ? GEMS : GEMS.filter(g => g.cat === gmCat);
+  const list = gmCat === "all" ? GEMS : GEMS.filter(g => g.cat === gmCat || g.subcat === gmCat);
   $("#gem-grid").innerHTML = list.map(g => `
     <div class="gem-card${gmCur && gmCur.id===g.id?' on':''}" data-gid="${g.id}">
       <div class="gem-top"><span class="gem-title">${g.title}</span><span class="gem-badge ${g.bcls}">${g.badge}</span></div>
