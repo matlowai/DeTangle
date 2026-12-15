@@ -26,10 +26,14 @@ import torch.nn.functional as F
 from PIL import Image
 
 STUDY_DIR = Path(__file__).resolve().parent
-COMFY_ROOT = Path("/mnt/work/ai/apps/ComfyUI")
-for _p in (str(COMFY_ROOT), str(STUDY_DIR)):
-    if _p not in sys.path:
-        sys.path.insert(0, _p)
+if str(STUDY_DIR) not in sys.path:
+    sys.path.insert(0, str(STUDY_DIR))
+
+from moss_turbo_pipe import env_path
+
+COMFY_ROOT = env_path("DETANGLE_COMFYUI")
+if str(COMFY_ROOT) not in sys.path:
+    sys.path.insert(0, str(COMFY_ROOT))
 
 from comfy.cli_args import args as comfy_args
 comfy_args.use_pytorch_cross_attention = True
